@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- moon_vfs: a crescent moon rising over stacked glass layers (the virtual file system's overlay). -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#312e81"/>
+      <stop offset="0.55" stop-color="#4c1d95"/>
+      <stop offset="1" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fbcfe8" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#fbcfe8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fef3c7"/>
+      <stop offset="0.6" stop-color="#fde68a"/>
+      <stop offset="1" stop-color="#f9a8d4"/>
+    </linearGradient>
+    <linearGradient id="layer1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#818cf8" stop-opacity="0.9"/>
+    </linearGradient>
+    <linearGradient id="layer2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#818cf8" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#c084fc" stop-opacity="0.75"/>
+    </linearGradient>
+    <linearGradient id="layer3" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#c084fc" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#f472b6" stop-opacity="0.6"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="crescent">
+      <rect width="256" height="256" fill="#000"/>
+      <circle cx="128" cy="92" r="50" fill="#fff"/>
+      <circle cx="150" cy="76" r="44" fill="#000"/>
+    </mask>
+  </defs>
+
+  <!-- Rounded "squircle" tile with a glass sheen. -->
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#sky)"/>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#gloss)"/>
+  <rect x="8.75" y="8.75" width="238.5" height="238.5" rx="55.25" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1.5"/>
+
+  <!-- Stars. -->
+  <g fill="#ffffff">
+    <circle cx="58" cy="60" r="2.6" opacity="0.9"/>
+    <circle cx="196" cy="48" r="2" opacity="0.7"/>
+    <circle cx="206" cy="112" r="1.6" opacity="0.6"/>
+    <circle cx="46" cy="118" r="1.6" opacity="0.55"/>
+    <path d="M86 34 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" opacity="0.85"/>
+  </g>
+
+  <!-- Moon with a soft halo. -->
+  <circle cx="128" cy="92" r="78" fill="url(#halo)"/>
+  <rect width="256" height="256" fill="url(#moon)" mask="url(#crescent)"/>
+
+  <!-- Overlay layers: mods stacked by priority, the top one wins. -->
+  <g stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M128 222 L212 186 L128 150 L44 186 Z" fill="url(#layer3)"/>
+    <path d="M128 202 L212 166 L128 130 L44 166 Z" fill="url(#layer2)"/>
+    <path d="M128 182 L212 146 L128 110 L44 146 Z" fill="url(#layer1)"/>
+  </g>
+  <path d="M128 110 L212 146 L128 132 L44 146 Z" fill="#ffffff" opacity="0.18"/>
+</svg>

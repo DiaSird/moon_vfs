@@ -8,9 +8,14 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+build = "build.rs"
+
 [[bin]]
 name = "moon_vfs"
 path = "src/main.rs"
+
+[build-dependencies]
+winresource.workspace = true
 
 [dependencies]
 crossbeam-channel.workspace = true

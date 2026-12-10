@@ -35,6 +35,11 @@ fn main() -> eframe::Result {
         .with_transparent(settings.transparent)
         .with_decorations(!settings.custom_title_bar)
         .with_resizable(true);
+    // The same artwork as the executable's icon (`build.rs`), for title bars and docks.
+    let viewport = match eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon.png")) {
+        Ok(icon) => viewport.with_icon(icon),
+        Err(_) => viewport,
+    };
     let options = eframe::NativeOptions { viewport, ..Default::default() };
 
     eframe::run_native(
