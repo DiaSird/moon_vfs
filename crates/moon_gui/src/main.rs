@@ -20,9 +20,11 @@ use moon_core::AppHome;
 const APP_TITLE: &str = concat!("moon_vfs v", env!("CARGO_PKG_VERSION"));
 
 fn main() -> eframe::Result {
-    // Without a home there is nowhere to read settings from; fall back to the working directory
-    // so the window still opens and can show what went wrong.
-    let home = AppHome::portable().unwrap_or_else(|_| AppHome::at(moon_core::home::HOME_DIR_NAME));
+    // Next to the executable, or in the working directory when that is not writable
+    // (installed under Program Files).
+    let home = AppHome::portable()
+        .or_else(|_| AppHome::open(moon_core::home::HOME_DIR_NAME))
+        .map_err(|e| eframe::Error::AppCreation(Box::new(e)))?;
     let (settings, load_error) = settings::GuiSettings::load(&home);
 
     let viewport = egui::ViewportBuilder::default()

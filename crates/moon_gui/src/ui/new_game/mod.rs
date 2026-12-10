@@ -4,8 +4,8 @@
 //! 2. **Configure**: the directory to virtualize (browsed as a folder tree), the programs to
 //!    start, the instance name and where its data lives (any drive).
 //!
-//! Finishing saves the game as `<home>/games/<id>.toml` (unless it is a built-in game used
-//! unchanged) and creates the instance, so the next instance of that game needs no setup.
+//! Finishing stores the game in the home (unless it is a built-in game used unchanged) and
+//! creates the instance, so the next instance of that game needs no setup.
 
 mod configure;
 mod pick;
@@ -93,7 +93,7 @@ impl App {
         let def = c.definition();
         // A built-in game used as is needs no file; anything else is saved for next time.
         if !c.is_unchanged_known() {
-            self.games.save_user_game(&self.home.games_dir(), def.clone()).map_err(|e| e.to_string())?;
+            self.games.save_user_game(&self.home, def.clone()).map_err(|e| e.to_string())?;
         }
         let mut config = InstanceConfig::new(&def.id, c.game_dir());
         if !c.base_dir.trim().is_empty() {

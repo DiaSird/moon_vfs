@@ -1,54 +1,95 @@
 //! A profile: one mod list (order + enabled state) of an instance.
 //!
-//! Stored as MO2's `modlist.txt` so profiles stay interchangeable with MO2 (see `mo2`).
+//! Stored in the home's store (one row per profile), not as a file: the grid saves after every
+//! edit, and a row update is atomic and cheap. MO2's `modlist.txt` is only read and written
+//! by import and export (see `mo2`).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use crate::{
-    ModList,
-    error::{IoAt as _, Result},
-    mo2::modlist_txt,
-};
+use moon_store::Store;
+use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq as _};
 
-pub(crate) const MODLIST_FILE: &str = "modlist.txt";
+use crate::{ModKind, ModList, error::Result};
 
 #[derive(Debug, Clone)]
 pub struct Profile {
     pub name: String,
+    /// `<profiles dir>/<name>`: where per-profile game files (INIs, plugin lists) go.
     pub dir: PathBuf,
     pub mods: ModList,
+    store: Store,
+    /// Store namespace of the instance's profiles.
+    ns: String,
+}
+
+/// One stored entry. Ids are not stored: they are assigned again on load.
+#[derive(Serialize, Deserialize)]
+struct Row<S> {
+    name: S,
+    enabled: bool,
+    kind: ModKind,
+}
+
+/// Serializes the entries as rows without copying the names.
+struct Rows<'a>(&'a ModList);
+
+impl Serialize for Rows<'_> {
+    fn serialize<S: Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        let mut seq = s.serialize_seq(Some(self.0.len()))?;
+        for e in self.0.entries() {
+            seq.serialize_element(&Row { name: e.name.as_str(), enabled: e.enabled, kind: e.kind })?;
+        }
+        seq.end()
+    }
 }
 
 impl Profile {
-    pub(crate) fn empty(name: &str, dir: PathBuf) -> Self {
-        Self { name: name.to_owned(), dir, mods: ModList::new() }
+    pub(crate) const fn new(name: String, dir: PathBuf, mods: ModList, store: Store, ns: String) -> Self {
+        Self { name, dir, mods, store, ns }
     }
 
-    /// Read `<dir>/modlist.txt`; a profile without one has an empty list.
-    pub(crate) fn load(name: &str, dir: PathBuf) -> Result<Self> {
-        let file = dir.join(MODLIST_FILE);
-        let mods = match std::fs::read_to_string(&file) {
-            Ok(text) => modlist_txt::parse(&text),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => ModList::new(),
-            Err(e) => return Err(e).at(file),
-        };
-        Ok(Self { name: name.to_owned(), dir, mods })
+    /// The stored list; `None` when the profile does not exist.
+    pub(crate) fn read(store: &Store, ns: &str, name: &str) -> Result<Option<ModList>> {
+        let Some(rows) = store.get::<Vec<Row<String>>>(ns, name)? else { return Ok(None) };
+        let mut mods = ModList::new();
+        for row in rows {
+            mods.push(&row.name, row.enabled, row.kind);
+        }
+        Ok(Some(mods))
     }
 
-    /// Write `modlist.txt` atomically.
-    ///
-    /// Written to a temporary file and renamed: the grid saves after every edit, and a crash
-    /// in the middle of a write must not leave a truncated list behind.
+    /// Write the list (one atomic row update).
     ///
     /// # Errors
-    /// Fails when the file cannot be written.
+    /// Fails on a store error.
     pub fn save(&self) -> Result<()> {
-        write_atomic(&self.dir.join(MODLIST_FILE), &modlist_txt::write(&self.mods))
+        Ok(self.store.put(&self.ns, &self.name, &Rows(&self.mods))?)
     }
 }
 
-pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<()> {
-    let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, text).at(&tmp)?;
-    std::fs::rename(&tmp, path).at(path)
+#[cfg(test)]
+mod tests {
+    use crate::{AppHome, GameRegistry, Instance, InstanceConfig, ModKind, ModList};
+
+    #[test]
+    fn list_round_trips_through_the_store() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = AppHome::open(tmp.path()).unwrap();
+        let config = InstanceConfig::new("skyrimse", tmp.path().join("game"));
+        let instance = Instance::create(&home, &GameRegistry::default(), "I", config).unwrap();
+        for dir in ["a", "Group_separator"] {
+            std::fs::create_dir_all(instance.mods_dir().join(dir)).unwrap();
+        }
+        let mut mods = ModList::new();
+        mods.push("DLC", true, ModKind::Foreign);
+        mods.push("Group_separator", false, ModKind::Regular);
+        mods.push("a", true, ModKind::Regular);
+        instance.create_profile("P", mods.clone()).unwrap();
+
+        let loaded = instance.load_profile("P").unwrap();
+        let view = |l: &ModList| l.entries().iter().map(|e| (e.name.clone(), e.enabled, e.kind)).collect::<Vec<_>>();
+        assert_eq!(view(&loaded.mods), view(&mods));
+        assert_eq!(instance.profile_names().unwrap(), ["Default", "P"]);
+        assert_eq!(home.instance_names().unwrap(), ["I"]);
+    }
 }

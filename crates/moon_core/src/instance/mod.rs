@@ -1,7 +1,8 @@
 //! An instance: one game with its mods, profiles and overwrite directory.
 //!
-//! The layout below the directories is MO2's (`mods/<name>/`, `profiles/<name>/modlist.txt`,
-//! `overwrite/`), so an MO2 instance can be opened in place and the other way around.
+//! The configuration and the profiles' mod lists are rows of the home's store; the data
+//! directories keep MO2's layout (`mods/<name>/`, `overwrite/`), so MO2 and this manager can
+//! work on the same mods (see `mo2`).
 
 mod auto;
 pub mod config;
@@ -9,27 +10,27 @@ mod profile;
 
 use std::path::{Path, PathBuf};
 
-pub(crate) use self::profile::{MODLIST_FILE, write_atomic};
 pub use self::{
     auto::create_from_steam,
     config::{Executable, InstanceConfig},
     profile::Profile,
 };
 use crate::{
-    AppHome, GameDef, GameRegistry,
-    error::{Error, IoAt as _, Result, read_toml, write_toml},
+    AppHome, GameDef, GameRegistry, ModList,
+    error::{Error, IoAt as _, Result},
+    home::ns,
 };
-
-/// Name of the instance file inside `<home>/instances/<name>/`.
-pub const CONFIG_FILE: &str = "instance.toml";
 
 #[derive(Debug, Clone)]
 pub struct Instance {
     name: String,
-    /// `<home>/instances/<name>`.
+    /// `<home>/instances/<name>`: the default base directory.
     dir: PathBuf,
     pub config: InstanceConfig,
     pub game: GameDef,
+    store: moon_store::Store,
+    /// Store namespace of this instance's profiles.
+    profiles_ns: String,
 }
 
 impl Instance {
@@ -38,18 +39,17 @@ impl Instance {
     /// # Errors
     /// Fails when the name is taken, the game is unknown, or a directory cannot be created.
     pub fn create(home: &AppHome, games: &GameRegistry, name: &str, config: InstanceConfig) -> Result<Self> {
-        let dir = home.instance_dir(name);
-        if dir.join(CONFIG_FILE).exists() {
+        if home.store().contains(ns::INSTANCE, name)? {
             return Err(Error::InstanceExists(name.to_owned()));
         }
         let game = games.get(&config.game).cloned().ok_or_else(|| Error::UnknownGame(config.game.clone()))?;
-        let instance = Self { name: name.to_owned(), dir, config, game };
+        let instance = Self::with(home, name, config, game);
         instance.save()?;
         for dir in [instance.mods_dir(), instance.overwrite_dir(), instance.downloads_dir()] {
             std::fs::create_dir_all(&dir).at(dir)?;
         }
         let profile = instance.config.selected_profile.clone();
-        instance.create_profile(&profile)?;
+        instance.create_profile(&profile, ModList::new())?;
         Ok(instance)
     }
 
@@ -58,18 +58,29 @@ impl Instance {
     /// # Errors
     /// Fails when the instance file is missing or invalid, or its game is unknown.
     pub fn open(home: &AppHome, games: &GameRegistry, name: &str) -> Result<Self> {
-        let dir = home.instance_dir(name);
-        let config: InstanceConfig = read_toml(&dir.join(CONFIG_FILE))?;
+        let config: InstanceConfig =
+            home.store().get(ns::INSTANCE, name)?.ok_or_else(|| Error::Invalid(format!("no instance `{name}`")))?;
         let game = games.get(&config.game).cloned().ok_or_else(|| Error::UnknownGame(config.game.clone()))?;
-        Ok(Self { name: name.to_owned(), dir, config, game })
+        Ok(Self::with(home, name, config, game))
     }
 
-    /// Write `instance.toml`.
+    fn with(home: &AppHome, name: &str, config: InstanceConfig, game: GameDef) -> Self {
+        Self {
+            name: name.to_owned(),
+            dir: home.instance_dir(name),
+            config,
+            game,
+            store: home.store().clone(),
+            profiles_ns: ns::profiles(name),
+        }
+    }
+
+    /// Store the configuration.
     ///
     /// # Errors
-    /// Fails when the file cannot be written.
+    /// Fails on a store error.
     pub fn save(&self) -> Result<()> {
-        write_toml(&self.dir.join(CONFIG_FILE), &self.config)
+        Ok(self.store.put(ns::INSTANCE, &self.name, &self.config)?)
     }
 
     pub fn name(&self) -> &str {
@@ -114,12 +125,14 @@ impl Instance {
         list_dirs(&self.mods_dir())
     }
 
-    /// Profile names, sorted.
+    /// Profile names, sorted case-insensitively.
     ///
     /// # Errors
-    /// Fails when the profiles directory cannot be listed.
+    /// Fails on a store error.
     pub fn profile_names(&self) -> Result<Vec<String>> {
-        list_dirs(&self.profiles_dir())
+        let mut names = self.store.keys(&self.profiles_ns)?;
+        names.sort_by_cached_key(|n| n.to_lowercase());
+        Ok(names)
     }
 
     /// Load a profile and reconcile it with the installed mods.
@@ -127,27 +140,34 @@ impl Instance {
     /// # Errors
     /// Fails when the profile does not exist or cannot be read.
     pub fn load_profile(&self, name: &str) -> Result<Profile> {
-        let dir = self.profiles_dir().join(name);
-        if !dir.is_dir() {
-            return Err(Error::UnknownProfile(name.to_owned()));
-        }
-        let mut profile = Profile::load(name, dir)?;
+        let mods = Profile::read(&self.store, &self.profiles_ns, name)?
+            .ok_or_else(|| Error::UnknownProfile(name.to_owned()))?;
+        let mut profile = self.profile(name, mods);
         let installed = self.installed_mods()?;
         profile.mods.reconcile(installed.iter().map(String::as_str));
         Ok(profile)
     }
 
-    /// Create an empty profile (all installed mods, disabled).
+    /// Create (or replace) a profile with `mods`, reconciled with the installed mods.
+    /// An empty list gives every installed mod, disabled.
     ///
     /// # Errors
-    /// Fails when the profile directory cannot be written.
-    pub fn create_profile(&self, name: &str) -> Result<Profile> {
-        let dir = self.profiles_dir().join(name);
-        std::fs::create_dir_all(&dir).at(&dir)?;
-        let mut profile = Profile::empty(name, dir);
+    /// Fails when the mods directory cannot be listed or the store written.
+    pub fn create_profile(&self, name: &str, mods: ModList) -> Result<Profile> {
+        let mut profile = self.profile(name, mods);
         profile.mods.reconcile(self.installed_mods()?.iter().map(String::as_str));
         profile.save()?;
         Ok(profile)
+    }
+
+    fn profile(&self, name: &str, mods: ModList) -> Profile {
+        Profile::new(
+            name.to_owned(),
+            self.profiles_dir().join(name),
+            mods,
+            self.store.clone(),
+            self.profiles_ns.clone(),
+        )
     }
 }
 

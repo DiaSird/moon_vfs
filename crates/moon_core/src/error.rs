@@ -15,8 +15,8 @@ pub enum Error {
     #[error("{path}: invalid TOML: {source}")]
     TomlDe { path: PathBuf, source: Box<toml::de::Error> },
 
-    #[error("cannot serialize settings: {0}")]
-    TomlSer(#[from] toml::ser::Error),
+    #[error(transparent)]
+    Store(#[from] moon_store::Error),
 
     #[error("unknown game `{0}`")]
     UnknownGame(String),
@@ -46,12 +46,4 @@ impl<T> IoAt<T> for std::io::Result<T> {
 pub(crate) fn read_toml<T: serde::de::DeserializeOwned>(path: &std::path::Path) -> Result<T> {
     let text = std::fs::read_to_string(path).at(path)?;
     toml::from_str(&text).map_err(|source| Error::TomlDe { path: path.to_path_buf(), source: Box::new(source) })
-}
-
-/// Serialize and write a TOML file, creating its directory.
-pub(crate) fn write_toml<T: serde::Serialize>(path: &std::path::Path, value: &T) -> Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).at(dir)?;
-    }
-    std::fs::write(path, toml::to_string_pretty(value)?).at(path)
 }

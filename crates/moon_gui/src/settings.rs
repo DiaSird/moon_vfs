@@ -1,14 +1,15 @@
-//! GUI settings, stored as `<home>/gui.toml` (portable, next to the executable).
+//! GUI settings: one row of the home's store (portable, next to the executable).
 
 use std::path::PathBuf;
 
 use egui_glass::{Backdrop, WindowControls};
-use moon_core::AppHome;
+use moon_core::{AppHome, home::ns};
 use moon_deploy::link::LinkMode;
 use moon_grid::ViewState;
 use serde::{Deserialize, Serialize};
 
-const FILE: &str = "gui.toml";
+/// Key of the settings in the store's settings namespace.
+const KEY: &str = "gui";
 
 /// Which VFS backend launches games.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,24 +62,17 @@ impl Default for GuiSettings {
 }
 
 impl GuiSettings {
-    /// Load the settings; a missing or broken file gives the defaults and an error to show.
+    /// Load the settings; missing or unreadable settings give the defaults (and an error to show).
     pub(crate) fn load(home: &AppHome) -> (Self, Option<String>) {
-        let path = home.settings_file(FILE);
-        match std::fs::read_to_string(&path) {
-            Ok(text) => match toml::from_str(&text) {
-                Ok(settings) => (settings, None),
-                Err(e) => (Self::default(), Some(format!("{}: {e}", path.display()))),
-            },
-            Err(_) => (Self::default(), None),
+        match home.store().get(ns::SETTINGS, KEY) {
+            Ok(settings) => (settings.unwrap_or_default(), None),
+            Err(e) => (Self::default(), Some(e.to_string())),
         }
     }
 
     /// # Errors
-    /// When the file cannot be written.
+    /// When the store cannot be written.
     pub(crate) fn save(&self, home: &AppHome) -> Result<(), String> {
-        let path = home.settings_file(FILE);
-        let text = toml::to_string_pretty(self).map_err(|e| e.to_string())?;
-        std::fs::create_dir_all(home.root()).map_err(|e| e.to_string())?;
-        std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))
+        home.store().put(ns::SETTINGS, KEY, self).map_err(|e| e.to_string())
     }
 }

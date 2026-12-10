@@ -26,7 +26,6 @@ moon_steam.workspace = true
 open.workspace = true
 rfd.workspace = true
 serde.workspace = true
-toml.workspace = true
 
 [lints]
 workspace = true

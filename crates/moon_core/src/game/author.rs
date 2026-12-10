@@ -3,12 +3,12 @@
 //! In MO2 supporting a new game means writing a Python plugin. Here a game is data
 //! ([`GameDef`]), and this module provides what a "new game" dialog needs to fill it in from
 //! a Steam app the user picks: guesses for the directory to virtualize and the executables,
-//! and saving the result as `<home>/games/<id>.toml` so it behaves like a built-in game.
+//! and saving the result in the home's store so it behaves like a built-in game.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use super::{ExecutableDef, GameDef, GameFile, GameRegistry};
-use crate::error::{Result, write_toml};
+use super::{ExecutableDef, GameDef, GameRegistry};
+use crate::{AppHome, error::Result, home::ns};
 
 /// Data directory names used by popular engines, most specific first.
 const DATA_DIR_GUESSES: &[&str] = &["Data", "Data Files", "Content/Paks/~mods", "Mods", "mods"];
@@ -38,15 +38,14 @@ impl GameDef {
 }
 
 impl GameRegistry {
-    /// Save a user definition as `<games_dir>/<id>.toml` and register it.
+    /// Store a definition made in a front end and register it.
     ///
     /// # Errors
-    /// Fails when the file cannot be written.
-    pub fn save_user_game(&mut self, games_dir: &Path, game: GameDef) -> Result<PathBuf> {
-        let path = games_dir.join(format!("{}.toml", game.id));
-        write_toml(&path, &GameFile { game: vec![game.clone()] })?;
+    /// Fails on a store error.
+    pub fn save_user_game(&mut self, home: &AppHome, game: GameDef) -> Result<()> {
+        home.store().put(ns::GAME, &game.id, &game)?;
         self.insert(game);
-        Ok(path)
+        Ok(())
     }
 }
 
@@ -128,10 +127,10 @@ mod tests {
         assert_eq!(def.data_dir, "Data");
         assert_eq!(def.executables, [ExecutableDef { title: "My Game".into(), binary: "bin/x64/My Game.exe".into() }]);
 
-        let games_dir = dir.path().join("games");
+        let home = AppHome::open(dir.path().join("home")).unwrap();
         let mut registry = GameRegistry::default();
-        registry.save_user_game(&games_dir, def.clone()).unwrap();
-        assert_eq!(GameRegistry::load(&games_dir).unwrap().get(&def.id), Some(&def));
+        registry.save_user_game(&home, def.clone()).unwrap();
+        assert_eq!(GameRegistry::load(&home).unwrap().get(&def.id), Some(&def));
         assert_eq!(subdirs(&game), ["bin", "Data"]);
     }
 }

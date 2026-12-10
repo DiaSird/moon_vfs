@@ -8,25 +8,51 @@
 //!
 //! ```text
 //! <exe dir>/.moon_vfs/
-//!   instances/<name>/instance.toml   one file per instance (see `instance::config`)
-//!   games/*.toml                     extra game definitions (see `game`)
-//!   themes/*.toml                    GUI themes
-//!   gui.toml                         GUI state
+//!   moon_vfs.db         everything the manager writes itself (see below)
+//!   games/*.toml        hand-written game definitions to share (optional, see `game`)
+//!   themes/*.toml       hand-written GUI themes (optional)
+//!   instances/<name>/   default base directory of an instance (mods, overwrite, ...)
 //! ```
+//!
+//! State nobody edits by hand (instance configs, profiles, games made in the GUI, front-end
+//! settings) is kept in one SQLite store ([`moon_store`]) instead of a file per item: one open
+//! at startup, and each edit updates a single row atomically instead of rewriting a file.
 
 use std::path::{Path, PathBuf};
+
+use moon_store::Store;
 
 use crate::error::{IoAt as _, Result};
 
 /// Name of the manager directory next to the executable.
 pub const HOME_DIR_NAME: &str = ".moon_vfs";
 
+/// The store file inside the home.
+pub const STORE_FILE: &str = "moon_vfs.db";
+
+/// Namespaces of the store.
+pub mod ns {
+    /// Instance name -> `InstanceConfig`.
+    pub const INSTANCE: &str = "instance";
+    /// Game id -> `GameDef` made in a front end.
+    pub const GAME: &str = "game";
+    /// Front-end name (`gui`, ...) -> its settings.
+    pub const SETTINGS: &str = "settings";
+
+    /// Profile name -> mod list, one namespace per instance.
+    pub fn profiles(instance: &str) -> String {
+        format!("profile/{instance}")
+    }
+}
+
 /// Environment variable that overrides the home directory (tests, several setups side by side).
 pub const HOME_ENV: &str = "MOON_VFS_HOME";
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// The home directory and its open store. Cheap to clone (the store is shared).
+#[derive(Debug, Clone)]
 pub struct AppHome {
     root: PathBuf,
+    store: Store,
 }
 
 impl AppHome {
@@ -36,16 +62,26 @@ impl AppHome {
     /// Fails when the executable's path cannot be determined and no override is set.
     pub fn portable() -> Result<Self> {
         if let Some(root) = std::env::var_os(HOME_ENV) {
-            return Ok(Self::at(root));
+            return Self::open(root);
         }
         let exe = std::env::current_exe().at("<current exe>")?;
         let dir = exe.parent().unwrap_or(Path::new("."));
-        Ok(Self::at(dir.join(HOME_DIR_NAME)))
+        Self::open(dir.join(HOME_DIR_NAME))
     }
 
-    /// A home at an explicit directory.
-    pub fn at(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+    /// Open (or create) the home at an explicit directory.
+    ///
+    /// # Errors
+    /// Fails when the directory or its store cannot be created.
+    pub fn open(root: impl Into<PathBuf>) -> Result<Self> {
+        let root = root.into();
+        let store = Store::open(&root.join(STORE_FILE))?;
+        Ok(Self { root, store })
+    }
+
+    /// The store of everything the manager writes itself.
+    pub const fn store(&self) -> &Store {
+        &self.store
     }
 
     pub fn root(&self) -> &Path {
@@ -68,27 +104,12 @@ impl AppHome {
         self.root.join("themes")
     }
 
-    /// A settings file of a front end (`gui.toml`, ...).
-    pub fn settings_file(&self, name: &str) -> PathBuf {
-        self.root.join(name)
-    }
-
-    /// Names of the instances, sorted. Missing home = no instances.
+    /// Names of the instances, sorted case-insensitively.
     ///
     /// # Errors
-    /// Fails when the instances directory exists but cannot be listed.
+    /// Fails on a store error.
     pub fn instance_names(&self) -> Result<Vec<String>> {
-        let dir = self.instances_dir();
-        let entries = match std::fs::read_dir(&dir) {
-            Ok(entries) => entries,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(e) => return Err(e).at(dir),
-        };
-        let mut names: Vec<String> = entries
-            .filter_map(|e| e.ok())
-            .filter(|e| e.path().join(crate::instance::CONFIG_FILE).is_file())
-            .filter_map(|e| e.file_name().into_string().ok())
-            .collect();
+        let mut names = self.store.keys(ns::INSTANCE)?;
         // Cached key: one lowercase copy per name, not one per comparison.
         names.sort_by_cached_key(|n| n.to_lowercase());
         Ok(names)

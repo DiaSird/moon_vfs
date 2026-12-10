@@ -21,7 +21,7 @@ pub use self::ops::Side;
 pub struct ModId(pub u32);
 
 /// What an entry stands for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ModKind {
     /// A directory in the instance's mods directory.
     Regular,

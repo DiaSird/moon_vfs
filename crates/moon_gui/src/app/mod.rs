@@ -68,7 +68,7 @@ impl App {
         error: Option<String>,
     ) -> Self {
         let ctx = cc.egui_ctx.clone();
-        let (games, games_error) = match GameRegistry::load(&home.games_dir()) {
+        let (games, games_error) = match GameRegistry::load(&home) {
             Ok(games) => (games, None),
             Err(e) => (GameRegistry::default(), Some(e.to_string())),
         };

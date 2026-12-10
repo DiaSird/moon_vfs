@@ -45,7 +45,9 @@ fn sanitize(name: &str) -> String {
 fn unique_name(home: &AppHome, base: &str) -> String {
     (1..)
         .map(|n| if n == 1 { base.to_owned() } else { format!("{base} {n}") })
-        .find(|name| !home.instance_dir(name).exists())
+        .find(|name| {
+            !home.instance_dir(name).exists() && !home.store().contains(crate::home::ns::INSTANCE, name).unwrap_or(true)
+        })
         .unwrap_or_else(|| base.to_owned())
 }
 
@@ -57,7 +59,7 @@ mod tests {
 
     fn setup() -> (tempfile::TempDir, AppHome, GameRegistry) {
         let tmp = tempfile::tempdir().unwrap();
-        let home = AppHome::at(tmp.path().join(".moon_vfs"));
+        let home = AppHome::open(tmp.path().join(".moon_vfs")).unwrap();
         (tmp, home, GameRegistry::default())
     }
 

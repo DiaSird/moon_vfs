@@ -27,7 +27,7 @@ use crate::{
     error::{Error, IoAt as _, Result},
 };
 
-const MANIFEST: &str = "deploy.json";
+const MANIFEST: &str = "deploy.msgpack";
 const BACKUP_DIR: &str = "deploy_backup";
 
 #[derive(Debug)]

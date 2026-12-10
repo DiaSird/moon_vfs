@@ -161,7 +161,7 @@ mod tests {
 
     fn setup() -> (tempfile::TempDir, AppHome, GameRegistry) {
         let tmp = tempfile::tempdir().unwrap();
-        let home = AppHome::at(tmp.path().join(".moon_vfs"));
+        let home = AppHome::open(tmp.path().join(".moon_vfs")).unwrap();
         (tmp, home, GameRegistry::default())
     }
 

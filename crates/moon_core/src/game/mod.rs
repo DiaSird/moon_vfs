@@ -71,12 +71,28 @@ impl Default for GameRegistry {
 }
 
 impl GameRegistry {
-    /// Built-in games plus every `*.toml` in `dir` (a missing directory is fine).
+    /// Built-in games, then the hand-written `<home>/games/*.toml`, then the games made in a
+    /// front end (stored), each replacing an earlier one with the same id.
     ///
     /// # Errors
     /// Fails on an unreadable or invalid file: a silently ignored typo would make a game
     /// "disappear" with no hint why.
-    pub fn load(dir: &Path) -> Result<Self> {
+    pub fn load(home: &crate::AppHome) -> Result<Self> {
+        let mut registry = Self::from_dir(&home.games_dir())?;
+        let store = home.store();
+        for id in store.keys(crate::home::ns::GAME)? {
+            if let Some(game) = store.get(crate::home::ns::GAME, &id)? {
+                registry.insert(game);
+            }
+        }
+        Ok(registry)
+    }
+
+    /// Built-in games plus every `*.toml` in `dir` (a missing directory is fine).
+    ///
+    /// # Errors
+    /// See [`Self::load`].
+    pub fn from_dir(dir: &Path) -> Result<Self> {
         let mut registry = Self::default();
         let entries = match std::fs::read_dir(dir) {
             Ok(entries) => entries,
@@ -132,7 +148,7 @@ mod tests {
             "[[game]]\nid = \"skyrimse\"\nname = \"Custom\"\n\n[[game]]\nid = \"new\"\nname = \"New\"\n",
         )
         .unwrap();
-        let reg = GameRegistry::load(dir.path()).unwrap();
+        let reg = GameRegistry::from_dir(dir.path()).unwrap();
         assert_eq!(reg.get("skyrimse").unwrap().name, "Custom");
         assert!(reg.get("new").is_some());
         assert_eq!(reg.by_mo2_name("Fallout 4").unwrap().id, "fallout4");

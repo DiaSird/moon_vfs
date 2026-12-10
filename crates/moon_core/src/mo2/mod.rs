@@ -5,14 +5,14 @@
 
 //! Interoperability with Mod Organizer 2.
 //!
-//! Strategy: share data instead of converting it. Instances use MO2's directory layout and
-//! profile format, so
+//! Strategy: share the mods, convert the small state. Instances use MO2's directory layout
+//! for mods and overwrite, so
 //!
-//! * **import** only creates an `instance.toml` whose directories point at the MO2 instance's
-//!   (nothing is copied; both managers keep working on the same mods), and
-//! * **export** writes a `ModOrganizer.ini` that points MO2 at this instance's directories.
-//!
-//! A single profile can also be copied either way ([`copy_profile`]).
+//! * **import** creates an instance whose directories point at the MO2 instance's (no mod is
+//!   copied; both managers keep working on the same mods) and copies each profile's
+//!   `modlist.txt` into the store, and
+//! * **export** writes a `ModOrganizer.ini` that points MO2 at this instance's directories and
+//!   a `modlist.txt` for each profile.
 
 pub mod ini;
 pub mod modlist_txt;
@@ -23,11 +23,13 @@ use self::ini::Ini;
 use crate::{
     AppHome, GameRegistry, Instance, InstanceConfig,
     error::{Error, IoAt as _, Result},
-    instance::{Executable, MODLIST_FILE, write_atomic},
+    instance::Executable,
 };
 
 /// MO2's instance file.
 pub const INI_FILE: &str = "ModOrganizer.ini";
+/// MO2's mod list of a profile.
+pub const MODLIST_FILE: &str = "modlist.txt";
 const EXE_SECTION: &str = "customExecutables";
 
 /// Create an instance that uses the MO2 instance in `mo2_dir` (the directory holding
@@ -62,7 +64,24 @@ pub fn import(home: &AppHome, games: &GameRegistry, mo2_dir: &Path, name: &str) 
         config.selected_profile = profile;
     }
     config.executables = read_executables(&ini);
-    Instance::create(home, games, name, config)
+    let instance = Instance::create(home, games, name, config)?;
+    import_profiles(&instance)?;
+    Ok(instance)
+}
+
+/// Copy every `<profiles dir>/<name>/modlist.txt` into the store.
+fn import_profiles(instance: &Instance) -> Result<()> {
+    let dir = instance.profiles_dir();
+    let Ok(entries) = std::fs::read_dir(&dir) else { return Ok(()) };
+    for entry in entries.filter_map(|e| e.ok()) {
+        let file = entry.path().join(MODLIST_FILE);
+        let (Ok(text), Some(name)) = (std::fs::read_to_string(&file), entry.file_name().to_str().map(str::to_owned))
+        else {
+            continue; // not a profile
+        };
+        instance.create_profile(&name, modlist_txt::parse(&text))?;
+    }
+    Ok(())
 }
 
 /// Write (or update) `<dest>/ModOrganizer.ini` so MO2 opens this instance's data.
@@ -92,20 +111,21 @@ pub fn export(instance: &Instance, dest: &Path) -> Result<PathBuf> {
     ini.set("Settings", "download_directory", &slash(instance.downloads_dir()));
     write_executables(&mut ini, instance);
 
+    for name in instance.profile_names()? {
+        let profile = instance.load_profile(&name)?;
+        std::fs::create_dir_all(&profile.dir).at(&profile.dir)?;
+        write_atomic(&profile.dir.join(MODLIST_FILE), &modlist_txt::write(&profile.mods))?;
+    }
     std::fs::create_dir_all(dest).at(dest)?;
     std::fs::write(&path, ini.to_string()).at(&path)?;
     Ok(path)
 }
 
-/// Copy a profile's `modlist.txt` between two profile directories (either manager's).
-///
-/// # Errors
-/// Fails when the source cannot be read or the destination written.
-pub fn copy_profile(from: &Path, to: &Path) -> Result<()> {
-    let src = from.join(MODLIST_FILE);
-    let text = std::fs::read_to_string(&src).at(&src)?;
-    std::fs::create_dir_all(to).at(to)?;
-    write_atomic(&to.join(MODLIST_FILE), &text)
+/// Write through a temporary file and a rename, so MO2 never reads half a file.
+fn write_atomic(path: &Path, text: &str) -> Result<()> {
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, text).at(&tmp)?;
+    std::fs::rename(&tmp, path).at(path)
 }
 
 fn read_executables(ini: &Ini) -> Vec<Executable> {
@@ -147,7 +167,7 @@ mod tests {
 
     fn setup() -> (tempfile::TempDir, AppHome, GameRegistry) {
         let tmp = tempfile::tempdir().unwrap();
-        let home = AppHome::at(tmp.path().join(".moon_vfs"));
+        let home = AppHome::open(tmp.path().join(".moon_vfs")).unwrap();
         (tmp, home, GameRegistry::default())
     }
 
@@ -166,6 +186,7 @@ mod tests {
             Instance::create(&home, &games, "Src", InstanceConfig::new("fallout4", tmp.path().join("fo4"))).unwrap();
         add_mod(&instance, "Mod_separator", &[]);
         fs::create_dir_all(instance.mods_dir().join("Mod_separator")).unwrap();
+        instance.create_profile("Default", crate::ModList::new()).unwrap();
 
         let mo2_dir = tmp.path().join("mo2");
         mo2::export(&instance, &mo2_dir).unwrap();

@@ -9,8 +9,11 @@ pub enum Error {
     #[error("{path}: {source}")]
     Io { path: PathBuf, source: std::io::Error },
 
-    #[error("deploy manifest {path}: {source}")]
-    Manifest { path: PathBuf, source: serde_json::Error },
+    #[error("{path}: invalid deployment record: {source}")]
+    ManifestDecode { path: PathBuf, source: rmp_serde::decode::Error },
+
+    #[error("{path}: cannot write deployment record: {source}")]
+    ManifestEncode { path: PathBuf, source: rmp_serde::encode::Error },
 
     /// The usvfs DLL is missing, has the wrong bitness or lacks an export.
     #[error("usvfs library {path}: {message}")]

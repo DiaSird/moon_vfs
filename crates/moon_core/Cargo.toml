@@ -11,6 +11,7 @@ repository.workspace = true
 [dependencies]
 moon_overlay.workspace = true
 moon_steam.workspace = true
+moon_store.workspace = true
 rustc-hash.workspace = true
 serde.workspace = true
 thiserror.workspace = true
