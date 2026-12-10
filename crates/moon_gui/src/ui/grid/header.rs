@@ -7,14 +7,15 @@ use moon_plugin::Registry;
 
 const HEADER_H: f32 = 26.0;
 
-pub(super) fn show(ui: &mut Ui, registry: &Registry, widths: &[f32], view: &mut ViewState) {
+/// `left`: space before the first column (the conflict-link gutter).
+pub(super) fn show(ui: &mut Ui, registry: &Registry, widths: &[f32], view: &mut ViewState, left: f32) {
     let p = Palette::get(ui.ctx());
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), HEADER_H), Sense::hover());
     let painter = ui.painter_at(rect);
     painter.hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0, p.line));
 
     let font = TextStyle::Small.resolve(ui.style());
-    let mut x = rect.left();
+    let mut x = rect.left() + left;
     for (column, &width) in registry.columns().iter().zip(widths) {
         let cell = egui::Rect::from_min_size(pos2(x, rect.top()), vec2(width, HEADER_H));
         x += width;

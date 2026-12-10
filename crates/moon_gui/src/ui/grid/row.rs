@@ -20,6 +20,9 @@ pub(super) struct Row<'a> {
     /// Index in the mod list.
     pub index: usize,
     pub stripe: bool,
+    pub links: &'a super::links::Links,
+    /// Space before the first column (the conflict-link gutter).
+    pub left: f32,
 }
 
 /// What a row reports back to the grid.
@@ -43,7 +46,9 @@ impl Row<'_> {
         let list = self.session.mods();
         let entry = &list.entries()[self.index];
         let id = entry.id;
-        let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click_and_drag());
+        let (full, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::hover());
+        let rect = Rect::from_min_max(pos2(full.left() + self.left, full.top()), full.max);
+        let resp = ui.interact(rect, ui.scope_id().with(("row", id)), Sense::click_and_drag());
         let mut out = RowOut::default();
 
         // --- input ---------------------------------------------------------------------------
@@ -78,6 +83,7 @@ impl Row<'_> {
             (_, true) => p.fill,
             (_, false) => egui::Color32::TRANSPARENT,
         };
+        let base = self.links.tint(&p, id).unwrap_or(base);
         let fill = lerp(lerp(base, p.fill2, hover), p.accent.gamma_multiply(0.32), selected);
         ui.painter().rect_filled(rect.shrink2(vec2(2.0, 0.5)), 6, fill);
 

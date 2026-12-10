@@ -25,6 +25,6 @@ pub mod scan;
 
 pub use self::{
     plan::{MountPlan, PlannedFile},
-    resolve::{ConflictState, LayerConflicts, Overlay},
+    resolve::{ConflictState, LayerConflicts, Overlay, Relation},
     scan::{FileEntry, ModFiles, scan_dir, scan_dirs},
 };

@@ -1,0 +1,132 @@
+//! What the rows tell of one picked mod's conflicts, as MO2 colors rows when a mod is selected,
+//! plus lines in the gutter joining the picked row to every mod it shares files with.
+//!
+//! ```text
+//!  ╭──● [☑] Paraglider      <- the picked mod (the only selected row)
+//!  │    [☑] Flinching       <- green: the picked mod replaces its files
+//!  ╰──● [☑] Precision       <- red: it replaces the picked mod's; orange: both
+//!  ^ the gutter: thicker lines for more shared files
+//! ```
+//!
+//! The relations are computed once per pick (and again after an edit), not per frame; a frame
+//! only looks them up.
+
+use egui::{Color32, Painter, Rect, Stroke, epaint::CubicBezierShape, pos2};
+use egui_glass::Palette;
+use moon_core::{ModId, Session};
+use moon_overlay::Relation;
+
+use super::ROW_H;
+
+/// Width of the gutter left of the rows where the lines run.
+pub(super) const GUTTER: f32 = 18.0;
+
+// `(weakest, strongest)`: what a relation of strength 0.0 and 1.0 gets.
+const ROW_TINT: (f32, f32) = (0.12, 0.45);
+const LINE_ALPHA: (f32, f32) = (0.4, 1.0);
+const LINE_WIDTH: (f32, f32) = (1.0, 3.5);
+const LINE_DOT: (f32, f32) = (1.5, 3.0);
+/// Rows this far apart bend out to the gutter's left edge; nearer ones bend less, so the lines
+/// do not lie on one another.
+const BEND_DISTANCE: f32 = 400.0;
+const BEND_MIN: f32 = 0.3;
+
+#[derive(Debug, Default)]
+pub(crate) struct Links {
+    /// What the links were computed from: rows version and the picked mod.
+    key: Option<(u64, ModId)>,
+    /// Display index of the picked row.
+    picked_row: Option<usize>,
+    /// Related mods, sorted by id (looked up per drawn row).
+    by_id: Vec<(ModId, Relation)>,
+    /// Related rows by display index (for the lines; also rows scrolled out of view).
+    rows: Vec<(usize, Relation)>,
+    max: u32,
+}
+
+impl Links {
+    /// Recompute when the rows or the pick changed. `picked`: the only selected mod.
+    pub(super) fn refresh(&mut self, rows_version: u64, ids: &[ModId], session: &Session, picked: Option<ModId>) {
+        let key = picked.map(|id| (rows_version, id));
+        if key == self.key {
+            return;
+        }
+        self.key = key;
+        self.by_id.clear();
+        self.rows.clear();
+        self.max = 0;
+        self.picked_row = None;
+        let Some(picked) = picked else { return };
+        self.picked_row = ids.iter().position(|&id| id == picked);
+        let Some(layer) = session.layer_of(picked) else { return };
+        for relation in session.overlay().relations(layer) {
+            if let Some(id) = session.mod_of_layer(relation.layer) {
+                self.by_id.push((id, relation));
+                self.max = self.max.max(relation.count());
+            }
+        }
+        self.by_id.sort_unstable_by_key(|(id, _)| *id);
+        // One pass over the rows; the related mods are found by binary search.
+        for (row, id) in ids.iter().enumerate() {
+            if let Some(relation) = self.get(*id) {
+                self.rows.push((row, relation));
+            }
+        }
+    }
+
+    fn get(&self, id: ModId) -> Option<Relation> {
+        self.by_id.binary_search_by_key(&id, |(id, _)| *id).ok().map(|i| self.by_id[i].1)
+    }
+
+    /// Background of a row that is related to the picked mod.
+    pub(super) fn tint(&self, p: &Palette, id: ModId) -> Option<Color32> {
+        let relation = self.get(id)?;
+        Some(color(p, relation).gamma_multiply(scaled(ROW_TINT, strength(relation.count(), self.max))))
+    }
+
+    /// The lines in the gutter. `top`: screen y of row 0 (may be above the view);
+    /// `fade`: 0..1 while the pick appears.
+    pub(super) fn paint(&self, painter: &Painter, p: &Palette, gutter: Rect, top: f32, fade: f32) {
+        let Some(picked) = self.picked_row else { return };
+        let y = |row: usize| top + (row as f32 + 0.5) * ROW_H;
+        let from = pos2(gutter.right(), y(picked));
+        for &(row, relation) in &self.rows {
+            let strength = strength(relation.count(), self.max);
+            let c = color(p, relation).gamma_multiply(scaled(LINE_ALPHA, strength) * fade);
+            let to = pos2(gutter.right(), y(row));
+            let far = ((to.y - from.y).abs() / BEND_DISTANCE).clamp(BEND_MIN, 1.0);
+            let bend = egui::lerp(gutter.right()..=gutter.left() + 2.0, far);
+            let points = [from, pos2(bend, from.y), pos2(bend, to.y), to];
+            let stroke = Stroke::new(scaled(LINE_WIDTH, strength), c);
+            painter.add(CubicBezierShape::from_points_stroke(points, false, Color32::TRANSPARENT, stroke));
+            painter.circle_filled(to, scaled(LINE_DOT, strength), c);
+        }
+        if !self.rows.is_empty() {
+            painter.circle_filled(from, 3.5, p.accent.gamma_multiply(fade));
+        }
+    }
+}
+
+/// Green: the picked mod replaces its files; red: it replaces the picked mod's; orange: both.
+fn color(p: &Palette, r: Relation) -> Color32 {
+    match (r.overridden_by_picked > 0, r.overrides_picked > 0) {
+        (true, true) => p.warn,
+        (true, false) => p.ok,
+        _ => p.danger,
+    }
+}
+
+/// How strong `count` is among counts up to `max`, 0..1. Logarithmic: one shared file is
+/// visible, and a thousand do not drown ten.
+fn strength(count: u32, max: u32) -> f32 {
+    if max == 0 {
+        return 0.0;
+    }
+    #[expect(clippy::cast_precision_loss, reason = "file counts, far below 2^24")]
+    let (count, max) = (count as f32, max as f32);
+    (count.ln_1p() / max.ln_1p()).clamp(0.0, 1.0)
+}
+
+fn scaled((weakest, strongest): (f32, f32), strength: f32) -> f32 {
+    (strongest - weakest).mul_add(strength, weakest)
+}

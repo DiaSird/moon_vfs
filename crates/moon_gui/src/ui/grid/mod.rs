@@ -6,6 +6,7 @@
 //! paints and collects input.
 
 mod header;
+mod links;
 mod row;
 
 use egui::{Id, Rect, ScrollArea, Ui, vec2};
@@ -28,6 +29,10 @@ pub(crate) struct RowsCache {
     rows: Vec<usize>,
     /// The same rows as ids (for Shift-click ranges).
     ids: Vec<ModId>,
+    /// Bumped whenever `rows` is rebuilt: what derived caches compare against.
+    version: u64,
+    /// Conflict links of the picked mod.
+    links: links::Links,
 }
 
 impl RowsCache {
@@ -50,6 +55,7 @@ impl RowsCache {
         self.ids.clear();
         self.ids.extend(self.rows.iter().map(|&i| list.entries()[i].id));
         self.view = Some(view.clone());
+        self.version = self.version.wrapping_add(1);
     }
 }
 
@@ -67,18 +73,26 @@ pub(crate) struct Grid<'a> {
 impl Grid<'_> {
     pub(crate) fn show(self, ui: &mut Ui) {
         let Self { session, registry, view, selection, drag, cache, actions } = self;
-        let widths = column_widths(registry, ui.available_width());
-        header::show(ui, registry, &widths, view);
+        let widths = column_widths(registry, ui.available_width() - links::GUTTER);
+        header::show(ui, registry, &widths, view, links::GUTTER);
         cache.refresh(session, view, registry);
+        let picked = match selection.ids() {
+            [one] => Some(*one),
+            _ => None,
+        };
+        cache.links.refresh(cache.version, &cache.ids, session, picked);
 
         let draggable = can_drag(view);
         let mut line: Option<f32> = None;
+        // `show_rows` adds the spacing to the row height: it must be zero before the call, or
+        // the scroll range drifts from the rows drawn.
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let links = &cache.links;
         let body = ScrollArea::vertical().id_salt("mod_grid").auto_shrink(false).show_rows(
             ui,
             ROW_H,
             cache.rows.len(),
             |ui, range| {
-                ui.spacing_mut().item_spacing.y = 0.0;
                 for (slot, &index) in cache.rows[range.clone()].iter().enumerate() {
                     let row = row::Row {
                         session,
@@ -87,6 +101,8 @@ impl Grid<'_> {
                         widths: &widths,
                         index,
                         stripe: (range.start + slot) % 2 == 1,
+                        links,
+                        left: links::GUTTER,
                     };
                     let out = row.show(ui, selection, drag, &cache.ids, draggable);
                     actions.extend(out.action);
@@ -94,6 +110,13 @@ impl Grid<'_> {
                 }
             },
         );
+        let fade = ui.ctx().animate_bool_with_time(Id::unique("conflict_links"), picked.is_some(), 0.15);
+        if fade > 0.0 {
+            let area = body.inner_rect;
+            let gutter = Rect::from_min_max(area.min, egui::pos2(area.left() + links::GUTTER, area.bottom()));
+            let painter = ui.painter_at(area);
+            links.paint(&painter, &Palette::get(ui.ctx()), gutter, area.top() - body.state.clamped_offset().y, fade);
+        }
         finish_drag(ui, body.inner_rect, drag, line, actions);
     }
 }

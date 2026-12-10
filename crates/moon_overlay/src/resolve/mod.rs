@@ -5,13 +5,17 @@
 //! later (higher priority) layer replaces a file of an earlier one.
 
 mod conflict;
+mod relation;
 
 use std::sync::Arc;
 
 use rustc_hash::FxHashMap;
 use smallvec::SmallVec;
 
-pub use self::conflict::{ConflictState, LayerConflicts};
+pub use self::{
+    conflict::{ConflictState, LayerConflicts},
+    relation::Relation,
+};
 use crate::scan::ModFiles;
 
 /// Who provides one virtual file.
