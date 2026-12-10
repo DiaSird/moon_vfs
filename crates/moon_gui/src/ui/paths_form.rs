@@ -1,0 +1,135 @@
+//! The paths of an instance, as in MO2's Settings › Paths: base directory, downloads, mods,
+//! profiles, overwrite. Used by the new-instance wizard and the instance settings window.
+//!
+//! Values are templates (`%BASE_DIR%/mods`), so moving the base directory moves everything
+//! that was not placed elsewhere on purpose. A folder picked with Browse below the base
+//! directory is written back as `%BASE_DIR%/...` for the same reason. The resolved path is
+//! shown under each field; nothing is created here (directories appear when first used).
+
+use std::path::{Path, PathBuf};
+
+use egui::{RichText, Ui};
+use egui_glass::{Button, Palette};
+use moon_core::{InstanceConfig, instance::config::BASE_DIR};
+
+#[derive(Debug, Clone)]
+pub(crate) struct PathsForm {
+    pub(crate) game_dir: String,
+    /// Empty: the instance directory in the portable home.
+    pub(crate) base: String,
+    pub(crate) downloads: String,
+    pub(crate) mods: String,
+    pub(crate) profiles: String,
+    pub(crate) overwrite: String,
+}
+
+impl PathsForm {
+    pub(crate) fn new(config: &InstanceConfig) -> Self {
+        Self {
+            game_dir: config.game_dir.display().to_string(),
+            base: config.base_dir.as_ref().map(|b| b.display().to_string()).unwrap_or_default(),
+            downloads: config.downloads_dir.clone(),
+            mods: config.mods_dir.clone(),
+            profiles: config.profiles_dir.clone(),
+            overwrite: config.overwrite_dir.clone(),
+        }
+    }
+
+    /// Write the edited paths into `config`.
+    pub(crate) fn apply(&self, config: &mut InstanceConfig) {
+        config.game_dir = PathBuf::from(self.game_dir.trim());
+        let base = self.base.trim();
+        config.base_dir = (!base.is_empty()).then(|| PathBuf::from(base));
+        config.downloads_dir = self.downloads.trim().to_owned();
+        config.mods_dir = self.mods.trim().to_owned();
+        config.profiles_dir = self.profiles.trim().to_owned();
+        config.overwrite_dir = self.overwrite.trim().to_owned();
+    }
+
+    /// `instance_dir`: the default base directory (shown when the base is empty).
+    pub(crate) fn ui(&mut self, ui: &mut Ui, instance_dir: &Path) {
+        let p = Palette::get(ui.ctx());
+        let mut config = InstanceConfig::new("", "");
+        self.apply(&mut config);
+        let base = config.base(instance_dir);
+
+        egui::Grid::new("instance_paths").num_columns(3).spacing([8.0, 2.0]).show(ui, |ui| {
+            row(ui, &p, "Game", &mut self.game_dir, None, "Game folder", None);
+            let hint = format!("{} (portable)", instance_dir.display());
+            row(ui, &p, "Base directory", &mut self.base, None, &hint, None);
+            for (label, value) in [
+                ("Downloads", &mut self.downloads),
+                ("Mods", &mut self.mods),
+                ("Profiles", &mut self.profiles),
+                ("Overwrite", &mut self.overwrite),
+            ] {
+                let resolved = config.expand(value, instance_dir);
+                row(ui, &p, label, value, Some(&base), &format!("{BASE_DIR}/{}", label.to_lowercase()), Some(resolved));
+            }
+        });
+        ui.label(RichText::new(format!("{BASE_DIR} = {}", base.display())).small().color(p.text3));
+    }
+}
+
+/// One labelled path field with Browse, and the resolved path below when it differs.
+fn row(
+    ui: &mut Ui,
+    p: &Palette,
+    label: &str,
+    value: &mut String,
+    base: Option<&Path>,
+    hint: &str,
+    resolved: Option<PathBuf>,
+) {
+    ui.label(label);
+    ui.vertical(|ui| {
+        ui.add(egui::TextEdit::singleline(value).hint_text(hint).desired_width(320.0));
+        if let Some(resolved) = resolved {
+            let exists = resolved.is_dir();
+            let note = if exists { "" } else { "  (created when first used)" };
+            ui.label(RichText::new(format!("{}{note}", resolved.display())).small().color(p.text3));
+        }
+    });
+    if ui.add(Button::new("Browse…").small()).clicked()
+        && let Some(dir) = rfd::FileDialog::new().set_title(label).pick_folder()
+    {
+        *value = template(&dir, base);
+    }
+    ui.end_row();
+}
+
+/// `dir` as a template: `%BASE_DIR%/rest` when it is below `base`.
+fn template(dir: &Path, base: Option<&Path>) -> String {
+    match base.and_then(|b| dir.strip_prefix(b).ok()) {
+        Some(rest) if rest.as_os_str().is_empty() => BASE_DIR.to_owned(),
+        Some(rest) => format!("{BASE_DIR}/{}", rest.to_string_lossy().replace('\\', "/")),
+        None => dir.display().to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn picked_folders_below_the_base_become_templates() {
+        let base = Path::new("/e/modding");
+        assert_eq!(template(Path::new("/e/modding/mods"), Some(base)), "%BASE_DIR%/mods");
+        assert_eq!(template(Path::new("/e/modding"), Some(base)), "%BASE_DIR%");
+        assert_eq!(template(Path::new("/f/dl"), Some(base)), Path::new("/f/dl").display().to_string());
+    }
+
+    #[test]
+    fn apply_round_trips_and_empty_base_means_portable() {
+        let mut config = InstanceConfig::new("skyrimse", "/games/skyrim");
+        config.base_dir = Some("/e/modding".into());
+        config.mods_dir = "/f/mods".into();
+        let mut form = PathsForm::new(&config);
+        let mut out = InstanceConfig::new("skyrimse", "");
+        form.apply(&mut out);
+        assert_eq!(out, config);
+        form.base.clear();
+        form.apply(&mut out);
+        assert_eq!(out.base_dir, None);
+    }
+}

@@ -42,6 +42,16 @@ const EXE_SECTION: &str = "customExecutables";
 /// # Errors
 /// Fails when the INI cannot be read, names an unknown game, or the instance name is taken.
 pub fn import(home: &AppHome, games: &GameRegistry, mo2_dir: &Path, name: &str) -> Result<Instance> {
+    let config = read_config(games, mo2_dir)?;
+    import_config(home, games, name, config)
+}
+
+/// The instance configuration an MO2 instance describes: game, paths, executables.
+/// Nothing is written: the GUI shows it for review before [`import_config`].
+///
+/// # Errors
+/// Fails when the INI cannot be read or names an unknown game.
+pub fn read_config(games: &GameRegistry, mo2_dir: &Path) -> Result<InstanceConfig> {
     let ini_path = mo2_dir.join(INI_FILE);
     let ini = Ini::parse(&std::fs::read_to_string(&ini_path).at(&ini_path)?);
     let general = |key: &str| ini.get("General", key).filter(|v| !v.is_empty());
@@ -68,6 +78,15 @@ pub fn import(home: &AppHome, games: &GameRegistry, mo2_dir: &Path, name: &str) 
         config.selected_profile = profile;
     }
     config.executables = read_executables(&ini);
+    Ok(config)
+}
+
+/// Create an instance from a configuration read by [`read_config`] (possibly edited), and
+/// copy the MO2 profiles found in its profiles directory.
+///
+/// # Errors
+/// Fails when the name is taken or a profile cannot be stored.
+pub fn import_config(home: &AppHome, games: &GameRegistry, name: &str, config: InstanceConfig) -> Result<Instance> {
     let instance = Instance::create(home, games, name, config)?;
     import_profiles(&instance)?;
     Ok(instance)

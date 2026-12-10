@@ -23,13 +23,19 @@ pub(super) struct Configure {
     subdirs: Vec<String>,
     /// Programs found in the game directory and whether to add them.
     programs: Vec<(String, bool)>,
-    pub(super) instance_name: String,
-    /// Where mods and profiles go; empty = inside the portable home.
-    pub(super) base_dir: String,
+    /// The MO2 instance being imported, if any: carried to the paths step.
+    pub(super) mo2: Option<Mo2Source>,
+}
+
+/// An MO2 instance chosen as the starting point: its folder and what its INI says.
+#[derive(Debug, Clone)]
+pub(super) struct Mo2Source {
+    pub(super) dir: PathBuf,
+    pub(super) config: moon_core::InstanceConfig,
 }
 
 impl Configure {
-    pub(super) fn new(def: GameDef, game_dir: PathBuf, known: bool) -> Self {
+    pub(super) fn new(def: GameDef, game_dir: PathBuf, known: bool, mo2: Option<Mo2Source>) -> Self {
         let data: Vec<String> = def.data_dir.split('/').filter(|c| !c.is_empty()).map(str::to_owned).collect();
         let listed: Vec<&str> = def.executables.iter().map(|e| e.binary.as_str()).collect();
         let mut programs: Vec<(String, bool)> =
@@ -40,17 +46,8 @@ impl Configure {
                 programs.push((exe.binary.clone(), true));
             }
         }
-        let mut this = Self {
-            name: def.name.clone(),
-            instance_name: def.name.clone(),
-            original: def,
-            known,
-            game_dir,
-            data,
-            subdirs: Vec::new(),
-            programs,
-            base_dir: String::new(),
-        };
+        let mut this =
+            Self { name: def.name.clone(), original: def, known, game_dir, data, subdirs: Vec::new(), programs, mo2 };
         this.reload_subdirs();
         this
     }
@@ -131,30 +128,13 @@ impl Configure {
             }
         });
 
-        widgets::section_label(ui, "INSTANCE");
-        ui.horizontal(|ui| {
-            ui.label("Name");
-            ui.text_edit_singleline(&mut self.instance_name);
-        });
-        ui.horizontal(|ui| {
-            ui.label("Data folder");
-            ui.add(egui::TextEdit::singleline(&mut self.base_dir).hint_text("inside .moon_vfs (portable)"));
-            if ui.add(Button::new("Browse…").small()).clicked()
-                && let Some(dir) =
-                    rfd::FileDialog::new().set_title("Mods, profiles and downloads go here").pick_folder()
-            {
-                self.base_dir = dir.display().to_string();
-            }
-        });
-
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             if ui.add(Button::new("‹ Back").ghost()).clicked() {
                 next = Next::Back;
             }
-            let ready = !self.instance_name.trim().is_empty() && !self.name.trim().is_empty();
-            if ui.add_enabled(ready, Button::new("Create instance").primary()).clicked() {
-                next = Next::Create;
+            if ui.add_enabled(!self.name.trim().is_empty(), Button::new("Next ›").primary()).clicked() {
+                next = Next::Paths;
             }
         });
         next

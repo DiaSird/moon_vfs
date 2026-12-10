@@ -7,6 +7,7 @@ pub(crate) mod grid;
 mod menu;
 mod mod_pane;
 pub(crate) mod new_game;
+pub(crate) mod paths_form;
 mod settings_window;
 mod side;
 mod status;

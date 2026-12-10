@@ -204,18 +204,12 @@ impl App {
         }
     }
 
+    /// Import an MO2 instance through the wizard's paths step, so the paths can be reviewed.
     fn import_mo2(&mut self) {
-        let Some(dir) = rfd::FileDialog::new().set_title("MO2 instance (folder with ModOrganizer.ini)").pick_folder()
-        else {
-            return;
-        };
-        let name = dir.file_name().map_or_else(|| "MO2".to_owned(), |n| n.to_string_lossy().into_owned());
-        match mo2::import(&self.home, &self.games, &dir, &name) {
-            Ok(instance) => {
-                self.instances = self.home.instance_names().unwrap_or_default();
-                self.actions.push(super::Action::OpenInstance(instance.name().to_owned()));
-            }
-            Err(e) => self.error(e.to_string()),
+        match crate::ui::new_game::NewGame::from_mo2(&self.games) {
+            Ok(Some(wizard)) => self.new_game = Some(wizard),
+            Ok(None) => {}
+            Err(e) => self.error(e),
         }
     }
 

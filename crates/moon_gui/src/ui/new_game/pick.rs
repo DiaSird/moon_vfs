@@ -1,4 +1,4 @@
-//! Step 1: choose the game from the installed Steam apps, or any folder.
+//! Step 1: choose the game from the installed Steam apps, any folder, or an MO2 instance.
 
 use egui::{RichText, ScrollArea, Ui};
 use egui_glass::{Button, Palette, widgets};
@@ -37,6 +37,9 @@ impl Pick {
             {
                 let name = dir.file_name().map_or_else(|| "Game".to_owned(), |n| n.to_string_lossy().into_owned());
                 next = Next::Configure(Box::new(GameDef::guess(&name, None, &dir)), dir, false);
+            }
+            if ui.add(Button::new("Import MO2 instance…")).clicked() {
+                next = Next::Mo2;
             }
         });
         if !self.steam_found {
