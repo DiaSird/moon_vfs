@@ -89,7 +89,6 @@ pub fn apply_backdrop(window: &eframe::Frame, backdrop: Backdrop, p: &Palette) -
 }
 
 /// How the window surface is painted.
-#[derive(Debug)]
 pub struct Surface<'a> {
     pub backdrop: Backdrop,
     /// The OS window is transparent: the corners can be rounded.
@@ -98,6 +97,18 @@ pub struct Surface<'a> {
     pub custom_frame: bool,
     /// An image over the wallpaper, and its opacity.
     pub image: Option<(&'a egui::TextureHandle, f32)>,
+}
+
+// Manual: `TextureHandle` has no `Debug`.
+impl std::fmt::Debug for Surface<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Surface")
+            .field("backdrop", &self.backdrop)
+            .field("transparent", &self.transparent)
+            .field("custom_frame", &self.custom_frame)
+            .field("image", &self.image.map(|(_, opacity)| opacity))
+            .finish()
+    }
 }
 
 /// Paints the window's background and glass. Returns the window rect.
