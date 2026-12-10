@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/moon_overlay", "crates/moon_steam"]
+members = ["crates/moon_core", "crates/moon_overlay", "crates/moon_steam"]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,7 +9,6 @@ edition = "2024"
 rust-version = "1.100"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/SARDONYX-sard/moon_vfs"
-readme = "README.md"
 
 [workspace.dependencies]
 # workspace members

@@ -1,0 +1,28 @@
+//! The mod manager's model, independent of any UI or VFS backend.
+//!
+//! * [`home`]: the portable manager directory (`<exe dir>/.moon_vfs`).
+//! * [`game`]: which games are supported and where their data directory is.
+//! * [`instance`]: one game setup (its mods, profiles, overwrite may live on other drives).
+//! * [`mod_list`]: the priority-ordered mod list of a profile and the edits the grid makes.
+//! * [`mo2`]: import from and export to Mod Organizer 2.
+//! * [`session`]: an opened profile with its scanned mods and resolved overlay.
+//!
+//! The CLI and the GUI are thin layers over this crate, so every behaviour is testable here
+//! without a window.
+
+pub mod error;
+pub mod game;
+pub mod home;
+pub mod instance;
+pub mod mo2;
+pub mod mod_list;
+pub mod session;
+
+pub use self::{
+    error::{Error, Result},
+    game::{GameDef, GameRegistry},
+    home::AppHome,
+    instance::{Instance, InstanceConfig, Profile},
+    mod_list::{ModEntry, ModId, ModKind, ModList, Side},
+    session::Session,
+};

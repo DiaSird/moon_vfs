@@ -1,0 +1,109 @@
+//! Edits the mod grid makes to a list: moving, enabling, separator groups.
+//!
+//! Two kinds of move exist because the grid has two modes (see `moon_grid`):
+//!
+//! * [`ModList::move_relative`]: "drop before/after that row" (MO2, freya_extra). Works while the
+//!   grid is filtered: hidden rows keep their place and only the dragged ones move.
+//! * [`ModList::move_to`]: "put them at priority N" (d-merge's absolute grid, typing a priority).
+//!
+//! Both move a block: dragged mods keep their relative order, which is what users expect when
+//! they drag a multi-selection.
+
+use std::ops::Range;
+
+use super::{ModEntry, ModId, ModKind, ModList};
+
+/// Which side of the target row a drop lands on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Side {
+    Before,
+    After,
+}
+
+impl ModList {
+    /// Move `ids` next to `target`, keeping their order.
+    ///
+    /// Returns `false` and changes nothing when `target` is unknown or one of the moved
+    /// entries (dropping a selection onto itself), or when nothing would move.
+    pub fn move_relative(&mut self, ids: &[ModId], target: ModId, side: Side) -> bool {
+        if ids.contains(&target) || self.position(target).is_none() {
+            return false;
+        }
+        let before = self.ids();
+        let Some(moved) = self.take(ids) else { return false };
+        // Position of the target *after* the moved entries were removed.
+        let Some(at) = self.position(target) else { return false };
+        let at = if side == Side::After { at + 1 } else { at };
+        self.splice_in(at, moved, &before)
+    }
+
+    /// Move `ids` so that the first of them gets priority `priority` (clamped to the list).
+    ///
+    /// Returns `false` when nothing would move.
+    pub fn move_to(&mut self, ids: &[ModId], priority: usize) -> bool {
+        let before = self.ids();
+        let Some(moved) = self.take(ids) else { return false };
+        let at = priority.min(self.entries.len());
+        self.splice_in(at, moved, &before)
+    }
+
+    /// Reorder the whole list to `order` (ids, lowest priority first). Ids missing from
+    /// `order` keep their relative order after the given ones; unknown ids are ignored. Used by
+    /// widgets that report a full new order after a drag.
+    pub fn apply_order(&mut self, order: &[ModId]) {
+        let rank = |id: ModId| order.iter().position(|o| *o == id).unwrap_or(usize::MAX);
+        // Stable sort: entries missing from `order` keep their relative order.
+        self.entries.sort_by_key(|e| rank(e.id));
+    }
+
+    /// Enable or disable entries. Separators cannot be enabled: they are not layers.
+    pub fn set_enabled(&mut self, ids: &[ModId], enabled: bool) {
+        for entry in self.entries.iter_mut().filter(|e| ids.contains(&e.id)) {
+            entry.enabled = enabled && entry.kind != ModKind::Separator;
+        }
+    }
+
+    /// The entries grouped under a separator: from after it up to the next separator.
+    ///
+    /// MO2 shows a separator above its group in ascending priority order, so the group is the
+    /// run of higher-priority entries that follows it.
+    pub fn separator_group(&self, separator: ModId) -> Option<Range<usize>> {
+        let start = self.position(separator)?;
+        if self.entries[start].kind != ModKind::Separator {
+            return None;
+        }
+        let rest = &self.entries[start + 1..];
+        let len = rest.iter().position(|e| e.kind == ModKind::Separator).unwrap_or(rest.len());
+        Some(start + 1..start + 1 + len)
+    }
+
+    /// The separator an entry is grouped under, if any.
+    pub fn separator_of(&self, id: ModId) -> Option<ModId> {
+        let at = self.position(id)?;
+        self.entries[..at].iter().rev().find(|e| e.kind == ModKind::Separator).map(|e| e.id)
+    }
+
+    /// Remove `ids` from the list and return them in list order. `None` if none was found.
+    fn take(&mut self, ids: &[ModId]) -> Option<Vec<ModEntry>> {
+        let mut moved = Vec::with_capacity(ids.len());
+        let mut kept = Vec::with_capacity(self.entries.len());
+        for entry in self.entries.drain(..) {
+            if ids.contains(&entry.id) { moved.push(entry) } else { kept.push(entry) }
+        }
+        self.entries = kept;
+        (!moved.is_empty()).then_some(moved)
+    }
+
+    /// Insert `moved` at `at` and report whether the order changed compared to `before`.
+    ///
+    /// Comparing the id order is O(n) on a list of a few thousand ids: simpler and less
+    /// error-prone than reasoning about where the block came from.
+    fn splice_in(&mut self, at: usize, moved: Vec<ModEntry>, before: &[ModId]) -> bool {
+        self.entries.splice(at..at, moved);
+        !self.entries.iter().map(|e| e.id).eq(before.iter().copied())
+    }
+
+    fn ids(&self) -> Vec<ModId> {
+        self.entries.iter().map(|e| e.id).collect()
+    }
+}

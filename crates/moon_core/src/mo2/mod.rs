@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Written with reference to Mod Organizer 2 (https://github.com/ModOrganizer2/modorganizer):
+// - src/settings.cpp, src/instancemanager.cpp (ModOrganizer.ini keys and directory defaults)
+
+//! Interoperability with Mod Organizer 2.
+//!
+//! Strategy: share data instead of converting it. Instances use MO2's directory layout and
+//! profile format, so
+//!
+//! * **import** only creates an `instance.toml` whose directories point at the MO2 instance's
+//!   (nothing is copied; both managers keep working on the same mods), and
+//! * **export** writes a `ModOrganizer.ini` that points MO2 at this instance's directories.
+//!
+//! A single profile can also be copied either way ([`copy_profile`]).
+
+pub mod ini;
+pub mod modlist_txt;
+
+use std::path::{Path, PathBuf};
+
+use self::ini::Ini;
+use crate::{
+    AppHome, GameRegistry, Instance, InstanceConfig,
+    error::{Error, IoAt as _, Result},
+    instance::{Executable, MODLIST_FILE, write_atomic},
+};
+
+/// MO2's instance file.
+pub const INI_FILE: &str = "ModOrganizer.ini";
+const EXE_SECTION: &str = "customExecutables";
+
+/// Create an instance that uses the MO2 instance in `mo2_dir` (the directory holding
+/// `ModOrganizer.ini`) in place.
+///
+/// # Errors
+/// Fails when the INI cannot be read, names an unknown game, or the instance name is taken.
+pub fn import(home: &AppHome, games: &GameRegistry, mo2_dir: &Path, name: &str) -> Result<Instance> {
+    let ini_path = mo2_dir.join(INI_FILE);
+    let ini = Ini::parse(&std::fs::read_to_string(&ini_path).at(&ini_path)?);
+    let general = |key: &str| ini.get("General", key).filter(|v| !v.is_empty());
+    let settings = |key: &str| ini.get("Settings", key).filter(|v| !v.is_empty());
+
+    let game_name =
+        general("gameName").ok_or_else(|| Error::Invalid(format!("{}: no gameName", ini_path.display())))?;
+    let game = games.by_mo2_name(&game_name).ok_or(Error::UnknownGame(game_name))?;
+    let game_dir = general("gamePath").ok_or_else(|| Error::Invalid(format!("{}: no gamePath", ini_path.display())))?;
+
+    let mut config = InstanceConfig::new(&game.id, game_dir);
+    // MO2's default base directory is the instance directory itself.
+    config.base_dir = Some(settings("base_directory").map_or_else(|| mo2_dir.to_path_buf(), PathBuf::from));
+    let dir = |key: &str, slot: &mut String| {
+        if let Some(value) = settings(key) {
+            *slot = value;
+        }
+    };
+    dir("mod_directory", &mut config.mods_dir);
+    dir("profiles_directory", &mut config.profiles_dir);
+    dir("overwrite_directory", &mut config.overwrite_dir);
+    dir("download_directory", &mut config.downloads_dir);
+    if let Some(profile) = general("selected_profile") {
+        config.selected_profile = profile;
+    }
+    config.executables = read_executables(&ini);
+    Instance::create(home, games, name, config)
+}
+
+/// Write (or update) `<dest>/ModOrganizer.ini` so MO2 opens this instance's data.
+///
+/// Absolute paths are written: the MO2 instance directory is usually not this instance's
+/// base directory, so `%BASE_DIR%` would point at the wrong place.
+///
+/// # Errors
+/// Fails when the INI cannot be read or written.
+pub fn export(instance: &Instance, dest: &Path) -> Result<PathBuf> {
+    let path = dest.join(INI_FILE);
+    let mut ini = match std::fs::read_to_string(&path) {
+        Ok(text) => Ini::parse(&text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ini::default(),
+        Err(e) => return Err(e).at(path),
+    };
+    let slash = |p: PathBuf| p.to_string_lossy().replace('\\', "/");
+    let game_name = instance.game.mo2_names.first().unwrap_or(&instance.game.name);
+
+    ini.set("General", "gameName", game_name);
+    ini.set("General", "gamePath", &slash(instance.config.game_dir.clone()));
+    ini.set("General", "selected_profile", &instance.config.selected_profile);
+    ini.set("Settings", "base_directory", &slash(instance.config.base(instance.dir())));
+    ini.set("Settings", "mod_directory", &slash(instance.mods_dir()));
+    ini.set("Settings", "profiles_directory", &slash(instance.profiles_dir()));
+    ini.set("Settings", "overwrite_directory", &slash(instance.overwrite_dir()));
+    ini.set("Settings", "download_directory", &slash(instance.downloads_dir()));
+    write_executables(&mut ini, instance);
+
+    std::fs::create_dir_all(dest).at(dest)?;
+    std::fs::write(&path, ini.to_string()).at(&path)?;
+    Ok(path)
+}
+
+/// Copy a profile's `modlist.txt` between two profile directories (either manager's).
+///
+/// # Errors
+/// Fails when the source cannot be read or the destination written.
+pub fn copy_profile(from: &Path, to: &Path) -> Result<()> {
+    let src = from.join(MODLIST_FILE);
+    let text = std::fs::read_to_string(&src).at(&src)?;
+    std::fs::create_dir_all(to).at(to)?;
+    write_atomic(&to.join(MODLIST_FILE), &text)
+}
+
+fn read_executables(ini: &Ini) -> Vec<Executable> {
+    let count: usize = ini.get(EXE_SECTION, "size").and_then(|s| s.parse().ok()).unwrap_or(0);
+    (1..=count)
+        .filter_map(|i| {
+            let get = |key: &str| ini.get(EXE_SECTION, &format!("{i}\\{key}")).unwrap_or_default();
+            let binary = get("binary");
+            (!binary.is_empty()).then(|| Executable {
+                title: get("title"),
+                binary,
+                arguments: get("arguments"),
+                working_dir: get("workingDirectory"),
+            })
+        })
+        .collect()
+}
+
+fn write_executables(ini: &mut Ini, instance: &Instance) {
+    ini.remove_section(EXE_SECTION);
+    // MO2 expects absolute paths; expand our templates.
+    let expand =
+        |t: &str| if t.is_empty() { String::new() } else { instance.expand(t).to_string_lossy().replace('\\', "/") };
+    for (i, exe) in instance.config.executables.iter().enumerate() {
+        let i = i + 1;
+        ini.set(EXE_SECTION, &format!("{i}\\title"), &exe.title);
+        ini.set(EXE_SECTION, &format!("{i}\\binary"), &expand(&exe.binary));
+        ini.set(EXE_SECTION, &format!("{i}\\arguments"), &exe.arguments);
+        ini.set(EXE_SECTION, &format!("{i}\\workingDirectory"), &expand(&exe.working_dir));
+    }
+    ini.set(EXE_SECTION, "size", &instance.config.executables.len().to_string());
+}

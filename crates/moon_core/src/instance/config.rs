@@ -1,0 +1,122 @@
+//! `instance.toml`: where an instance keeps its data.
+//!
+//! Paths are templates so the heavy directories can live anywhere (another drive, a NAS) while
+//! the instance file stays in the portable home. The placeholders are MO2's, so values copied
+//! from a `ModOrganizer.ini` work unchanged:
+//!
+//! * `%BASE_DIR%`: `base_dir`, or the instance directory when unset;
+//! * `%GAME_DIR%`: the game's root directory.
+//!
+//! A relative path is relative to `%BASE_DIR%`.
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+pub const BASE_DIR: &str = "%BASE_DIR%";
+pub const GAME_DIR: &str = "%GAME_DIR%";
+
+/// A program started through the VFS.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Executable {
+    pub title: String,
+    /// Path template of the program.
+    pub binary: String,
+    #[serde(default)]
+    pub arguments: String,
+    /// Path template; empty = the program's directory.
+    #[serde(default)]
+    pub working_dir: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InstanceConfig {
+    /// Game id (see `GameRegistry`).
+    pub game: String,
+    pub game_dir: PathBuf,
+    /// Overrides the game's data directory (relative to `game_dir`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_dir: Option<String>,
+    /// Root of the instance's data; defaults to the instance directory in the home.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_dir: Option<PathBuf>,
+    #[serde(default = "defaults::mods")]
+    pub mods_dir: String,
+    #[serde(default = "defaults::profiles")]
+    pub profiles_dir: String,
+    #[serde(default = "defaults::overwrite")]
+    pub overwrite_dir: String,
+    #[serde(default = "defaults::downloads")]
+    pub downloads_dir: String,
+    #[serde(default = "defaults::profile")]
+    pub selected_profile: String,
+    #[serde(default)]
+    pub executables: Vec<Executable>,
+}
+
+mod defaults {
+    pub(super) fn mods() -> String {
+        "%BASE_DIR%/mods".into()
+    }
+    pub(super) fn profiles() -> String {
+        "%BASE_DIR%/profiles".into()
+    }
+    pub(super) fn overwrite() -> String {
+        "%BASE_DIR%/overwrite".into()
+    }
+    pub(super) fn downloads() -> String {
+        "%BASE_DIR%/downloads".into()
+    }
+    pub(super) fn profile() -> String {
+        "Default".into()
+    }
+}
+
+impl InstanceConfig {
+    /// A config with every directory at its default place.
+    pub fn new(game: impl Into<String>, game_dir: impl Into<PathBuf>) -> Self {
+        Self {
+            game: game.into(),
+            game_dir: game_dir.into(),
+            data_dir: None,
+            base_dir: None,
+            mods_dir: defaults::mods(),
+            profiles_dir: defaults::profiles(),
+            overwrite_dir: defaults::overwrite(),
+            downloads_dir: defaults::downloads(),
+            selected_profile: defaults::profile(),
+            executables: Vec::new(),
+        }
+    }
+
+    /// The base directory, given the instance's own directory.
+    pub fn base(&self, instance_dir: &Path) -> PathBuf {
+        self.base_dir.clone().unwrap_or_else(|| instance_dir.to_path_buf())
+    }
+
+    /// Expand a path template (see the module docs).
+    pub fn expand(&self, template: &str, instance_dir: &Path) -> PathBuf {
+        let base = self.base(instance_dir);
+        let expanded =
+            template.replace(BASE_DIR, &base.to_string_lossy()).replace(GAME_DIR, &self.game_dir.to_string_lossy());
+        let path = PathBuf::from(expanded);
+        if path.is_absolute() { path } else { base.join(path) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expands_placeholders_and_relative_paths() {
+        let mut cfg = InstanceConfig::new("skyrimse", "/games/skyrim");
+        let dir = Path::new("/home/i");
+        assert_eq!(cfg.expand(&cfg.mods_dir, dir), Path::new("/home/i/mods"));
+
+        cfg.base_dir = Some("/mnt/e/modding".into());
+        assert_eq!(cfg.expand("%BASE_DIR%/mods", dir), Path::new("/mnt/e/modding/mods"));
+        assert_eq!(cfg.expand("dl", dir), Path::new("/mnt/e/modding/dl"));
+        assert_eq!(cfg.expand("%GAME_DIR%/skse.exe", dir), Path::new("/games/skyrim/skse.exe"));
+    }
+}
