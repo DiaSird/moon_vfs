@@ -81,12 +81,12 @@ impl App {
                 ui.close();
             }
             ui.separator();
-            if ui.button("Instance paths…").clicked() {
-                self.actions.push(Action::InstanceSettings(crate::ui::instance_settings::PATHS, 0));
+            if ui.button("Paths…").clicked() {
+                self.actions.push(Action::OpenSettings(crate::ui::settings_window::tab::PATHS));
                 ui.close();
             }
             if ui.button("Executables…").clicked() {
-                self.actions.push(Action::InstanceSettings(crate::ui::instance_settings::EXECUTABLES, self.run_index));
+                self.actions.push(Action::EditExecutables(self.run_index));
                 ui.close();
             }
             ui.separator();
@@ -101,7 +101,7 @@ impl App {
         }
         ui.separator();
         if ui.button("Settings…").clicked() {
-            self.show_settings = true;
+            self.actions.push(Action::OpenSettings(crate::ui::settings_window::tab::GENERAL));
             ui.close();
         }
     }
@@ -116,7 +116,7 @@ impl App {
         }
         ui.separator();
         if ui.button("Edit executables…").clicked() {
-            self.actions.push(Action::InstanceSettings(crate::ui::instance_settings::EXECUTABLES, self.run_index));
+            self.actions.push(Action::EditExecutables(self.run_index));
             ui.close();
         }
     }

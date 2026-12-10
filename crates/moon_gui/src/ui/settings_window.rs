@@ -7,9 +7,26 @@ use moon_deploy::link::LinkMode;
 use crate::{
     app::{Action, App},
     settings::{BackendChoice, GuiSettings},
+    ui::paths_form::PathsForm,
 };
 
+/// The tabs, in MO2's order (its Nexus, Plugins and Diagnostics tabs come later).
+pub(crate) mod tab {
+    pub(crate) const GENERAL: usize = 0;
+    pub(crate) const THEME: usize = 1;
+    pub(crate) const PATHS: usize = 2;
+    pub(crate) const WORKAROUNDS: usize = 3;
+    pub(super) const TITLES: [&str; 4] = ["General", "Theme", "Paths", "Workarounds"];
+}
+
 impl App {
+    pub(crate) fn open_settings(&mut self, tab: usize) {
+        self.show_settings = true;
+        self.settings_tab = tab;
+        // Read again from the instance: it may have changed since the window was last open.
+        self.paths_form = None;
+    }
+
     pub(super) fn settings_window(&mut self) {
         if !self.show_settings {
             return;
@@ -21,22 +38,79 @@ impl App {
         }
         let before = self.settings.clone();
         let mut open = true;
-        egui::Window::new("Settings").collapsible(false).resizable(false).open(&mut open).show(&self.ctx, |ui| {
-            look(ui, &mut self.settings, &self.theme_names);
-            launch(ui, &mut self.settings);
+        let mut apply_paths = false;
+        // A handle of its own: the tabs borrow `self` mutably.
+        let ctx = self.ctx.clone();
+        egui::Window::new("Settings").collapsible(false).resizable(false).open(&mut open).show(&ctx, |ui| {
+            ui.set_min_width(560.0);
+            widgets::segmented(ui, "settings_tab", &mut self.settings_tab, &tab::TITLES, false);
+            ui.add_space(8.0);
+            match self.settings_tab {
+                tab::GENERAL => general(ui, &mut self.settings),
+                tab::THEME => look(ui, &mut self.settings, &self.theme_names),
+                tab::PATHS => apply_paths = self.paths_tab(ui),
+                tab::WORKAROUNDS => launch(ui, &mut self.settings),
+                _ => {}
+            }
         });
         if self.settings != before {
             self.actions.push(Action::SaveSettings);
         }
+        if apply_paths && let (Some(form), Some(session)) = (&self.paths_form, &self.session) {
+            let mut config = session.instance.config.clone();
+            form.apply(&mut config);
+            self.actions.push(Action::SaveInstance(Box::new(config)));
+            self.paths_first_run = false;
+        }
         if !open {
             self.show_settings = false;
             self.theme_names.clear();
+            self.paths_form = None;
+            self.paths_first_run = false;
         }
+    }
+
+    /// MO2's Paths tab, for the open instance. Returns whether Apply was pressed.
+    fn paths_tab(&mut self, ui: &mut Ui) -> bool {
+        let p = Palette::get(ui.ctx());
+        let Some(session) = &self.session else {
+            ui.label(RichText::new("Open an instance to set its paths.").color(p.text3));
+            return false;
+        };
+        if self.paths_first_run {
+            ui.label(
+                RichText::new(
+                    "This instance has no data folders yet. Choose where mods, downloads and profiles go \
+                     (any drive); they are created when first used.",
+                )
+                .color(p.accent),
+            );
+            ui.add_space(4.0);
+        }
+        let form = self.paths_form.get_or_insert_with(|| PathsForm::new(&session.instance.config));
+        form.ui(ui, session.instance.dir());
+        ui.add_space(8.0);
+        let changed = {
+            let mut config = session.instance.config.clone();
+            form.apply(&mut config);
+            config != session.instance.config
+        };
+        let (apply, revert) = ui
+            .horizontal(|ui| {
+                let apply = ui.add_enabled(changed, egui_glass::Button::new("Apply").primary()).clicked();
+                let revert = ui.add_enabled(changed, egui_glass::Button::new("Revert").ghost()).clicked();
+                ui.label(RichText::new("Applying reopens the instance.").small().color(p.text3));
+                (apply, revert)
+            })
+            .inner;
+        if revert {
+            self.paths_form = None;
+        }
+        apply
     }
 }
 
 fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &[String]) {
-    let p = Palette::get(ui.ctx());
     widgets::section_label(ui, "APPEARANCE");
     ComboBox::from_label("Theme").selected_text(s.theme.as_str()).show_ui(ui, |ui| {
         for name in themes {
@@ -51,7 +125,10 @@ fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &[String]) {
         }
     });
     ui.add(Slider::new(&mut s.glass_opacity, 0.0..=2.0).text("Glass opacity"));
+}
 
+fn general(ui: &mut Ui, s: &mut GuiSettings) {
+    let p = Palette::get(ui.ctx());
     widgets::section_label(ui, "WINDOW");
     ui.add(Switch::new(&mut s.transparent, "Transparent window"));
     ui.add(Switch::new(&mut s.custom_title_bar, "Custom title bar"));

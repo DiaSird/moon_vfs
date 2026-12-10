@@ -40,12 +40,12 @@ impl App {
             self.actions.push(Action::ExportMo2);
         }
         if open && tool(ui, Icon::Executables, "Executables") {
-            self.actions.push(Action::InstanceSettings(crate::ui::instance_settings::EXECUTABLES, self.run_index));
+            self.actions.push(Action::EditExecutables(self.run_index));
         }
         self.pinned_programs(ui);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if tool(ui, Icon::Settings, "Settings") {
-                self.show_settings = true;
+                self.actions.push(Action::OpenSettings(crate::ui::settings_window::tab::GENERAL));
             }
             if self.jobs.is_busy() {
                 ui.label(RichText::new("running…").size(11.5).color(p.text2));

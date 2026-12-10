@@ -34,8 +34,10 @@ pub(crate) enum Action {
     Open(crate::ui::dialogs::Dialog),
     /// Store the open instance's edited configuration (instance settings window).
     SaveInstance(Box<moon_core::InstanceConfig>),
-    /// Open the instance settings window at a tab, with a program selected.
-    InstanceSettings(usize, usize),
+    /// Open the executables window with a program selected.
+    EditExecutables(usize),
+    /// Open the settings window at a tab (`ui::settings_window::tab`).
+    OpenSettings(usize),
     /// Open the backup list of the mod list or load order.
     Backups(moon_core::BackupKind),
     /// Show (or stop showing) a program on the tool bar.
@@ -68,12 +70,12 @@ impl App {
                     }
                 }
             }
-            Action::InstanceSettings(tab, exe) => {
+            Action::EditExecutables(selected) => {
                 if let Some(session) = &self.session {
-                    let window = crate::ui::instance_settings::InstanceSettings::new(session, tab, false);
-                    self.instance_settings = Some(window.select(exe));
+                    self.executables = Some(crate::ui::executables::ExecutablesWindow::new(session, selected));
                 }
             }
+            Action::OpenSettings(tab) => self.open_settings(tab),
             Action::CloseInstance => {
                 self.session = None;
                 self.settings.last_instance = None;
@@ -163,11 +165,8 @@ impl App {
                 // A new instance whose data folders were never chosen: ask for them, as MO2
                 // does when an instance is created, instead of using a default silently.
                 if !session.instance.mods_dir().exists() && session.mods().is_empty() {
-                    self.instance_settings = Some(crate::ui::instance_settings::InstanceSettings::new(
-                        &session,
-                        crate::ui::instance_settings::PATHS,
-                        true,
-                    ));
+                    self.paths_first_run = true;
+                    self.actions.push(Action::OpenSettings(crate::ui::settings_window::tab::PATHS));
                 }
                 self.session = Some(*session);
                 // Started from a shortcut: run its program now that the instance is open.

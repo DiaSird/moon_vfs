@@ -58,8 +58,14 @@ pub(crate) struct App {
     pub status: Option<Status>,
     pub new_game: Option<NewGame>,
     pub show_settings: bool,
-    /// The instance settings window (paths, executables), when open.
-    pub instance_settings: Option<crate::ui::instance_settings::InstanceSettings>,
+    /// The executables window, when open.
+    pub executables: Option<crate::ui::executables::ExecutablesWindow>,
+    /// The settings window's tab.
+    pub settings_tab: usize,
+    /// The Paths tab's edits; `None` until the tab shows (read from the open instance then).
+    pub paths_form: Option<crate::ui::paths_form::PathsForm>,
+    /// The Paths tab was opened because the instance has no data folders yet.
+    pub paths_first_run: bool,
     pub exe_icons: crate::ui::exe_icons::ExeIcons,
     /// Requests of the side panel this frame (applied with the actions).
     pub pending_requests: Vec<moon_plugin::Request>,
@@ -110,7 +116,10 @@ impl App {
             status: None,
             new_game: None,
             show_settings: false,
-            instance_settings: None,
+            executables: None,
+            settings_tab: 0,
+            paths_form: None,
+            paths_first_run: false,
             exe_icons: crate::ui::exe_icons::ExeIcons::default(),
             pending_requests: Vec::new(),
             dialog: None,

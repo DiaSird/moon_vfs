@@ -63,8 +63,7 @@ impl App {
                             }
                             ui.separator();
                             if ui.selectable_label(false, "<Edit…>").clicked() {
-                                self.actions
-                                    .push(Action::InstanceSettings(crate::ui::instance_settings::EXECUTABLES, index));
+                                self.actions.push(Action::EditExecutables(index));
                             }
                         });
                     combo.response.on_hover_text("Right-click a program in the list to pin it to the tool bar");

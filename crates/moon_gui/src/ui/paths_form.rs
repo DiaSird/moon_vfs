@@ -53,25 +53,34 @@ impl PathsForm {
         self.apply(&mut config);
         let base = config.base(instance_dir);
 
-        egui::Grid::new("instance_paths").num_columns(3).spacing([8.0, 2.0]).show(ui, |ui| {
-            row(ui, &p, "Game", &mut self.game_dir, None, "Game folder", None);
-            let hint = format!("{} (portable)", instance_dir.display());
-            row(ui, &p, "Base directory", &mut self.base, None, &hint, None);
-            for (label, value) in [
-                ("Downloads", &mut self.downloads),
-                ("Mods", &mut self.mods),
-                ("Profiles", &mut self.profiles),
-                ("Overwrite", &mut self.overwrite),
-            ] {
-                let resolved = config.expand(value, instance_dir);
-                row(ui, &p, label, value, Some(&base), &format!("{BASE_DIR}/{}", label.to_lowercase()), Some(resolved));
-            }
-        });
-        ui.label(RichText::new(format!("{BASE_DIR} = {}", base.display())).small().color(p.text3));
+        row(ui, &p, "Managed game", &mut self.game_dir, None, "Game folder", None);
+        let hint = format!("{} (portable)", instance_dir.display());
+        row(ui, &p, "Base directory", &mut self.base, None, &hint, None);
+        ui.add_space(4.0);
+        for (label, value) in [
+            ("Downloads", &mut self.downloads),
+            ("Mods", &mut self.mods),
+            ("Profiles", &mut self.profiles),
+            ("Overwrite", &mut self.overwrite),
+        ] {
+            let resolved = config.expand(value, instance_dir);
+            row(ui, &p, label, value, Some(&base), &format!("{BASE_DIR}/{}", label.to_lowercase()), Some(resolved));
+        }
+        ui.add_space(4.0);
+        ui.label(
+            RichText::new(format!("Use {BASE_DIR} to refer to the base directory ({}).", base.display()))
+                .small()
+                .color(p.text3),
+        );
     }
 }
 
-/// One labelled path field with Browse, and the resolved path below when it differs.
+/// Width of the labels, so the fields line up as in MO2's Paths tab.
+const LABEL_W: f32 = 110.0;
+/// Width of the path fields.
+const FIELD_W: f32 = 340.0;
+
+/// One labelled path field with Browse, and the resolved path below it (one line, cut).
 fn row(
     ui: &mut Ui,
     p: &Palette,
@@ -81,21 +90,24 @@ fn row(
     hint: &str,
     resolved: Option<PathBuf>,
 ) {
-    ui.label(label);
-    ui.vertical(|ui| {
-        ui.add(egui::TextEdit::singleline(value).hint_text(hint).desired_width(320.0));
-        if let Some(resolved) = resolved {
-            let exists = resolved.is_dir();
-            let note = if exists { "" } else { "  (created when first used)" };
-            ui.label(RichText::new(format!("{}{note}", resolved.display())).small().color(p.text3));
+    ui.horizontal(|ui| {
+        ui.add_sized([LABEL_W, 22.0], egui::Label::new(label).halign(egui::Align::Min));
+        ui.add(egui::TextEdit::singleline(value).hint_text(hint).desired_width(FIELD_W));
+        if ui.add(Button::new("Browse…").small()).clicked()
+            && let Some(dir) = rfd::FileDialog::new().set_title(label).pick_folder()
+        {
+            *value = template(&dir, base);
         }
     });
-    if ui.add(Button::new("Browse…").small()).clicked()
-        && let Some(dir) = rfd::FileDialog::new().set_title(label).pick_folder()
-    {
-        *value = template(&dir, base);
+    if let Some(resolved) = resolved {
+        let note = if resolved.is_dir() { "" } else { "  (created when first used)" };
+        ui.horizontal(|ui| {
+            ui.add_space(LABEL_W + ui.spacing().item_spacing.x);
+            ui.set_max_width(FIELD_W + 80.0);
+            let text = RichText::new(format!("{}{note}", resolved.display())).small().color(p.text3);
+            ui.add(egui::Label::new(text).truncate());
+        });
     }
-    ui.end_row();
 }
 
 /// `dir` as a template: `%BASE_DIR%/rest` when it is below `base`.

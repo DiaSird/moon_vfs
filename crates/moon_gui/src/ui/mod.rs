@@ -5,14 +5,14 @@
 pub(crate) mod backups;
 pub(crate) mod dialogs;
 pub(crate) mod exe_icons;
+pub(crate) mod executables;
 pub(crate) mod grid;
 pub(crate) mod icons;
-pub(crate) mod instance_settings;
 mod menu;
 mod mod_pane;
 pub(crate) mod new_game;
 pub(crate) mod paths_form;
-mod settings_window;
+pub(crate) mod settings_window;
 mod side;
 mod status;
 mod title_bar;
@@ -43,7 +43,7 @@ impl App {
         });
         self.new_game_window();
         self.settings_window();
-        self.instance_settings_window();
+        self.executables_window();
         self.dialog_window();
     }
 
