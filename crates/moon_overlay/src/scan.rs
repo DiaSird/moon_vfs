@@ -1,0 +1,136 @@
+//! Reading mod directories into file indexes.
+//!
+//! A scan is the only I/O-bound step of the overlay, so it is done once per mod and the result
+//! ([`ModFiles`]) is shared behind an `Arc` by the caller. The rest of the pipeline only clones
+//! `Arc<str>` keys from it, which never allocates.
+
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+
+use rayon::prelude::*;
+
+use crate::path::{SEP, fold_into};
+
+/// Files at the top of a mod directory that belong to the manager, not to the game.
+///
+/// `meta.ini` is MO2's per-mod metadata file; keeping MO2's name lets an existing MO2 mods
+/// directory be used as is without it leaking into the game's data directory.
+const IGNORED_ROOT_FILES: &[&str] = &["meta.ini"];
+
+/// One file of a mod.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileEntry {
+    /// Case-folded relative path (see [`crate::path`]): the identity used for conflicts.
+    pub key: Arc<str>,
+    /// Relative path with the casing found on disk, `/` separated: shown to the user and used
+    /// to build the real source path.
+    pub rel: Arc<str>,
+}
+
+/// The files of one mod directory, sorted by `key`.
+///
+/// Sorted so that two indexes can be compared or merged in order, and so that a lookup in a
+/// single mod (the conflict panel) is a binary search.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ModFiles {
+    files: Box<[FileEntry]>,
+}
+
+impl ModFiles {
+    /// Build an index from entries in any order. Entries with the same key keep the first one:
+    /// on a case-sensitive file system a mod may contain `a.txt` and `A.txt`, which the game
+    /// (case-insensitive) would see as one file anyway.
+    pub fn from_entries(mut files: Vec<FileEntry>) -> Self {
+        files.sort_unstable_by(|a, b| a.key.cmp(&b.key));
+        files.dedup_by(|b, a| a.key == b.key);
+        Self { files: files.into_boxed_slice() }
+    }
+
+    pub fn iter(&self) -> std::slice::Iter<'_, FileEntry> {
+        self.files.iter()
+    }
+
+    pub const fn len(&self) -> usize {
+        self.files.len()
+    }
+
+    pub const fn is_empty(&self) -> bool {
+        self.files.is_empty()
+    }
+
+    /// Look a folded key up in this mod.
+    pub fn get(&self, key: &str) -> Option<&FileEntry> {
+        self.files.binary_search_by(|f| (*f.key).cmp(key)).ok().map(|i| &self.files[i])
+    }
+}
+
+/// Read every file below `root` into an index.
+///
+/// The walk is iterative (an explicit stack) so deep mod trees cannot overflow the thread stack,
+/// and it uses `DirEntry::file_type`, which on Windows and most Linux file systems comes from the
+/// directory listing itself and costs no extra `stat` per file.
+///
+/// # Errors
+/// Fails if `root` cannot be listed. Subdirectories that cannot be read are skipped, so one
+/// locked folder does not hide the rest of the mod.
+pub fn scan_dir(root: &Path) -> io::Result<ModFiles> {
+    let mut entries = Vec::new();
+    let mut stack: Vec<(PathBuf, String)> = Vec::new();
+
+    read_level(root, "", &mut stack, &mut entries)?;
+    while let Some((dir, rel)) = stack.pop() {
+        // Errors below the root are not fatal: see the doc comment.
+        let _ = read_level(&dir, &rel, &mut stack, &mut entries);
+    }
+    Ok(ModFiles::from_entries(entries))
+}
+
+/// List one directory: files go to `entries`, subdirectories onto `stack`.
+fn read_level(
+    dir: &Path,
+    rel_dir: &str,
+    stack: &mut Vec<(PathBuf, String)>,
+    entries: &mut Vec<FileEntry>,
+) -> io::Result<()> {
+    let mut key = String::new();
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        // Names that are not valid Unicode cannot be named by the games' APIs we target either.
+        let Ok(name) = entry.file_name().into_string() else { continue };
+        let rel = if rel_dir.is_empty() { name } else { format!("{rel_dir}{SEP}{name}") };
+
+        let file_type = entry.file_type()?;
+        // A symlink is followed once to know what it points at; broken links are skipped.
+        let is_dir = if file_type.is_symlink() {
+            match fs::metadata(entry.path()) {
+                Ok(meta) => meta.is_dir(),
+                Err(_) => continue,
+            }
+        } else {
+            file_type.is_dir()
+        };
+
+        if is_dir {
+            stack.push((entry.path(), rel));
+            continue;
+        }
+        if rel_dir.is_empty() && IGNORED_ROOT_FILES.iter().any(|f| f.eq_ignore_ascii_case(&rel)) {
+            continue;
+        }
+        key.clear();
+        fold_into(&rel, &mut key);
+        entries.push(FileEntry { key: Arc::from(key.as_str()), rel: Arc::from(rel) });
+    }
+    Ok(())
+}
+
+/// Scan many mod directories in parallel, keeping the input order in the output.
+///
+/// One task per mod: mods are independent and their sizes vary a lot, which suits rayon's work
+/// stealing better than splitting inside a mod.
+pub fn scan_dirs<P: AsRef<Path> + Sync>(roots: &[P]) -> Vec<io::Result<ModFiles>> {
+    roots.par_iter().map(|root| scan_dir(root.as_ref())).collect()
+}

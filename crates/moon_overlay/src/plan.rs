@@ -1,0 +1,58 @@
+//! What a VFS backend needs to show the overlay to a game.
+//!
+//! Backends work differently, so the plan carries both views of the same data:
+//!
+//! * hooking backends (usvfs) take whole directories in priority order and resolve files
+//!   themselves at run time: [`MountPlan::layers`];
+//! * deploying backends (hard links, copies) need the final winner of each file:
+//!   [`MountPlan::files`].
+
+use std::path::PathBuf;
+
+use crate::{Overlay, path::join};
+
+/// A file a deploying backend places into the target directory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlannedFile {
+    /// Relative display path inside the target, `/` separated.
+    pub rel: String,
+    /// Real file that provides it.
+    pub source: PathBuf,
+}
+
+/// Everything a backend needs to mount one profile.
+#[derive(Debug, Clone, Default)]
+pub struct MountPlan {
+    /// The directory the game reads (e.g. `<game>/Data`).
+    pub target: PathBuf,
+    /// Enabled mod directories, ascending priority.
+    pub layers: Vec<PathBuf>,
+    /// Directory that receives files the game creates at run time. It is also the highest
+    /// priority layer: what a previous run wrote must win over the mods.
+    pub overwrite: Option<PathBuf>,
+}
+
+impl MountPlan {
+    /// Layers as resolved: `layers` followed by `overwrite`. Layer indexes of an [`Overlay`]
+    /// built from this plan refer to this order.
+    pub fn all_layers(&self) -> impl Iterator<Item = &PathBuf> {
+        self.layers.iter().chain(self.overwrite.as_ref())
+    }
+
+    /// The winning source of every virtual file, for deploying backends.
+    ///
+    /// `overlay` must have been resolved from [`Self::all_layers`] in that order. Sorted by
+    /// path so that directories are created before their files and runs are reproducible.
+    pub fn files(&self, overlay: &Overlay) -> Vec<PlannedFile> {
+        let roots: Vec<&PathBuf> = self.all_layers().collect();
+        let mut files: Vec<PlannedFile> = overlay
+            .iter()
+            .filter_map(|(_, slot)| {
+                let root = roots.get(slot.winner as usize)?;
+                Some(PlannedFile { rel: slot.rel.to_string(), source: join(root, &slot.rel) })
+            })
+            .collect();
+        files.sort_unstable_by(|a, b| a.rel.cmp(&b.rel));
+        files
+    }
+}

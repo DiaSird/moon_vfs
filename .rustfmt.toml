@@ -1,0 +1,7 @@
+# Same style as d-merge: wide lines keep table-like code (columns, match arms) readable.
+reorder_imports          = true
+reorder_modules          = true
+style_edition            = "2024"
+use_field_init_shorthand = true
+use_small_heuristics     = "Max"
+max_width                = 120
