@@ -5,7 +5,10 @@ use egui::{Margin, RichText, vec2};
 use egui_glass::{Button, Palette, widgets};
 use moon_plugin::PanelCtx;
 
-use crate::app::{Action, App, shortcut::Place};
+use crate::{
+    app::{Action, App, shortcut::Place},
+    ui::icons::Icon,
+};
 
 impl App {
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui) {
@@ -33,9 +36,9 @@ impl App {
                         icons.get(ctx, &session.instance.expand(&exes[i].binary))
                     };
                     let current = visible.contains(&index).then(|| icon(&mut self.exe_icons, index)).flatten();
-                    if let Some(image) = crate::ui::exe_icons::image(current.as_ref(), 22.0) {
-                        ui.add(image);
-                    }
+                    let image =
+                        crate::ui::exe_icons::image(current.as_ref(), 22.0).unwrap_or_else(|| Icon::Program.image());
+                    ui.add(image.fit_to_exact_size(vec2(22.0, 22.0)));
                     let title = exes.get(index).filter(|e| !e.hidden).map_or("No program", |e| e.title.as_str());
                     let combo = egui::ComboBox::from_id_salt("program")
                         .selected_text(RichText::new(title).strong())
@@ -45,10 +48,9 @@ impl App {
                                 let exe = &exes[i];
                                 let texture = icon(&mut self.exe_icons, i);
                                 let row = ui.horizontal(|ui| {
-                                    match crate::ui::exe_icons::image(texture.as_ref(), 16.0) {
-                                        Some(image) => ui.add(image),
-                                        None => ui.label("▶"),
-                                    };
+                                    let image = crate::ui::exe_icons::image(texture.as_ref(), 16.0)
+                                        .unwrap_or_else(|| Icon::Program.image());
+                                    ui.add(image.fit_to_exact_size(vec2(16.0, 16.0)));
                                     ui.selectable_value(&mut index, i, &exe.title)
                                 });
                                 row.inner.context_menu(|ui| {
@@ -68,13 +70,15 @@ impl App {
                     combo.response.on_hover_text("Right-click a program in the list to pin it to the tool bar");
                     self.run_index = index;
                     let can_run = !visible.is_empty() && !self.jobs.is_busy();
-                    let run = Button::new(RichText::new("▶  Run").size(15.0)).primary();
+                    let run = Button::new(RichText::new("Run").size(15.0))
+                        .icon(Icon::Run.image(), vec2(18.0, 18.0))
+                        .primary();
                     if ui.add_enabled(can_run, run).clicked() {
                         self.actions.push(Action::Run(index));
                     }
                     // MO2's shortcut button: tool bar, desktop, Start menu.
                     if let Some(exe) = exes.get(index).filter(|_| !visible.is_empty()) {
-                        ui.menu_button("🔗", |ui| {
+                        crate::ui::icons::menu(ui, Icon::Link, "Shortcut", |ui| {
                             let pin = if exe.toolbar { "Remove from tool bar" } else { "Add to tool bar" };
                             if ui.button(pin).clicked() {
                                 self.actions.push(Action::PinExecutable(index, !exe.toolbar));
@@ -86,9 +90,7 @@ impl App {
                                     ui.close();
                                 }
                             }
-                        })
-                        .response
-                        .on_hover_text("Shortcut");
+                        });
                     }
                 });
                 ui.add_space(10.0);

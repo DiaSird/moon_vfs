@@ -76,7 +76,13 @@ impl Panel for DownloadsPanel {
         let dir = ctx.session.instance.downloads_dir();
         let mut refresh = self.key.as_ref().is_none_or(|(d, g)| *d != dir || *g != ctx.generation);
         ui.horizontal(|ui| {
-            refresh |= ui.add(Button::new("⟳ Refresh").small()).clicked();
+            refresh |= ui
+                .add(
+                    Button::new("Refresh")
+                        .icon(crate::ui::icons::Icon::Refresh.image(), egui::vec2(14.0, 14.0))
+                        .small(),
+                )
+                .clicked();
             if ui.add(Button::new("Open folder").small().ghost()).clicked() {
                 ctx.requests.push(Request::OpenPath(dir.clone()));
             }

@@ -6,6 +6,7 @@ pub(crate) mod backups;
 pub(crate) mod dialogs;
 pub(crate) mod exe_icons;
 pub(crate) mod grid;
+pub(crate) mod icons;
 pub(crate) mod instance_settings;
 mod menu;
 mod mod_pane;

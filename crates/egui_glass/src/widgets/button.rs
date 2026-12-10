@@ -30,8 +30,8 @@ pub struct Button {
     danger: bool,
     small: bool,
     selected: bool,
-    /// Drawn before the text (alone when the text is empty).
-    image: Option<egui::Image<'static>>,
+    /// Drawn before the text (alone when the text is empty), with its size in points.
+    image: Option<(egui::Image<'static>, egui::Vec2)>,
     min_size: egui::Vec2,
 }
 
@@ -48,9 +48,15 @@ impl Button {
         }
     }
 
-    /// A button showing an image (an icon), with no text.
-    pub fn image(image: egui::Image<'static>) -> Self {
-        Self { image: Some(image), ..Self::new("") }
+    /// A button showing an image (an icon) of `size` points, with no text.
+    pub fn image(image: egui::Image<'static>, size: egui::Vec2) -> Self {
+        Self::new("").icon(image, size)
+    }
+
+    /// An image (an icon) of `size` points before the text.
+    pub fn icon(mut self, image: egui::Image<'static>, size: egui::Vec2) -> Self {
+        self.image = Some((image, size));
+        self
     }
 
     /// The smallest size the button takes, for rows of equal buttons.
@@ -93,7 +99,7 @@ impl Widget for Button {
         let (h, pad, style): (f32, f32, TextStyle) =
             if self.small { (22.0, 8.0, TextStyle::Small) } else { (28.0, 12.0, TextStyle::Button) };
         let galley = self.text.into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, style);
-        let image_size = self.image.as_ref().map_or(egui::Vec2::ZERO, |i| i.size().unwrap_or(vec2(16.0, 16.0)));
+        let image_size = self.image.as_ref().map_or(egui::Vec2::ZERO, |(_, size)| *size);
         let gap = if image_size.x > 0.0 && galley.size().x > 0.0 { 6.0 } else { 0.0 };
         let content = vec2(image_size.x + gap + galley.size().x, image_size.y.max(galley.size().y));
         let size = vec2(content.x + pad * 2.0, h.max(content.y + 6.0)).max(self.min_size);
@@ -146,7 +152,7 @@ impl Widget for Button {
             }
         };
         let left = rect.center().x - content.x / 2.0;
-        if let Some(image) = self.image {
+        if let Some((image, _)) = self.image {
             let at = egui::Rect::from_min_size(egui::pos2(left, rect.center().y - image_size.y / 2.0), image_size);
             let tint = if enabled { Color32::WHITE } else { Color32::from_white_alpha(100) };
             image.tint(tint).paint_at(ui, at);

@@ -7,7 +7,10 @@ use egui::{ComboBox, RichText, ScrollArea, Ui};
 use egui_glass::{Button, Palette, Switch, widgets};
 use moon_core::instance::{Executable, config::GAME_DIR};
 
-use crate::ui::exe_icons::{self, ExeIcons};
+use crate::ui::{
+    exe_icons::{self, ExeIcons},
+    icons::{self, Icon},
+};
 
 /// What the tab needs from the open instance.
 pub(super) struct Env<'a> {
@@ -30,10 +33,8 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
                 for (i, exe) in exes.iter().enumerate() {
                     let icon = env.icons.get(env.ctx, &(env.expand)(&exe.binary));
                     ui.horizontal(|ui| {
-                        match exe_icons::image(icon.as_ref(), 16.0) {
-                            Some(image) => ui.add(image),
-                            None => ui.label("▶"),
-                        };
+                        let image = exe_icons::image(icon.as_ref(), 16.0).unwrap_or_else(|| Icon::Program.image());
+                        ui.add(image.fit_to_exact_size(egui::vec2(16.0, 16.0)));
                         let title =
                             if exe.hidden { RichText::new(&exe.title).color(p.text3) } else { (&exe.title).into() };
                         if ui.selectable_label(*selected == i, title).clicked() {
@@ -55,11 +56,11 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
                     exes.remove(*selected);
                     *selected = selected.saturating_sub(1);
                 }
-                if ui.add_enabled(has && *selected > 0, Button::new("⏶").small().ghost()).clicked() {
+                if ui.add_enabled(has && *selected > 0, icons::small(Icon::Up)).clicked() {
                     exes.swap(*selected, *selected - 1);
                     *selected -= 1;
                 }
-                if ui.add_enabled(*selected + 1 < exes.len(), Button::new("⏷").small().ghost()).clicked() {
+                if ui.add_enabled(*selected + 1 < exes.len(), icons::small(Icon::Down)).clicked() {
                     exes.swap(*selected, *selected + 1);
                     *selected += 1;
                 }

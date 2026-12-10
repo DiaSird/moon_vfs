@@ -5,12 +5,15 @@ use egui_glass::{Button, Palette};
 
 use crate::{
     app::{Action, App},
-    ui::new_game::NewGame,
+    ui::{
+        icons::{Icon, TOOL},
+        new_game::NewGame,
+    },
 };
 
 /// An icon button with a hover text: the tool bar shows icons only, like MO2.
-fn tool(ui: &mut Ui, icon: &str, hover: &str) -> bool {
-    ui.add_sized(vec2(40.0, 34.0), Button::new(RichText::new(icon).size(17.0))).on_hover_text(hover).clicked()
+fn tool(ui: &mut Ui, icon: Icon, hover: &str) -> bool {
+    ui.add(Button::image(icon.image(), TOOL).min_size(vec2(40.0, 34.0))).on_hover_text(hover).clicked()
 }
 
 impl App {
@@ -18,30 +21,30 @@ impl App {
         let p = Palette::get(&self.ctx);
         ui.spacing_mut().item_spacing.x = 6.0;
         let open = self.session.is_some();
-        if open && tool(ui, "🗄", "Change instance") {
+        if open && tool(ui, Icon::Instance, "Change instance") {
             self.actions.push(Action::CloseInstance);
         }
-        if open && tool(ui, "⟳", "Refresh mods") {
+        if open && tool(ui, Icon::Refresh, "Refresh mods") {
             self.actions.push(Action::Rescan);
         }
-        if tool(ui, "➕", "Add game") {
+        if tool(ui, Icon::AddGame, "Add game") {
             self.new_game = Some(NewGame::start());
         }
-        if tool(ui, "🔍", "Detect Steam games") {
+        if tool(ui, Icon::Search, "Detect Steam games") {
             self.actions.push(Action::DetectSteam);
         }
-        if tool(ui, "📥", "Import MO2 instance") {
+        if tool(ui, Icon::Import, "Import MO2 instance") {
             self.actions.push(Action::ImportMo2);
         }
-        if open && tool(ui, "📤", "Export to MO2") {
+        if open && tool(ui, Icon::Export, "Export to MO2") {
             self.actions.push(Action::ExportMo2);
         }
-        if open && tool(ui, "🛠", "Executables") {
+        if open && tool(ui, Icon::Executables, "Executables") {
             self.actions.push(Action::InstanceSettings(crate::ui::instance_settings::EXECUTABLES, self.run_index));
         }
         self.pinned_programs(ui);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if tool(ui, "⚙", "Settings") {
+            if tool(ui, Icon::Settings, "Settings") {
                 self.show_settings = true;
             }
             if self.jobs.is_busy() {
@@ -60,10 +63,8 @@ impl App {
                 ui.separator();
             }
             let texture = self.exe_icons.get(&self.ctx, &session.instance.expand(&exe.binary));
-            let button = match crate::ui::exe_icons::image(texture.as_ref(), 22.0) {
-                Some(image) => Button::image(image),
-                None => Button::new(RichText::new("▶").size(17.0)),
-            };
+            let image = crate::ui::exe_icons::image(texture.as_ref(), 22.0).unwrap_or_else(|| Icon::Program.image());
+            let button = Button::image(image, TOOL);
             let busy = self.jobs.is_busy();
             let response =
                 ui.add_enabled(!busy, button.min_size(vec2(40.0, 34.0))).on_hover_text(format!("Run {}", exe.title));

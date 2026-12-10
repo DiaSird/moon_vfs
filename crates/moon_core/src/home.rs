@@ -107,6 +107,11 @@ impl AppHome {
         self.root.join("themes")
     }
 
+    /// User icons (`<name>.svg` or `.png`) replacing the built-in ones of the same name.
+    pub fn icons_dir(&self) -> PathBuf {
+        self.root.join("icons")
+    }
+
     /// Names of the instances, sorted case-insensitively.
     ///
     /// # Errors

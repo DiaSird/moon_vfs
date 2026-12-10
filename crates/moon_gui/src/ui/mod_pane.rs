@@ -7,7 +7,10 @@ use moon_grid::can_drag;
 
 use moon_core::{AppHome, BackupKind, Session};
 
-use crate::app::{Action, App, Manage};
+use crate::{
+    app::{Action, App, Manage},
+    ui::icons::{self, Icon},
+};
 
 /// Height of the filter row under the grid.
 const FILTER_H: f32 = 32.0;
@@ -29,19 +32,17 @@ impl App {
                     }
                 }
             });
-            if ui.add(Button::new("⚙").small().ghost()).on_hover_text("Manage profiles").clicked() {
+            if ui.add(icons::small(Icon::Profiles)).on_hover_text("Manage profiles").clicked() {
                 self.actions.push(Action::Open(crate::ui::dialogs::Dialog::Profiles { selected: None }));
             }
             // MO2's buttons between the profile and the counter: list options, open folder,
             // restore backup, create backup.
-            ui.menu_button("☰", |ui| list_options(ui, &mut self.actions)).response.on_hover_text("List options");
-            ui.menu_button("📁", |ui| open_folders(ui, session, &self.home, &mut self.actions))
-                .response
-                .on_hover_text("Open folder");
-            if ui.add(Button::new("↺").small().ghost()).on_hover_text("Restore a mod list backup").clicked() {
+            icons::menu(ui, Icon::Menu, "List options", |ui| list_options(ui, &mut self.actions));
+            icons::menu(ui, Icon::Folder, "Open folder", |ui| open_folders(ui, session, &self.home, &mut self.actions));
+            if ui.add(icons::small(Icon::Restore)).on_hover_text("Restore a mod list backup").clicked() {
                 self.actions.push(Action::Backups(BackupKind::Mods));
             }
-            if ui.add(Button::new("💾").small().ghost()).on_hover_text("Back up the mod list").clicked() {
+            if ui.add(icons::small(Icon::Save)).on_hover_text("Back up the mod list").clicked() {
                 self.actions.push(Action::Manage(Manage::Backup(BackupKind::Mods)));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -60,7 +61,7 @@ impl App {
             widgets::search_field(ui, &mut view.filter, "Filter", (ui.available_width() - 140.0).max(120.0));
             if !can_drag(view)
                 && ui
-                    .add(Button::new("🔒 Unlock order").small())
+                    .add(Button::new("Unlock order").icon(Icon::Lock.image(), vec2(14.0, 14.0)).small())
                     .on_hover_text("Clear the filter and sort by priority to drag rows")
                     .clicked()
             {

@@ -82,10 +82,10 @@ impl PluginsPanel {
                 self.push(ctx, Request::SetPluginsEnabled(names.clone(), false));
             }
             if let Some(first) = first {
-                if ui.add(Button::new("⏶").small().ghost()).on_hover_text("Move up").clicked() {
+                if ui.add(crate::ui::icons::small(crate::ui::icons::Icon::Up)).on_hover_text("Move up").clicked() {
                     self.push(ctx, Request::MovePlugins(names.clone(), first.saturating_sub(1)));
                 }
-                if ui.add(Button::new("⏷").small().ghost()).on_hover_text("Move down").clicked() {
+                if ui.add(crate::ui::icons::small(crate::ui::icons::Icon::Down)).on_hover_text("Move down").clicked() {
                     self.push(ctx, Request::MovePlugins(names, first + 1));
                 }
             }
@@ -94,10 +94,18 @@ impl PluginsPanel {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.label(RichText::new(format!("Active {active} / {}", list.len())).small());
                 // MO2's save / restore buttons of the plugins tab.
-                if ui.add(Button::new("💾").small().ghost()).on_hover_text("Back up the load order").clicked() {
+                if ui
+                    .add(crate::ui::icons::small(crate::ui::icons::Icon::Save))
+                    .on_hover_text("Back up the load order")
+                    .clicked()
+                {
                     ctx.requests.push(Request::BackupPlugins);
                 }
-                if ui.add(Button::new("↺").small().ghost()).on_hover_text("Restore a load order backup").clicked() {
+                if ui
+                    .add(crate::ui::icons::small(crate::ui::icons::Icon::Restore))
+                    .on_hover_text("Restore a load order backup")
+                    .clicked()
+                {
                     ctx.requests.push(Request::RestorePlugins);
                 }
             });

@@ -86,6 +86,7 @@ impl App {
     ) -> Self {
         let ctx = cc.egui_ctx.clone();
         egui_glass::fonts::install_system_fallbacks(&ctx);
+        crate::ui::icons::init(&ctx, &home.icons_dir());
         let (games, games_error) = match GameRegistry::load(&home) {
             Ok(games) => (games, None),
             Err(e) => (GameRegistry::default(), Some(e.to_string())),
