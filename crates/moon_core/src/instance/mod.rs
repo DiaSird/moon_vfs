@@ -37,7 +37,7 @@ pub struct Instance {
 }
 
 impl Instance {
-    /// Create a new instance and its directories, with an empty `Default` profile.
+    /// Create a new instance with an empty `Default` profile. Creates no directory.
     ///
     /// # Errors
     /// Fails when the name is taken, the game is unknown, or a directory cannot be created.
@@ -48,9 +48,8 @@ impl Instance {
         let game = games.get(&config.game).cloned().ok_or_else(|| Error::UnknownGame(config.game.clone()))?;
         let instance = Self::with(home, name, config, game);
         instance.save()?;
-        for dir in [instance.mods_dir(), instance.overwrite_dir(), instance.downloads_dir()] {
-            std::fs::create_dir_all(&dir).at(dir)?;
-        }
+        // No directory is created here: the data usually goes to another drive, chosen later.
+        // Each directory is created when something is first written to it (install, launch).
         let profile = instance.config.selected_profile.clone();
         instance.create_profile(&profile, ModList::new())?;
         Ok(instance)

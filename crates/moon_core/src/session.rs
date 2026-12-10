@@ -180,7 +180,9 @@ mod tests {
         config.base_dir = Some(tmp.path().join("other_drive")); // stands in for e.g. `E:\Modding`
         let instance = Instance::create(&home, &games, "Skyrim", config).unwrap();
 
-        assert!(tmp.path().join("other_drive/mods").is_dir());
+        // Nothing is created until data is written.
+        assert!(!tmp.path().join("other_drive").exists());
+        assert_eq!(instance.mods_dir(), tmp.path().join("other_drive/mods"));
         assert_eq!(instance.target_dir(), tmp.path().join("game").join("Data"));
         assert_eq!(home.instance_names().unwrap(), ["Skyrim"]);
 
