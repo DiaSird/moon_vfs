@@ -14,6 +14,7 @@
 //! executables = [{ title = "My Game", binary = "MyGame.exe" }]
 //! ```
 
+pub mod author;
 mod builtin;
 
 use std::path::Path;
@@ -49,7 +50,8 @@ pub struct GameDef {
     pub executables: Vec<ExecutableDef>,
 }
 
-#[derive(Debug, Deserialize)]
+/// The content of a `games/*.toml` file.
+#[derive(Debug, Serialize, Deserialize)]
 struct GameFile {
     #[serde(default)]
     game: Vec<GameDef>,

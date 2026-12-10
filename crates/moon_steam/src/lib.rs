@@ -64,6 +64,28 @@ impl Steam {
     pub fn find_app(&self, app_id: u32) -> Option<AppInstall> {
         self.libraries.iter().find_map(|lib| read_manifest(lib, app_id))
     }
+
+    /// Every installed app of every library, sorted by name.
+    ///
+    /// Not limited to known games: this is what the "add a game" dialog lists, so a game the
+    /// manager has never heard of can be set up from the GUI without writing a plugin.
+    pub fn installed_apps(&self) -> Vec<AppInstall> {
+        let mut apps: Vec<AppInstall> = self
+            .libraries
+            .iter()
+            .filter_map(|lib| fs::read_dir(lib.join("steamapps")).ok().map(|entries| (lib, entries)))
+            .flat_map(|(lib, entries)| {
+                entries.filter_map(|e| e.ok()).filter_map(move |entry| {
+                    let name = entry.file_name().into_string().ok()?;
+                    let id = name.strip_prefix("appmanifest_")?.strip_suffix(".acf")?.parse().ok()?;
+                    read_manifest(lib, id)
+                })
+            })
+            .collect();
+        apps.sort_by_cached_key(|a| a.name.to_lowercase());
+        apps.dedup_by_key(|a| a.app_id); // the same app listed in two libraries
+        apps
+    }
 }
 
 /// Library folders from `libraryfolders.vdf`, always including `root` itself.
@@ -124,5 +146,6 @@ mod tests {
         assert_eq!(app.name, "Skyrim SE");
         assert_eq!(app.path, apps.join("common/Skyrim Special Edition"));
         assert!(steam.find_app(1).is_none());
+        assert_eq!(steam.installed_apps(), [app]);
     }
 }
