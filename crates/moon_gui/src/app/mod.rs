@@ -1,0 +1,158 @@
+//! Application state and the frame loop.
+//!
+//! The UI never mutates the session while it draws: widgets push [`Action`]s, and
+//! [`App::apply`] runs them after the frame's drawing. This avoids borrowing the session
+//! mutably while the grid (and plugin columns) read it, and gives one place where every edit is
+//! saved and re-resolved.
+
+mod actions;
+mod display;
+
+use std::time::{Duration, Instant};
+
+use egui_glass::{Palette, chrome};
+use moon_core::{AppHome, GameRegistry, ModId, Session};
+use moon_grid::{DropTarget, Selection};
+use moon_plugin::Registry;
+
+pub(crate) use self::actions::Action;
+use crate::{jobs::Jobs, settings::GuiSettings, ui::new_game::NewGame};
+
+/// A message in the status bar.
+#[derive(Debug, Clone)]
+pub(crate) struct Status {
+    pub text: String,
+    pub error: bool,
+    pub at: Instant,
+}
+
+/// A drag of rows in progress.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Drag {
+    /// Mods being moved, in list order.
+    pub ids: Vec<ModId>,
+    /// Where they would land if released now.
+    pub target: Option<DropTarget>,
+}
+
+pub(crate) struct App {
+    pub ctx: egui::Context,
+    pub home: AppHome,
+    pub games: GameRegistry,
+    pub settings: GuiSettings,
+    pub registry: Registry,
+    pub session: Option<Session>,
+    pub instances: Vec<String>,
+    /// Profiles of the open instance (read when it opens).
+    pub profiles: Vec<String>,
+    /// The grid's row order, rebuilt only when the list or the view changes.
+    pub rows: crate::ui::grid::RowsCache,
+    pub selection: Selection,
+    pub drag: Option<Drag>,
+    pub jobs: Jobs,
+    pub status: Option<Status>,
+    pub new_game: Option<NewGame>,
+    pub show_settings: bool,
+    /// Theme names for the settings window, read when it opens.
+    pub theme_names: Vec<String>,
+    pub side_tab: usize,
+    pub actions: Vec<Action>,
+    applied: display::Applied,
+}
+
+impl App {
+    pub(crate) fn new(
+        cc: &eframe::CreationContext<'_>,
+        home: AppHome,
+        settings: GuiSettings,
+        error: Option<String>,
+    ) -> Self {
+        let ctx = cc.egui_ctx.clone();
+        let (games, games_error) = match GameRegistry::load(&home.games_dir()) {
+            Ok(games) => (games, None),
+            Err(e) => (GameRegistry::default(), Some(e.to_string())),
+        };
+        let mut registry = Registry::default();
+        registry.register(&crate::builtin::Builtin);
+
+        let mut app = Self {
+            jobs: Jobs::new(ctx.clone()),
+            ctx,
+            instances: home.instance_names().unwrap_or_default(),
+            profiles: Vec::new(),
+            rows: crate::ui::grid::RowsCache::default(),
+            home,
+            games,
+            settings,
+            registry,
+            session: None,
+            selection: Selection::default(),
+            drag: None,
+            status: None,
+            new_game: None,
+            show_settings: false,
+            theme_names: Vec::new(),
+            side_tab: 0,
+            actions: Vec::new(),
+            applied: display::Applied::default(),
+        };
+        if let Some(e) = error.or(games_error) {
+            app.error(e);
+        }
+        if let Some(name) = app.settings.last_instance.clone() {
+            app.actions.push(Action::OpenInstance(name));
+        }
+        app
+    }
+
+    pub(crate) fn info(&mut self, text: impl Into<String>) {
+        self.status = Some(Status { text: text.into(), error: false, at: Instant::now() });
+    }
+
+    pub(crate) fn error(&mut self, text: impl Into<String>) {
+        self.status = Some(Status { text: text.into(), error: true, at: Instant::now() });
+    }
+
+    fn poll_jobs(&mut self) {
+        for done in self.jobs.poll() {
+            self.on_done(done);
+        }
+    }
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        self.apply_display(frame);
+        self.poll_jobs();
+
+        let rect = chrome::paint_window(
+            &self.ctx,
+            &chrome::Surface {
+                backdrop: self.settings.backdrop,
+                transparent: self.settings.transparent,
+                custom_frame: self.settings.custom_title_bar,
+                image: None,
+            },
+        );
+        self.draw(ui);
+        if self.settings.custom_title_bar {
+            chrome::resize_edges(ui, rect);
+        }
+
+        for action in std::mem::take(&mut self.actions) {
+            self.apply(action);
+        }
+        // Keep the spinner and the status fade moving while something runs.
+        if self.jobs.is_busy() || self.status.as_ref().is_some_and(|s| s.at.elapsed() < Duration::from_secs(6)) {
+            self.ctx.request_repaint_after(Duration::from_millis(50));
+        }
+    }
+
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        chrome::clear_color(&Palette::get(&self.ctx), self.settings.transparent)
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        let _ = self.settings.save(&self.home);
+    }
+}

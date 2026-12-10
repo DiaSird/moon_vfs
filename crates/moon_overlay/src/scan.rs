@@ -49,6 +49,12 @@ impl ModFiles {
         Self { files: files.into_boxed_slice() }
     }
 
+    /// The entries, sorted by key. A slice (not only an iterator) lets list views index rows
+    /// directly instead of collecting them every frame.
+    pub fn as_slice(&self) -> &[FileEntry] {
+        &self.files
+    }
+
     pub fn iter(&self) -> std::slice::Iter<'_, FileEntry> {
         self.files.iter()
     }

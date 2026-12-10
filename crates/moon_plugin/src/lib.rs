@@ -1,0 +1,131 @@
+//! Extension API of the GUI.
+//!
+//! MO2's strength is that plugins can add to its UI. Here the same seams are traits:
+//!
+//! * [`Column`]: a column of the mod grid (cell content, optional sort value);
+//! * [`Panel`]: a tab of the side panel showing the selected mods.
+//!
+//! The GUI's own columns and panels are implemented with these traits too, so the API is
+//! exercised by every build and cannot silently rot. A [`Plugin`] bundles contributions; the
+//! [`Registry`] holds what the GUI shows.
+//!
+//! Plugins are compiled in for now (register them in `moon_gui`). The traits only use data
+//! types (no GUI internals), which keeps the door open for loading plugins at run time later.
+
+use moon_core::{ModEntry, ModId, Session};
+pub use moon_grid::SortValue;
+
+/// What a cell asks the grid to do; the grid owns the mutable state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RowAction {
+    /// Flip the enabled state of a mod.
+    ToggleEnabled(ModId),
+    /// Fold or unfold a separator's group.
+    ToggleCollapsed(ModId),
+}
+
+/// Everything a cell may read about its row.
+#[derive(Debug, Clone, Copy)]
+pub struct RowCtx<'a> {
+    pub entry: &'a ModEntry,
+    /// Index in the mod list (0 = lowest).
+    pub priority: usize,
+    pub session: &'a Session,
+    /// The separator's group is folded (only meaningful for separators).
+    pub collapsed: bool,
+}
+
+/// A column of the mod grid.
+pub trait Column {
+    /// Stable id: stored in settings (sort column, order, widths).
+    fn id(&self) -> &'static str;
+
+    fn title(&self) -> &str;
+
+    /// Initial width in points.
+    fn width(&self) -> f32 {
+        120.0
+    }
+
+    /// Draw the cell. Returns an action when the cell was interacted with.
+    fn cell(&self, ui: &mut egui::Ui, row: &RowCtx<'_>) -> Option<RowAction>;
+
+    /// Whether a header click sorts by this column. Asked without a row, so the header
+    /// can be drawn before (or without) any data.
+    fn sortable(&self) -> bool {
+        false
+    }
+
+    /// The value to sort by. Only called when [`Self::sortable`] is true.
+    fn sort_value(&self, _row: &RowCtx<'_>) -> Option<SortValue> {
+        None
+    }
+}
+
+/// What a panel may read: the session and the selected mods.
+#[derive(Debug, Clone, Copy)]
+pub struct PanelCtx<'a> {
+    pub session: &'a Session,
+    /// Selected mods, in list order.
+    pub selection: &'a [ModId],
+}
+
+/// A tab of the side panel.
+pub trait Panel {
+    fn id(&self) -> &'static str;
+
+    fn title(&self) -> &str;
+
+    fn ui(&mut self, ui: &mut egui::Ui, ctx: &PanelCtx<'_>);
+}
+
+/// A bundle of contributions.
+pub trait Plugin {
+    fn name(&self) -> &str;
+
+    fn columns(&self) -> Vec<Box<dyn Column>> {
+        Vec::new()
+    }
+
+    fn panels(&self) -> Vec<Box<dyn Panel>> {
+        Vec::new()
+    }
+}
+
+/// The contributions of every registered plugin, in registration order.
+#[derive(Default)]
+pub struct Registry {
+    plugins: Vec<String>,
+    columns: Vec<Box<dyn Column>>,
+    panels: Vec<Box<dyn Panel>>,
+}
+
+impl std::fmt::Debug for Registry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Registry").field("plugins", &self.plugins).finish_non_exhaustive()
+    }
+}
+
+impl Registry {
+    pub fn register(&mut self, plugin: &dyn Plugin) {
+        self.plugins.push(plugin.name().to_owned());
+        self.columns.extend(plugin.columns());
+        self.panels.extend(plugin.panels());
+    }
+
+    pub fn plugins(&self) -> &[String] {
+        &self.plugins
+    }
+
+    pub fn columns(&self) -> &[Box<dyn Column>] {
+        &self.columns
+    }
+
+    pub fn column(&self, id: &str) -> Option<&dyn Column> {
+        self.columns.iter().find(|c| c.id() == id).map(|c| &**c)
+    }
+
+    pub fn panels_mut(&mut self) -> &mut [Box<dyn Panel>] {
+        &mut self.panels
+    }
+}

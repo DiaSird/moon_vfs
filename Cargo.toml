@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/egui_glass", "crates/moon_core", "crates/moon_deploy", "crates/moon_grid", "crates/moon_overlay", "crates/moon_steam"]
+# `cargo run` starts the GUI; the CLI is `cargo run -p moon_cli`.
+default-members = ["crates/moon_gui"]
+members = ["crates/egui_glass", "crates/moon_core", "crates/moon_deploy", "crates/moon_grid", "crates/moon_gui", "crates/moon_plugin", "crates/moon_overlay", "crates/moon_steam"]
 
 [workspace.package]
 version = "0.1.0"
@@ -24,9 +26,12 @@ eframe = { version = "0.38.0", default-features = false }
 egui = "0.38.0"
 egui_extras = "0.38.0"
 
+crossbeam-channel = "0.5.17"
 clap = { version = "4.6.10", features = ["derive"] }
 libloading = "0.9.1"
+open = "5.4.5"
 rayon = "1.12.0"
+rfd = "0.18.0"
 rustc-hash = "2.1.4"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"

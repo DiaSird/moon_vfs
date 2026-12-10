@@ -1,0 +1,32 @@
+[package]
+name = "moon_gui"
+description = "moon_vfs: a fast, portable, MO2-like mod manager (GUI)"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "moon_vfs"
+path = "src/main.rs"
+
+[dependencies]
+crossbeam-channel.workspace = true
+eframe = { workspace = true, features = ["accesskit", "clipboard", "default_fonts", "glow", "wayland", "x11"] }
+egui.workspace = true
+egui_glass.workspace = true
+moon_core.workspace = true
+moon_deploy.workspace = true
+moon_grid.workspace = true
+moon_overlay.workspace = true
+moon_plugin.workspace = true
+moon_steam.workspace = true
+open.workspace = true
+rfd.workspace = true
+serde.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,158 @@
+//! The mod grid: a header and virtualised rows, drawn by hand.
+//!
+//! Only the rows on screen are laid out (`show_rows`), and the row order is cached and rebuilt
+//! only when the list or the view changes, so a frame costs the same with 50 or 5000 mods.
+//! Behaviour (what is visible, where a drop lands) comes from `moon_grid`; this module only
+//! paints and collects input.
+
+mod header;
+mod row;
+
+use egui::{Id, Rect, ScrollArea, Ui, vec2};
+use egui_glass::Palette;
+use moon_core::{ModId, Session};
+use moon_grid::{Selection, SortValue, ViewState, can_drag, visible_rows};
+use moon_plugin::{Registry, RowCtx};
+
+use crate::app::{Action, Drag};
+
+pub(crate) const ROW_H: f32 = 26.0;
+
+/// The rows shown, cached together with what they were computed from.
+#[derive(Debug, Default)]
+pub(crate) struct RowsCache {
+    /// Bumped by the app on every edit of the list.
+    generation: u64,
+    view: Option<ViewState>,
+    /// Indexes into the mod list, in display order.
+    rows: Vec<usize>,
+    /// The same rows as ids (for Shift-click ranges).
+    ids: Vec<ModId>,
+}
+
+impl RowsCache {
+    /// Mark the cache stale after an edit of the list.
+    pub(crate) fn invalidate(&mut self) {
+        self.generation = self.generation.wrapping_add(1);
+        self.view = None;
+    }
+
+    fn refresh(&mut self, session: &Session, view: &ViewState, registry: &Registry) {
+        if self.view.as_ref() == Some(view) {
+            return;
+        }
+        let list = session.mods();
+        self.rows = visible_rows(list, view, |column, entry| {
+            let priority = list.position(entry.id).unwrap_or(0);
+            let ctx = RowCtx { entry, priority, session, collapsed: false };
+            registry.column(column).and_then(|c| c.sort_value(&ctx)).unwrap_or(SortValue::Int(0))
+        });
+        self.ids.clear();
+        self.ids.extend(self.rows.iter().map(|&i| list.entries()[i].id));
+        self.view = Some(view.clone());
+    }
+}
+
+/// Everything the grid reads and writes, borrowed from the app for one frame.
+pub(crate) struct Grid<'a> {
+    pub session: &'a Session,
+    pub registry: &'a Registry,
+    pub view: &'a mut ViewState,
+    pub selection: &'a mut Selection,
+    pub drag: &'a mut Option<Drag>,
+    pub cache: &'a mut RowsCache,
+    pub actions: &'a mut Vec<Action>,
+}
+
+impl Grid<'_> {
+    pub(crate) fn show(self, ui: &mut Ui) {
+        let Self { session, registry, view, selection, drag, cache, actions } = self;
+        let widths = column_widths(registry, ui.available_width());
+        header::show(ui, registry, &widths, view);
+        cache.refresh(session, view, registry);
+
+        let draggable = can_drag(view);
+        let mut line: Option<f32> = None;
+        let body = ScrollArea::vertical().id_salt("mod_grid").auto_shrink(false).show_rows(
+            ui,
+            ROW_H,
+            cache.rows.len(),
+            |ui, range| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                for (slot, &index) in cache.rows[range.clone()].iter().enumerate() {
+                    let row = row::Row {
+                        session,
+                        registry,
+                        view,
+                        widths: &widths,
+                        index,
+                        stripe: (range.start + slot) % 2 == 1,
+                    };
+                    let out = row.show(ui, selection, drag, &cache.ids, draggable);
+                    actions.extend(out.action);
+                    line = line.or(out.drop_line);
+                }
+            },
+        );
+        finish_drag(ui, body.inner_rect, drag, line, actions);
+    }
+}
+
+/// Column widths in points: declared widths, the name column takes what is left.
+fn column_widths(registry: &Registry, available: f32) -> Vec<f32> {
+    let mut widths: Vec<f32> = registry.columns().iter().map(|c| c.width()).collect();
+    let fixed: f32 = registry.columns().iter().zip(&widths).filter(|(c, _)| c.id() != "name").map(|(_, w)| w).sum();
+    if let Some(i) = registry.columns().iter().position(|c| c.id() == "name") {
+        widths[i] = (available - fixed).max(160.0);
+    }
+    widths
+}
+
+/// The insertion line, auto-scroll, the drag ghost, and the drop itself on release.
+fn finish_drag(ui: &mut Ui, area: Rect, drag: &mut Option<Drag>, line: Option<f32>, actions: &mut Vec<Action>) {
+    let Some(state) = drag else { return };
+    let p = Palette::get(ui.ctx());
+    let pointer = ui.ctx().pointer_latest_pos();
+
+    if let Some(y) = line {
+        // The line glides between gaps instead of jumping.
+        let y = ui.ctx().animate_value_with_time(Id::unique("drop_line"), y, 0.08);
+        let painter = ui.painter_at(area);
+        painter.line_segment(
+            [egui::pos2(area.left() + 4.0, y), egui::pos2(area.right() - 4.0, y)],
+            egui::Stroke::new(2.0, p.accent),
+        );
+        painter.circle_filled(egui::pos2(area.left() + 4.0, y), 3.5, p.accent);
+    }
+    if let Some(pos) = pointer {
+        // Scroll while the pointer is near an edge, faster the closer it is.
+        let edge = 36.0;
+        let speed = if pos.y < area.top() + edge {
+            (area.top() + edge - pos.y) / edge * 14.0
+        } else if pos.y > area.bottom() - edge {
+            -(pos.y - (area.bottom() - edge)) / edge * 14.0
+        } else {
+            0.0
+        };
+        if speed != 0.0 {
+            ui.scroll_with_delta(vec2(0.0, speed));
+            ui.ctx().request_repaint();
+        }
+        let layer = egui::LayerId::new(egui::Order::Tooltip, Id::unique("drag_ghost"));
+        let painter = ui.ctx().layer_painter(layer);
+        let text = if state.ids.len() == 1 { "1 mod".to_owned() } else { format!("{} mods", state.ids.len()) };
+        let font = egui::TextStyle::Small.resolve(ui.style());
+        let galley = painter.layout_no_wrap(text, font, p.on_accent());
+        let rect = Rect::from_min_size(pos + vec2(14.0, 6.0), galley.size() + vec2(16.0, 8.0));
+        painter.rect_filled(rect, 8, p.accent);
+        painter.galley(rect.min + vec2(8.0, 4.0), galley, p.on_accent());
+    }
+    ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+
+    if ui.input(|i| i.pointer.any_released()) {
+        if let Some(target) = state.target {
+            actions.push(Action::Drop(std::mem::take(&mut state.ids), target));
+        }
+        *drag = None;
+    }
+}

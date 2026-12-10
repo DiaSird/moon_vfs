@@ -1,0 +1,132 @@
+//! Work that must not freeze the window: scanning an instance, running a game.
+//!
+//! Each job runs on its own thread and reports back through a channel that the frame loop
+//! drains with [`Jobs::poll`]. The UI keeps drawing (and animating) meanwhile; the egui context
+//! is woken when a result arrives, so an idle window does not spin.
+
+use std::path::PathBuf;
+
+use crossbeam_channel::{Receiver, Sender};
+use moon_core::{Instance, Session};
+use moon_deploy::{Backend, LaunchSpec, link::LinkBackend};
+use moon_overlay::{MountPlan, Overlay};
+
+use crate::settings::{BackendChoice, GuiSettings};
+
+/// A finished job.
+#[derive(Debug)]
+pub(crate) enum Done {
+    Opened(Result<Box<Session>, String>),
+    /// A launched program exited: its title and exit code, or the error.
+    Exited {
+        title: String,
+        result: Result<Option<i32>, String>,
+    },
+}
+
+/// What a launch needs; built on the UI thread from the current session.
+#[derive(Debug)]
+pub(crate) struct Launch {
+    pub title: String,
+    pub spec: LaunchSpec,
+    pub plan: MountPlan,
+    pub overlay: Overlay,
+    /// State directory for the link backend (the instance directory).
+    pub state_dir: PathBuf,
+}
+
+#[derive(Debug)]
+pub(crate) struct Jobs {
+    tx: Sender<Done>,
+    rx: Receiver<Done>,
+    ctx: egui::Context,
+    running: usize,
+}
+
+impl Jobs {
+    pub(crate) fn new(ctx: egui::Context) -> Self {
+        let (tx, rx) = crossbeam_channel::unbounded();
+        Self { tx, rx, ctx, running: 0 }
+    }
+
+    pub(crate) const fn is_busy(&self) -> bool {
+        self.running > 0
+    }
+
+    /// Results that arrived since the last frame.
+    pub(crate) fn poll(&mut self) -> Vec<Done> {
+        let done: Vec<Done> = self.rx.try_iter().collect();
+        self.running -= done.len().min(self.running);
+        done
+    }
+
+    fn spawn(&mut self, name: &str, work: impl FnOnce() -> Done + Send + 'static) {
+        let (tx, ctx) = (self.tx.clone(), self.ctx.clone());
+        self.running += 1;
+        let spawned = std::thread::Builder::new().name(name.to_owned()).spawn(move || {
+            let _ = tx.send(work());
+            ctx.request_repaint();
+        });
+        if spawned.is_err() {
+            self.running -= 1;
+        }
+    }
+
+    /// Open a profile: scanning every mod is the slow part (parallel inside).
+    pub(crate) fn open(&mut self, instance: Instance, profile: String) {
+        self.spawn("open", move || {
+            Done::Opened(Session::open(instance, &profile).map(Box::new).map_err(|e| e.to_string()))
+        });
+    }
+
+    /// Mount, run the program until it exits, unmount.
+    ///
+    /// The backend lives entirely on the job thread: usvfs keeps the VFS alive only while its
+    /// controller is connected, and the link backend must clean the game directory only after
+    /// the game has closed.
+    pub(crate) fn launch(&mut self, settings: &GuiSettings, launch: Launch) {
+        let (choice, link_mode, dll) = (settings.backend, settings.link_mode, settings.usvfs_dll.clone());
+        self.spawn("launch", move || {
+            let Launch { title, spec, plan, overlay, state_dir } = launch;
+            let result = (|| {
+                let mut backend = make_backend(choice, link_mode, dll, &state_dir)?;
+                backend.mount(&plan, &overlay).map_err(|e| e.to_string())?;
+                let run = backend.launch(&spec).and_then(|mut running| running.wait());
+                let unmounted = backend.unmount();
+                let code = run.map_err(|e| e.to_string())?;
+                unmounted.map_err(|e| e.to_string())?;
+                Ok(code)
+            })();
+            Done::Exited { title, result }
+        });
+    }
+}
+
+fn make_backend(
+    choice: BackendChoice,
+    link_mode: moon_deploy::link::LinkMode,
+    dll: Option<PathBuf>,
+    state_dir: &std::path::Path,
+) -> Result<Box<dyn Backend>, String> {
+    let link = || Ok(Box::new(LinkBackend::new(state_dir, link_mode)) as Box<dyn Backend>);
+    match choice {
+        BackendChoice::Link => link(),
+        #[cfg(windows)]
+        BackendChoice::Usvfs | BackendChoice::Auto => {
+            use moon_deploy::usvfs::UsvfsBackend;
+            let dll = dll.or_else(UsvfsBackend::default_dll);
+            match dll.filter(|d| d.is_file()) {
+                Some(dll) => UsvfsBackend::load(&dll, "moon_vfs")
+                    .map(|b| Box::new(b) as Box<dyn Backend>)
+                    .map_err(|e| e.to_string()),
+                None if choice == BackendChoice::Auto => link(),
+                None => Err(format!("{} not found next to the executable", moon_deploy::usvfs::DLL_NAME)),
+            }
+        }
+        #[cfg(not(windows))]
+        BackendChoice::Usvfs | BackendChoice::Auto => {
+            let _ = dll;
+            link()
+        }
+    }
+}

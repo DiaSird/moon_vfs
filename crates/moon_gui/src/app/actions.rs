@@ -1,0 +1,220 @@
+//! Everything the UI can ask for, and how it is carried out.
+
+use moon_core::{Instance, ModId, mo2};
+use moon_deploy::LaunchSpec;
+use moon_grid::DropTarget;
+
+use super::App;
+use crate::jobs::{Done, Launch};
+
+#[derive(Debug, Clone)]
+pub(crate) enum Action {
+    OpenInstance(String),
+    CloseInstance,
+    SwitchProfile(String),
+    Rescan,
+    SetEnabled(Vec<ModId>, bool),
+    /// Flip the mods to the opposite of the clicked one's state (checkbox on a selection).
+    Toggle(Vec<ModId>, ModId),
+    ToggleCollapsed(ModId),
+    Drop(Vec<ModId>, DropTarget),
+    /// Run an executable of the instance by its index.
+    Run(usize),
+    DetectSteam,
+    ImportMo2,
+    ExportMo2,
+    SaveSettings,
+}
+
+impl App {
+    pub(super) fn apply(&mut self, action: Action) {
+        match action {
+            Action::OpenInstance(name) => self.open_instance(&name),
+            Action::CloseInstance => {
+                self.session = None;
+                self.settings.last_instance = None;
+                self.selection.clear();
+            }
+            Action::SwitchProfile(profile) => {
+                if let Some(session) = self.session.take() {
+                    let mut instance = session.instance;
+                    instance.config.selected_profile.clone_from(&profile);
+                    let _ = instance.save();
+                    self.jobs.open(instance, profile);
+                }
+            }
+            Action::Rescan => {
+                if let Some(session) = &mut self.session {
+                    session.rescan_all();
+                    self.rows.invalidate();
+                }
+            }
+            Action::SetEnabled(ids, enabled) => self.edit(|m| m.set_enabled(&ids, enabled)),
+            Action::Toggle(ids, clicked) => self.edit(|m| {
+                let enabled = !m.get(clicked).is_some_and(|e| e.enabled);
+                m.set_enabled(&ids, enabled);
+            }),
+            Action::ToggleCollapsed(id) => self.settings.view.toggle_collapsed(id),
+            Action::Drop(ids, target) => {
+                // Split borrows: the view is read while the session is edited, without a clone.
+                let view = &self.settings.view;
+                let saved = self.session.as_mut().map(|session| {
+                    session.edit(|m| {
+                        target.apply(m, view, &ids);
+                    });
+                    session.save()
+                });
+                self.rows.invalidate();
+                if let Some(Err(e)) = saved {
+                    self.error(e.to_string());
+                }
+            }
+            Action::Run(index) => self.run(index),
+            Action::DetectSteam => self.detect_steam(),
+            Action::ImportMo2 => self.import_mo2(),
+            Action::ExportMo2 => self.export_mo2(),
+            Action::SaveSettings => {
+                if let Err(e) = self.settings.save(&self.home) {
+                    self.error(e);
+                }
+            }
+        }
+    }
+
+    /// Edit the mod list, re-resolve and save. Saving after each edit means a crash or a
+    /// killed process never loses an ordering the user spent time on.
+    fn edit(&mut self, edit: impl FnOnce(&mut moon_core::ModList)) {
+        let Some(session) = &mut self.session else { return };
+        session.edit(edit);
+        let saved = session.save();
+        self.rows.invalidate();
+        if let Err(e) = saved {
+            self.error(e.to_string());
+        }
+    }
+
+    pub(super) fn on_done(&mut self, done: Done) {
+        match done {
+            Done::Opened(Ok(session)) => {
+                self.info(format!(
+                    "{} · {} mods, {} files",
+                    session.instance.name(),
+                    session.mods().len(),
+                    session.overlay().len()
+                ));
+                self.settings.last_instance = Some(session.instance.name().to_owned());
+                self.selection.retain_existing(session.mods());
+                self.profiles = session.instance.profile_names().unwrap_or_default();
+                self.rows.invalidate();
+                self.session = Some(*session);
+            }
+            Done::Opened(Err(e)) => self.error(e),
+            Done::Exited { title, result: Ok(code) } => self.info(format!("{title} exited ({})", code.unwrap_or(-1))),
+            Done::Exited { title, result: Err(e) } => self.error(format!("{title}: {e}")),
+        }
+    }
+
+    fn open_instance(&mut self, name: &str) {
+        match Instance::open(&self.home, &self.games, name) {
+            Ok(instance) => {
+                let profile = instance.config.selected_profile.clone();
+                self.info(format!("Scanning {name}…"));
+                self.jobs.open(instance, profile);
+            }
+            Err(e) => {
+                self.settings.last_instance = None;
+                self.error(e.to_string());
+            }
+        }
+    }
+
+    fn run(&mut self, index: usize) {
+        let Some(session) = &self.session else { return };
+        let Some(exe) = session.instance.config.executables.get(index) else { return };
+        let program = session.instance.expand(&exe.binary);
+        let cwd = (!exe.working_dir.is_empty()).then(|| session.instance.expand(&exe.working_dir));
+        let launch = Launch {
+            title: exe.title.clone(),
+            spec: LaunchSpec { program, args: split_args(&exe.arguments), cwd },
+            plan: session.plan(),
+            overlay: session.overlay().clone(),
+            state_dir: session.instance.dir().to_path_buf(),
+        };
+        self.info(format!("Starting {}…", launch.title));
+        self.jobs.launch(&self.settings, launch);
+    }
+
+    fn detect_steam(&mut self) {
+        let Some(steam) = moon_steam::Steam::locate() else {
+            self.error("Steam was not found.");
+            return;
+        };
+        match moon_core::instance::create_from_steam(&self.home, &self.games, &steam) {
+            Ok(created) if created.is_empty() => self.info("No new Steam game found."),
+            Ok(created) => {
+                let names: Vec<&str> = created.iter().map(Instance::name).collect();
+                self.info(format!("Created: {}", names.join(", ")));
+                self.instances = self.home.instance_names().unwrap_or_default();
+            }
+            Err(e) => self.error(e.to_string()),
+        }
+    }
+
+    fn import_mo2(&mut self) {
+        let Some(dir) = rfd::FileDialog::new().set_title("MO2 instance (folder with ModOrganizer.ini)").pick_folder()
+        else {
+            return;
+        };
+        let name = dir.file_name().map_or_else(|| "MO2".to_owned(), |n| n.to_string_lossy().into_owned());
+        match mo2::import(&self.home, &self.games, &dir, &name) {
+            Ok(instance) => {
+                self.instances = self.home.instance_names().unwrap_or_default();
+                self.actions.push(super::Action::OpenInstance(instance.name().to_owned()));
+            }
+            Err(e) => self.error(e.to_string()),
+        }
+    }
+
+    fn export_mo2(&mut self) {
+        let Some(session) = &self.session else { return };
+        let Some(dir) = rfd::FileDialog::new().set_title("Folder for ModOrganizer.ini").pick_folder() else { return };
+        match mo2::export(&session.instance, &dir) {
+            Ok(path) => self.info(format!("Wrote {}", path.display())),
+            Err(e) => self.error(e.to_string()),
+        }
+    }
+}
+
+/// Split an argument string like a shell would for simple cases: whitespace separates, double
+/// quotes group. Enough for game launch options (`-skipintro "-path C:\x y"`).
+fn split_args(args: &str) -> Vec<std::ffi::OsString> {
+    let mut out = Vec::new();
+    let mut current = String::new();
+    let mut quoted = false;
+    for c in args.chars() {
+        match c {
+            '"' => quoted = !quoted,
+            c if c.is_whitespace() && !quoted => {
+                if !current.is_empty() {
+                    out.push(std::mem::take(&mut current).into());
+                }
+            }
+            c => current.push(c),
+        }
+    }
+    if !current.is_empty() {
+        out.push(current.into());
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splits_quoted_arguments() {
+        let args: Vec<_> = split_args(r#"-a  "b c" d"#).into_iter().map(|a| a.into_string().unwrap()).collect();
+        assert_eq!(args, ["-a", "b c", "d"]);
+    }
+}
