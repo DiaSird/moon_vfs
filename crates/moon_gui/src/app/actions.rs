@@ -285,13 +285,12 @@ impl App {
         }
     }
 
-    /// Import an MO2 instance through the wizard's paths step, so the paths can be reviewed.
+    /// Import an MO2 instance through the wizard: its MO2 tab lists the instances found, and
+    /// the paths step shows what will be used before anything is created.
     fn import_mo2(&mut self) {
-        match crate::ui::new_game::NewGame::from_mo2(&self.games) {
-            Ok(Some(wizard)) => self.new_game = Some(wizard),
-            Ok(None) => {}
-            Err(e) => self.error(e),
-        }
+        let mut wizard = crate::ui::new_game::NewGame::start();
+        wizard.show_mo2();
+        self.new_game = Some(wizard);
     }
 
     fn export_mo2(&mut self) {

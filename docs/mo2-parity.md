@@ -143,6 +143,8 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 
 ### Instances
 - [x] Create (game, paths, MO2 import)
+- [x] MO2 global instances (`%LOCALAPPDATA%/ModOrganizer`) listed for one-click import;
+      games known only to MO2 plugins get a guessed definition to check
 - [ ] Instance manager: list, rename, game / base locations, delete, explore, open INI
 
 ### Install

@@ -16,6 +16,7 @@
 
 pub mod game_plugins;
 pub mod ini;
+pub mod instances;
 pub mod modlist_txt;
 
 use std::path::{Path, PathBuf};
@@ -52,6 +53,18 @@ pub fn import(home: &AppHome, games: &GameRegistry, mo2_dir: &Path, name: &str) 
 /// # Errors
 /// Fails when the INI cannot be read or names an unknown game.
 pub fn read_config(games: &GameRegistry, mo2_dir: &Path) -> Result<InstanceConfig> {
+    let (game_name, mut config) = read_raw(mo2_dir)?;
+    config.game = games.by_mo2_name(&game_name).ok_or(Error::UnknownGame(game_name))?.id.clone();
+    Ok(config)
+}
+
+/// MO2's game name and the configuration, with `game` left empty: for games this manager
+/// does not know yet (MO2 plugins installed by the user), so a front end can define the game
+/// first.
+///
+/// # Errors
+/// Fails when the INI cannot be read or has no game.
+pub fn read_raw(mo2_dir: &Path) -> Result<(String, InstanceConfig)> {
     let ini_path = mo2_dir.join(INI_FILE);
     let ini = Ini::parse(&std::fs::read_to_string(&ini_path).at(&ini_path)?);
     let general = |key: &str| ini.get("General", key).filter(|v| !v.is_empty());
@@ -59,10 +72,9 @@ pub fn read_config(games: &GameRegistry, mo2_dir: &Path) -> Result<InstanceConfi
 
     let game_name =
         general("gameName").ok_or_else(|| Error::Invalid(format!("{}: no gameName", ini_path.display())))?;
-    let game = games.by_mo2_name(&game_name).ok_or(Error::UnknownGame(game_name))?;
     let game_dir = general("gamePath").ok_or_else(|| Error::Invalid(format!("{}: no gamePath", ini_path.display())))?;
 
-    let mut config = InstanceConfig::new(&game.id, game_dir);
+    let mut config = InstanceConfig::new("", game_dir);
     // MO2's default base directory is the instance directory itself.
     config.base_dir = Some(settings("base_directory").map_or_else(|| mo2_dir.to_path_buf(), PathBuf::from));
     let dir = |key: &str, slot: &mut String| {
@@ -78,7 +90,7 @@ pub fn read_config(games: &GameRegistry, mo2_dir: &Path) -> Result<InstanceConfi
         config.selected_profile = profile;
     }
     config.executables = read_executables(&ini);
-    Ok(config)
+    Ok((game_name, config))
 }
 
 /// Create an instance from a configuration read by [`read_config`] (possibly edited), and

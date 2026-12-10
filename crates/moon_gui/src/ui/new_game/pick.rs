@@ -2,7 +2,7 @@
 
 use egui::{RichText, ScrollArea, Ui};
 use egui_glass::{Button, Palette, widgets};
-use moon_core::{GameDef, GameRegistry};
+use moon_core::{GameDef, GameRegistry, mo2::instances::FoundInstance};
 use moon_steam::{AppInstall, Steam};
 
 use super::Next;
@@ -14,22 +14,36 @@ pub(super) struct Pick {
     /// Read once when the step opens: listing every library is disk work.
     apps: Vec<AppInstall>,
     steam_found: bool,
+    /// MO2's global instances (`%LOCALAPPDATA%/ModOrganizer`), read once.
+    mo2: Vec<FoundInstance>,
+    /// 0: Steam games, 1: MO2 instances.
+    pub(super) source: usize,
     filter: String,
 }
 
 impl Pick {
     pub(super) fn load() -> Self {
         let steam = Steam::locate();
+        let mo2 = moon_core::mo2::instances::global_instances();
         Self {
             steam_found: steam.is_some(),
             apps: steam.map(|s| s.installed_apps()).unwrap_or_default(),
+            // MO2 users mostly want their instances: show them first when there are any.
+            source: usize::from(!mo2.is_empty()),
+            mo2,
             filter: String::new(),
         }
     }
 
-    pub(super) fn ui(&mut self, ui: &mut Ui, games: &GameRegistry) -> Next {
+    pub(super) fn ui(&mut self, ui: &mut Ui, games: &GameRegistry, existing: &[String]) -> Next {
         let p = Palette::get(ui.ctx());
         let mut next = Next::Stay;
+        let titles = [format!("Steam games ({})", self.apps.len()), format!("MO2 instances ({})", self.mo2.len())];
+        widgets::segmented(ui, "pick_source", &mut self.source, &titles, false);
+        ui.add_space(6.0);
+        if self.source == 1 {
+            return self.mo2_ui(ui, games, existing);
+        }
         ui.horizontal(|ui| {
             widgets::search_field(ui, &mut self.filter, "Filter Steam games", 260.0);
             if ui.add(Button::new("Other folder…")).clicked()
@@ -37,9 +51,6 @@ impl Pick {
             {
                 let name = dir.file_name().map_or_else(|| "Game".to_owned(), |n| n.to_string_lossy().into_owned());
                 next = Next::Configure(Box::new(GameDef::guess(&name, None, &dir)), dir, false);
-            }
-            if ui.add(Button::new("Import MO2 instance…")).clicked() {
-                next = Next::Mo2;
             }
         });
         if !self.steam_found {
@@ -63,6 +74,45 @@ impl Pick {
                             false,
                         ),
                     };
+                }
+            }
+        });
+        next
+    }
+
+    /// MO2's global instances: one click imports one (its paths are kept).
+    fn mo2_ui(&mut self, ui: &mut Ui, games: &GameRegistry, existing: &[String]) -> Next {
+        let p = Palette::get(ui.ctx());
+        let mut next = Next::Stay;
+        ui.horizontal(|ui| {
+            widgets::search_field(ui, &mut self.filter, "Filter MO2 instances", 260.0);
+            if ui.add(Button::new("Other MO2 folder…")).on_hover_text("A portable MO2 instance").clicked() {
+                next = Next::Mo2;
+            }
+        });
+        if self.mo2.is_empty() {
+            ui.label(
+                RichText::new("No MO2 instance in %LOCALAPPDATA%/ModOrganizer; use “Other MO2 folder…”.")
+                    .color(p.text3),
+            );
+        }
+        ui.add_space(6.0);
+        let needle = self.filter.trim().to_lowercase();
+        let shown: Vec<&FoundInstance> = self
+            .mo2
+            .iter()
+            .filter(|f| {
+                needle.is_empty() || f.name.to_lowercase().contains(&needle) || f.game.to_lowercase().contains(&needle)
+            })
+            .collect();
+        ScrollArea::vertical().auto_shrink(false).show_rows(ui, ROW_H, shown.len(), |ui, range| {
+            for found in &shown[range] {
+                let known = if games.by_mo2_name(&found.game).is_some() { "" } else { " · new game" };
+                let imported =
+                    if existing.iter().any(|e| e.eq_ignore_ascii_case(&found.name)) { " · imported" } else { "" };
+                let sub = format!("{}{known}{imported} · {}", found.game, found.base.display());
+                if widgets::nav_item(ui, false, &found.name, &sub, None).clicked() {
+                    next = Next::Mo2Dir(found.dir.clone());
                 }
             }
         });

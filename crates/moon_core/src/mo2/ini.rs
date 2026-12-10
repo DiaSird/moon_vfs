@@ -98,24 +98,60 @@ impl std::fmt::Display for Ini {
 }
 
 /// Decode a raw QSettings value: `@ByteArray(x)` → `x`, `"a\"b"` → `a"b`, `a\\b` → `a\b`.
+///
+/// Non-ASCII text is written as `\xHHHH` escapes (UTF-16 code units) in strings, and as
+/// `\xHH` bytes of UTF-8 in byte arrays (MO2 stores paths and profile names that way, so a
+/// Japanese profile name arrives as `@ByteArray(\xe3\x82\xaa...)`).
 pub fn decode(raw: &str) -> String {
-    let raw = raw.strip_prefix("@ByteArray(").and_then(|r| r.strip_suffix(')')).unwrap_or(raw);
+    let (raw, bytes) = match raw.strip_prefix("@ByteArray(").and_then(|r| r.strip_suffix(')')) {
+        Some(inner) => (inner, true),
+        None => (raw, false),
+    };
     let raw = raw.strip_prefix('"').and_then(|r| r.strip_suffix('"')).unwrap_or(raw);
-    let mut out = String::with_capacity(raw.len());
-    let mut chars = raw.chars();
+    let mut units: Vec<u16> = Vec::with_capacity(raw.len());
+    let mut chars = raw.chars().peekable();
     while let Some(c) = chars.next() {
-        if c == '\\' {
-            match chars.next() {
-                Some('n') => out.push('\n'),
-                Some('t') => out.push('\t'),
-                Some(other) => out.push(other),
-                None => out.push('\\'),
+        if c != '\\' {
+            let mut buf = [0u16; 2];
+            units.extend_from_slice(c.encode_utf16(&mut buf));
+            continue;
+        }
+        match chars.next() {
+            Some('n') => units.push(u16::from(b'\n')),
+            Some('t') => units.push(u16::from(b'\t')),
+            Some('r') => units.push(u16::from(b'\r')),
+            Some('x') => units.push(digits(&mut chars, 16, 4)),
+            // QSettings writes NUL as `\0` (QColor values); other octal escapes do not occur.
+            Some('0') => units.push(0),
+            Some(other) => {
+                let mut buf = [0u16; 2];
+                units.extend_from_slice(other.encode_utf16(&mut buf));
             }
-        } else {
-            out.push(c);
+            None => units.push(u16::from(b'\\')),
         }
     }
-    out
+    if bytes {
+        // Each unit is one byte (Latin-1); together they are UTF-8.
+        let bytes: Vec<u8> = units.iter().map(|&u| u as u8).collect();
+        String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
+    } else {
+        String::from_utf16_lossy(&units)
+    }
+}
+
+/// Read up to `max` digits of `radix`; returns their value (0 when there are none).
+fn digits(chars: &mut std::iter::Peekable<std::str::Chars<'_>>, radix: u32, max: usize) -> u16 {
+    let mut value: u32 = 0;
+    for _ in 0..max {
+        match chars.peek().and_then(|c| c.to_digit(radix)) {
+            Some(d) => {
+                value = value * radix + d;
+                chars.next();
+            }
+            None => break,
+        }
+    }
+    u16::try_from(value).unwrap_or(u16::MAX)
 }
 
 /// Encode a value so QSettings reads it back unchanged. Quoted only when needed, to keep the
@@ -129,6 +165,22 @@ pub fn encode(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn decodes_mo2_byte_arrays_with_utf8_and_backslashes() {
+        let ini = Ini::parse(concat!(
+            "[General]\n",
+            "gamePath=@ByteArray(D:\\\\STEAM\\\\steamapps\\\\common\\\\Sekiro)\n",
+            "selected_profile=@ByteArray(\\xe3\\x82\\xaa\\xe3\\x83\\xaa)\n",
+            "[Settings]\n",
+            "base_directory=D:/GAME/Mod Organizer Games/Sekiro\n",
+            "name=caf\\xe9\n",
+        ));
+        assert_eq!(ini.get("General", "gamePath").unwrap(), r"D:\STEAM\steamapps\common\Sekiro");
+        assert_eq!(ini.get("General", "selected_profile").unwrap(), "オリ");
+        assert_eq!(ini.get("Settings", "base_directory").unwrap(), "D:/GAME/Mod Organizer Games/Sekiro");
+        assert_eq!(ini.get("Settings", "name").unwrap(), "café");
+    }
 
     #[test]
     fn decodes_qsettings_values() {
