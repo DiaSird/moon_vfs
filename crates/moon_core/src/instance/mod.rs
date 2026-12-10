@@ -166,6 +166,3 @@ fn list_dirs(dir: &Path) -> Result<Vec<String>> {
     names.sort_unstable_by_key(|n| n.to_lowercase());
     Ok(names)
 }
-
-#[cfg(test)]
-mod tests;

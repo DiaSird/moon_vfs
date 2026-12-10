@@ -28,6 +28,3 @@ pub use self::{
     resolve::{ConflictState, LayerConflicts, Overlay},
     scan::{FileEntry, ModFiles, scan_dir, scan_dirs},
 };
-
-#[cfg(test)]
-mod tests;

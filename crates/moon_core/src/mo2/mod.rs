@@ -138,3 +138,42 @@ fn write_executables(ini: &mut Ini, instance: &Instance) {
     }
     ini.set(EXE_SECTION, "size", &instance.config.executables.len().to_string());
 }
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use crate::{AppHome, GameRegistry, Instance, InstanceConfig, ModKind, mo2};
+
+    fn setup() -> (tempfile::TempDir, AppHome, GameRegistry) {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = AppHome::at(tmp.path().join(".moon_vfs"));
+        (tmp, home, GameRegistry::default())
+    }
+
+    fn add_mod(instance: &Instance, name: &str, files: &[&str]) {
+        for file in files {
+            let path = instance.mods_dir().join(name).join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, name).unwrap();
+        }
+    }
+
+    #[test]
+    fn mo2_export_then_import_shares_the_data() {
+        let (tmp, home, games) = setup();
+        let instance =
+            Instance::create(&home, &games, "Src", InstanceConfig::new("fallout4", tmp.path().join("fo4"))).unwrap();
+        add_mod(&instance, "Mod_separator", &[]);
+        fs::create_dir_all(instance.mods_dir().join("Mod_separator")).unwrap();
+
+        let mo2_dir = tmp.path().join("mo2");
+        mo2::export(&instance, &mo2_dir).unwrap();
+        let imported = mo2::import(&home, &games, &mo2_dir, "Imported").unwrap();
+
+        assert_eq!(imported.game.id, "fallout4");
+        assert_eq!(imported.mods_dir(), instance.mods_dir());
+        let profile = imported.load_profile("Default").unwrap();
+        assert_eq!(profile.mods.entries()[0].kind, ModKind::Separator);
+    }
+}

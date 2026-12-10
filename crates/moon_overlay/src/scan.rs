@@ -134,3 +134,29 @@ fn read_level(
 pub fn scan_dirs<P: AsRef<Path> + Sync>(roots: &[P]) -> Vec<io::Result<ModFiles>> {
     roots.par_iter().map(|root| scan_dir(root.as_ref())).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    fn write(root: &Path, rel: &str) {
+        let path = root.join(rel);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, rel).unwrap();
+    }
+
+    #[test]
+    fn scan_skips_meta_ini_and_folds_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), "meta.ini");
+        write(dir.path(), "Textures/A.dds");
+        write(dir.path(), "sub/meta.ini"); // only the root one belongs to the manager
+
+        let files = scan_dir(dir.path()).unwrap();
+        let keys: Vec<&str> = files.iter().map(|f| &*f.key).collect();
+        assert_eq!(keys, ["sub/meta.ini", "textures/a.dds"]);
+        assert_eq!(&*files.get("textures/a.dds").unwrap().rel, "Textures/A.dds");
+    }
+}

@@ -100,3 +100,55 @@ impl Overlay {
         &self.conflicts
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, path::Path};
+
+    use super::*;
+    use crate::{path::fold, scan_dir, scan_dirs};
+
+    fn write(root: &Path, rel: &str) {
+        let path = root.join(rel);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, rel).unwrap();
+    }
+
+    #[test]
+    fn higher_layer_wins_and_states_follow_mo2() {
+        let dirs: Vec<_> = (0..3).map(|_| tempfile::tempdir().unwrap()).collect();
+        // low: a, b      mid: A (case differs), c      high: a, b
+        write(dirs[0].path(), "a.txt");
+        write(dirs[0].path(), "b.txt");
+        write(dirs[1].path(), "A.TXT");
+        write(dirs[1].path(), "c.txt");
+        write(dirs[2].path(), "a.txt");
+        write(dirs[2].path(), "b.txt");
+
+        let roots: Vec<_> = dirs.iter().map(|d| d.path().to_path_buf()).collect();
+        let scans: Vec<_> = scan_dirs(&roots).into_iter().map(Result::unwrap).collect();
+        let overlay = Overlay::resolve(&scans);
+
+        assert_eq!(overlay.len(), 3);
+        assert_eq!(overlay.winner(&fold("A.txt")), Some(2));
+        assert_eq!(&overlay.get("a.txt").unwrap().hidden[..], [0, 1]);
+
+        let state = |i| overlay.conflicts(i).unwrap().state;
+        assert_eq!(state(0), ConflictState::Redundant);
+        assert_eq!(state(1), ConflictState::Overwritten);
+        assert_eq!(state(2), ConflictState::Overwrite);
+        assert_eq!(overlay.conflicts(2).unwrap().wins_over, [0, 1]);
+    }
+
+    #[test]
+    fn mixed_state() {
+        let dirs: Vec<_> = (0..3).map(|_| tempfile::tempdir().unwrap()).collect();
+        write(dirs[0].path(), "a");
+        write(dirs[1].path(), "a");
+        write(dirs[1].path(), "b");
+        write(dirs[2].path(), "b");
+        let scans: Vec<_> = dirs.iter().map(|d| scan_dir(d.path()).unwrap()).collect();
+        let overlay = Overlay::resolve(&scans);
+        assert_eq!(overlay.conflicts(1).unwrap().state, ConflictState::Mixed);
+    }
+}

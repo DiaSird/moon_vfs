@@ -8,8 +8,6 @@
 //! progress must keep pointing at the same mods.
 
 mod ops;
-#[cfg(test)]
-mod tests;
 
 pub use self::ops::Side;
 
@@ -141,5 +139,25 @@ impl ModList {
                 self.push(dir, false, ModKind::Regular);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reconcile_drops_missing_and_appends_new_disabled() {
+        let mut l = ModList::new();
+        l.push("kept", true, ModKind::Regular);
+        l.push("gone", true, ModKind::Regular);
+        l.push("DLC: Dawnguard", true, ModKind::Foreign);
+        l.reconcile(["Kept", "new_mod", "Group_separator"]);
+
+        assert_eq!(
+            l.entries().iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
+            ["kept", "DLC: Dawnguard", "new_mod", "Group"]
+        );
+        assert!(!l.find("new_mod").unwrap().enabled);
     }
 }

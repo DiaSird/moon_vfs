@@ -48,3 +48,34 @@ fn unique_name(home: &AppHome, base: &str) -> String {
         .find(|name| !home.instance_dir(name).exists())
         .unwrap_or_else(|| base.to_owned())
 }
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use crate::{AppHome, GameRegistry};
+
+    fn setup() -> (tempfile::TempDir, AppHome, GameRegistry) {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = AppHome::at(tmp.path().join(".moon_vfs"));
+        (tmp, home, GameRegistry::default())
+    }
+
+    #[test]
+    fn steam_detection_creates_one_instance_per_game() {
+        let (tmp, home, games) = setup();
+        let steam_root = tmp.path().join("steam");
+        let apps = steam_root.join("steamapps");
+        fs::create_dir_all(apps.join("common/Fallout 4")).unwrap();
+        fs::write(apps.join("appmanifest_377160.acf"), r#""AppState" { "name" "Fallout 4" "installdir" "Fallout 4" }"#)
+            .unwrap();
+        let steam = moon_steam::Steam::from_root(steam_root);
+
+        let created = crate::instance::create_from_steam(&home, &games, &steam).unwrap();
+        assert_eq!(created.len(), 1);
+        assert_eq!(created[0].name(), "Fallout 4");
+        assert!(created[0].config.executables[0].binary.starts_with("%GAME_DIR%"));
+        // Second run: already there.
+        assert!(crate::instance::create_from_steam(&home, &games, &steam).unwrap().is_empty());
+    }
+}

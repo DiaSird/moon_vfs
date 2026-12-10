@@ -56,3 +56,36 @@ impl MountPlan {
         files
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, path::Path};
+
+    use super::*;
+    use crate::scan_dir;
+
+    fn write(root: &Path, rel: &str) {
+        let path = root.join(rel);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, rel).unwrap();
+    }
+
+    #[test]
+    fn plan_lists_winning_sources_with_overwrite_on_top() {
+        let (mod_dir, overwrite) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        write(mod_dir.path(), "x/y.esp");
+        write(overwrite.path(), "x/Y.esp");
+
+        let plan = MountPlan {
+            target: "target".into(),
+            layers: vec![mod_dir.path().to_path_buf()],
+            overwrite: Some(overwrite.path().to_path_buf()),
+        };
+        let scans: Vec<_> = plan.all_layers().map(|p| scan_dir(p).unwrap()).collect();
+        let files = plan.files(&Overlay::resolve(&scans));
+
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0].rel, "x/Y.esp");
+        assert_eq!(files[0].source, overwrite.path().join("x").join("Y.esp"));
+    }
+}

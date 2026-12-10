@@ -142,3 +142,52 @@ impl Session {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use crate::{AppHome, GameRegistry, Instance, InstanceConfig, Session};
+
+    fn setup() -> (tempfile::TempDir, AppHome, GameRegistry) {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = AppHome::at(tmp.path().join(".moon_vfs"));
+        (tmp, home, GameRegistry::default())
+    }
+
+    fn add_mod(instance: &Instance, name: &str, files: &[&str]) {
+        for file in files {
+            let path = instance.mods_dir().join(name).join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, name).unwrap();
+        }
+    }
+
+    #[test]
+    fn data_on_another_drive_and_session_resolves() {
+        let (tmp, home, games) = setup();
+        let mut config = InstanceConfig::new("skyrimse", tmp.path().join("game"));
+        config.base_dir = Some(tmp.path().join("other_drive")); // stands in for e.g. `E:\Modding`
+        let instance = Instance::create(&home, &games, "Skyrim", config).unwrap();
+
+        assert!(tmp.path().join("other_drive/mods").is_dir());
+        assert_eq!(instance.target_dir(), tmp.path().join("game").join("Data"));
+        assert_eq!(home.instance_names().unwrap(), ["Skyrim"]);
+
+        add_mod(&instance, "A", &["a.esp", "shared.txt"]);
+        add_mod(&instance, "B", &["SHARED.txt"]);
+        let mut session = Session::open(instance, "Default").unwrap();
+        // New mods arrive disabled.
+        assert_eq!(session.overlay().len(), 0);
+
+        let ids: Vec<_> = session.mods().entries().iter().map(|e| e.id).collect();
+        session.edit(|m| m.set_enabled(&ids, true));
+        session.save().unwrap();
+        assert_eq!(session.overlay().winner("shared.txt").and_then(|l| session.mod_of_layer(l)), Some(ids[1]));
+
+        // Reorder: A above B now wins.
+        session.edit(|m| m.move_to(&[ids[0]], 1));
+        assert_eq!(session.overlay().winner("shared.txt").and_then(|l| session.mod_of_layer(l)), Some(ids[0]));
+        assert_eq!(session.plan().layers.len(), 2);
+    }
+}
