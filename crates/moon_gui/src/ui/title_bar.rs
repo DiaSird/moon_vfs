@@ -35,8 +35,12 @@ impl App {
                     });
                 });
         }
+        egui::Panel::top("menu_bar")
+            .show_separator_line(false)
+            .frame(egui::Frame::NONE.inner_margin(Margin::symmetric(8, 2)))
+            .show(ui, |ui| self.menu_bar(ui));
         egui::Panel::top("toolbar")
-            .exact_size(44.0)
+            .exact_size(46.0)
             .show_separator_line(false)
             .frame(egui::Frame::NONE.inner_margin(Margin::symmetric(12, 0)))
             .show(ui, |ui| {

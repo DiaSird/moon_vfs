@@ -9,6 +9,7 @@
 //! - [`widgets`]: buttons, segmented controls, switches, list rows, cards.
 
 pub mod chrome;
+pub mod fonts;
 pub mod paint;
 pub mod palette;
 pub mod widgets;

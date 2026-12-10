@@ -92,22 +92,34 @@ impl Row<'_> {
             RowCtx { entry, priority: self.index, session: self.session, collapsed: self.view.collapsed.contains(&id) };
         let mut x = rect.left();
         let opacity = 1.0 - 0.55 * fade;
+        // A separator is a band up to the priority column (MO2 keeps that column visible).
+        let separator = entry.kind == ModKind::Separator;
+        let mut band_end = rect.right();
         for (column, &width) in self.registry.columns().iter().zip(self.widths) {
             let cell = Rect::from_min_max(pos2(x + 6.0, rect.top()), pos2(x + width - 2.0, rect.bottom()));
+            if separator {
+                if column.id() != "priority" {
+                    x += width;
+                    continue;
+                }
+                band_end = band_end.min(x);
+            }
             x += width;
             if !ui.is_rect_visible(cell) {
                 continue;
             }
             let builder = UiBuilder::new().max_rect(cell).layout(Layout::left_to_right(Align::Center));
-            let acted = ui
-                .scope_builder(builder, |ui| {
-                    ui.set_opacity(opacity);
-                    column.cell(ui, &row_ctx)
-                })
-                .inner;
+            // A child that does not take space in the parent: the row already did.
+            let mut cell_ui = ui.new_child(builder);
+            cell_ui.set_opacity(opacity);
+            let acted = column.cell(&mut cell_ui, &row_ctx);
             out.action = out.action.or(acted.map(|a| to_action(a, selection)));
         }
 
+        if separator {
+            let band = Rect::from_min_max(rect.min, pos2(band_end, rect.bottom()));
+            out.action = out.action.or(super::separator::show(ui, band, entry, !row_ctx.collapsed));
+        }
         resp.context_menu(|ui| menu(ui, self.session, selection, id, &mut out));
         out
     }

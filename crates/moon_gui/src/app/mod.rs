@@ -56,6 +56,8 @@ pub(crate) struct App {
     /// Theme names for the settings window, read when it opens.
     pub theme_names: Vec<String>,
     pub side_tab: usize,
+    /// The program picked in the run pane.
+    pub run_index: usize,
     pub actions: Vec<Action>,
     applied: display::Applied,
 }
@@ -68,6 +70,7 @@ impl App {
         error: Option<String>,
     ) -> Self {
         let ctx = cc.egui_ctx.clone();
+        egui_glass::fonts::install_system_fallbacks(&ctx);
         let (games, games_error) = match GameRegistry::load(&home) {
             Ok(games) => (games, None),
             Err(e) => (GameRegistry::default(), Some(e.to_string())),
@@ -93,6 +96,7 @@ impl App {
             show_settings: false,
             theme_names: Vec::new(),
             side_tab: 0,
+            run_index: 0,
             actions: Vec::new(),
             applied: display::Applied::default(),
         };

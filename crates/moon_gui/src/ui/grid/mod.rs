@@ -8,6 +8,7 @@
 mod header;
 mod links;
 mod row;
+mod separator;
 
 use egui::{Id, Rect, ScrollArea, Ui, vec2};
 use egui_glass::Palette;
@@ -17,7 +18,7 @@ use moon_plugin::{Registry, RowCtx};
 
 use crate::app::{Action, Drag};
 
-pub(crate) const ROW_H: f32 = 26.0;
+pub(crate) const ROW_H: f32 = 22.0;
 
 /// The rows shown, cached together with what they were computed from.
 #[derive(Debug, Default)]

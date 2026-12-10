@@ -1,7 +1,10 @@
-//! Drawing: the window is a title bar, a toolbar, the grid with a side panel, a status bar.
-//! Without an open instance the grid area shows the welcome screen instead.
+//! Drawing, laid out like MO2: title bar, menu bar, tool bar; the mod pane (profile, mod list,
+//! filter) on the left, the run pane with tabs on the right; a status bar. Without an open
+//! instance the mod pane shows the welcome screen instead.
 
 pub(crate) mod grid;
+mod menu;
+mod mod_pane;
 pub(crate) mod new_game;
 mod settings_window;
 mod side;
@@ -26,7 +29,7 @@ impl App {
         egui::CentralPanel::no_frame().show(ui, |ui| {
             egui::Frame::NONE.inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
                 if self.session.is_some() {
-                    self.grid(ui);
+                    self.mod_pane(ui);
                 } else {
                     self.welcome(ui, &p);
                 }

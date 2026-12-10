@@ -80,7 +80,7 @@ impl Column for Name {
     }
 
     fn title(&self) -> &str {
-        "MOD"
+        "Mod name"
     }
 
     fn width(&self) -> f32 {
@@ -88,35 +88,16 @@ impl Column for Name {
     }
 
     fn cell(&self, ui: &mut Ui, row: &RowCtx<'_>) -> Option<RowAction> {
+        // Separators are drawn by the grid as a band (see `ui::grid::separator`).
         let p = Palette::get(ui.ctx());
         let entry = row.entry;
-        let mut action = None;
-        if entry.kind == ModKind::Separator {
-            let (rect, resp) = ui.allocate_exact_size(vec2(MARK, ui.available_height()), Sense::click());
-            // 0 = folded (pointing right), 1 = open (pointing down).
-            let t = ui.ctx().animate_bool_with_time(resp.id.with(entry.id.0), !row.collapsed, 0.15);
-            let angle = t * std::f32::consts::FRAC_PI_2;
-            let c = rect.center();
-            let rot = |v: egui::Vec2| {
-                c + egui::Vec2::new(v.x * angle.cos() - v.y * angle.sin(), v.x * angle.sin() + v.y * angle.cos())
-            };
-            let pts = vec![rot(vec2(-2.5, -4.0)), rot(vec2(3.0, 0.0)), rot(vec2(-2.5, 4.0))];
-            ui.painter().add(egui::Shape::line(pts, Stroke::new(1.6, p.text2)));
-            if resp.clicked() {
-                action = Some(RowAction::ToggleCollapsed(entry.id));
-            }
-            ui.add(
-                egui::Label::new(egui::RichText::new(&entry.name).strong().color(p.text)).selectable(false).truncate(),
-            );
-        } else {
-            let color = match (entry.kind, entry.enabled) {
-                (ModKind::Foreign, _) => p.text3,
-                (_, true) => p.text,
-                (_, false) => p.text2,
-            };
-            ui.add(egui::Label::new(egui::RichText::new(&entry.name).color(color)).selectable(false).truncate());
-        }
-        action
+        let color = match (entry.kind, entry.enabled) {
+            (ModKind::Foreign, _) => p.text3,
+            (_, true) => p.text,
+            (_, false) => p.text2,
+        };
+        ui.add(egui::Label::new(egui::RichText::new(&entry.name).color(color)).selectable(false).truncate());
+        None
     }
 
     fn sortable(&self) -> bool {
@@ -143,7 +124,7 @@ impl Column for Conflicts {
     }
 
     fn title(&self) -> &str {
-        "CONFLICTS"
+        "Conflicts"
     }
 
     fn width(&self) -> f32 {
@@ -188,7 +169,7 @@ impl Column for Files {
     }
 
     fn title(&self) -> &str {
-        "FILES"
+        "Files"
     }
 
     fn width(&self) -> f32 {
@@ -221,7 +202,7 @@ impl Column for Priority {
     }
 
     fn title(&self) -> &str {
-        "PRIORITY"
+        "Priority"
     }
 
     fn width(&self) -> f32 {
