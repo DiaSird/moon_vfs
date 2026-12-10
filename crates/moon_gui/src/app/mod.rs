@@ -73,7 +73,6 @@ pub(crate) struct App {
     pub dialog: Option<crate::ui::dialogs::Dialog>,
     /// Theme names for the settings window, read when it opens.
     pub theme_names: Vec<String>,
-    pub side_tab: usize,
     /// The program picked in the run pane.
     pub run_index: usize,
     /// A program to start once the instance is open (`--run`, from a shortcut).
@@ -124,7 +123,6 @@ impl App {
             pending_requests: Vec::new(),
             dialog: None,
             theme_names: Vec::new(),
-            side_tab: 0,
             run_index: 0,
             pending_run: startup.run,
             actions: Vec::new(),

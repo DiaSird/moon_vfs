@@ -100,9 +100,13 @@ impl App {
                     return;
                 }
                 let titles: Vec<&str> = panels.iter().map(|panel| panel.title()).collect();
-                let mut tab = self.side_tab.min(titles.len() - 1);
+                let current = panels.iter().position(|panel| panel.id() == self.settings.side_tab).unwrap_or(0);
+                let mut tab = current;
                 widgets::segmented(ui, "side_tab", &mut tab, &titles, true);
-                self.side_tab = tab;
+                if tab != current {
+                    panels[tab].id().clone_into(&mut self.settings.side_tab);
+                    self.actions.push(Action::SaveSettings);
+                }
                 ui.add_space(6.0);
                 let mut requests = Vec::new();
                 ui.allocate_ui(vec2(ui.available_width(), ui.available_height()), |ui| {

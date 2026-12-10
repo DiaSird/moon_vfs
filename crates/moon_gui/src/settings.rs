@@ -36,6 +36,8 @@ pub(crate) struct GuiSettings {
     pub glass_opacity: f32,
     pub view: ViewState,
     pub last_instance: Option<String>,
+    /// Id of the side panel tab shown last (ids survive tabs being added or reordered).
+    pub side_tab: String,
     pub backend: BackendChoice,
     pub link_mode: LinkMode,
     /// usvfs-compatible DLL; `None` = `usvfs_x64.dll` next to the executable.
@@ -54,6 +56,7 @@ impl Default for GuiSettings {
             glass_opacity: 1.0,
             view: ViewState::new(),
             last_instance: None,
+            side_tab: String::new(),
             backend: BackendChoice::Auto,
             link_mode: LinkMode::default(),
             usvfs_dll: None,

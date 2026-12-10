@@ -82,8 +82,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[derive(serde::Serialize)]
     struct Gui<'a> {
         last_instance: &'a str,
+        /// The side tab to show; `MOON_DEMO_TAB` picks another one (for screenshots).
+        side_tab: String,
     }
-    home.store().put(moon_core::home::ns::SETTINGS, "gui", &Gui { last_instance: "Demo" })?;
+    let side_tab = std::env::var("MOON_DEMO_TAB").unwrap_or_default();
+    home.store().put(moon_core::home::ns::SETTINGS, "gui", &Gui { last_instance: "Demo", side_tab })?;
     println!("{}", home.root().display());
     Ok(())
 }

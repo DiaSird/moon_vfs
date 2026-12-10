@@ -4,6 +4,7 @@
 //! API is complete enough for the app's own UI.
 
 mod columns;
+mod data;
 mod downloads;
 mod panels;
 mod plugins;
@@ -30,11 +31,14 @@ impl Plugin for Builtin {
     }
 
     fn panels(&self) -> Vec<Box<dyn Panel>> {
+        // MO2's order (plugins, archives, data, saves, downloads), then this app's
+        // per-mod views.
         vec![
             Box::new(plugins::PluginsPanel::default()),
+            Box::new(data::DataPanel::default()),
+            Box::new(downloads::DownloadsPanel::default()),
             Box::new(panels::ConflictsPanel),
             Box::new(panels::FilesPanel),
-            Box::new(downloads::DownloadsPanel::default()),
         ]
     }
 }
