@@ -156,6 +156,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "moon_grid"
+version = "0.1.0"
+dependencies = [
+ "moon_core",
+ "rustc-hash",
+ "serde",
+]
+
+[[package]]
 name = "moon_overlay"
 version = "0.1.0"
 dependencies = [

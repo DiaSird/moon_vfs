@@ -1,0 +1,173 @@
+//! Which rows the grid shows, in which order.
+
+use std::cmp::Ordering;
+
+use moon_core::{ModEntry, ModId, ModKind, ModList};
+use rustc_hash::FxHashSet;
+use serde::{Deserialize, Serialize};
+
+/// How dragging rows behaves. See the crate docs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GridMode {
+    #[default]
+    Relative,
+    Absolute,
+}
+
+/// The column the grid is sorted by.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SortBy {
+    /// The list order itself.
+    #[default]
+    Priority,
+    /// A column by its id; values come from the column (see [`visible_rows`]).
+    Column(String),
+}
+
+/// A sortable value of a cell. Numbers sort numerically, so "10" comes after "9".
+#[derive(Debug, Clone, PartialEq, PartialOrd)]
+pub enum SortValue {
+    Int(i64),
+    Text(String),
+}
+
+/// What the user chose to see. Persisted with the GUI settings.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ViewState {
+    pub mode: GridMode,
+    /// Case-insensitive substring of the mod name; empty = no filter.
+    pub filter: String,
+    pub sort: SortBy,
+    pub ascending: bool,
+    /// Separators whose group is folded away (only in priority order, as in MO2).
+    #[serde(skip)]
+    pub collapsed: FxHashSet<ModId>,
+}
+
+impl ViewState {
+    pub fn new() -> Self {
+        Self { ascending: true, ..Default::default() }
+    }
+
+    pub fn is_filtered(&self) -> bool {
+        !self.filter.trim().is_empty()
+    }
+
+    /// A header click: the same column flips direction, another column starts ascending.
+    pub fn click_header(&mut self, sort: SortBy) {
+        if self.sort == sort {
+            self.ascending = !self.ascending;
+        } else {
+            self.sort = sort;
+            self.ascending = true;
+        }
+    }
+
+    /// Back to the draggable view (d-merge's "unlock").
+    pub fn reset_order(&mut self) {
+        self.sort = SortBy::Priority;
+        self.ascending = true;
+        self.filter.clear();
+    }
+
+    pub fn toggle_collapsed(&mut self, separator: ModId) {
+        if !self.collapsed.remove(&separator) {
+            self.collapsed.insert(separator);
+        }
+    }
+}
+
+/// Indexes into `list.entries()` of the rows to show, in display order.
+///
+/// `sort_value(column, entry)` supplies cell values for [`SortBy::Column`]; it is only called
+/// when sorting by a column, so priority views cost nothing extra.
+///
+/// Rows are recomputed per frame by the GUI. For a few thousand mods this is well below a
+/// millisecond; caching it would add invalidation bugs for no visible gain.
+pub fn visible_rows(
+    list: &ModList,
+    view: &ViewState,
+    mut sort_value: impl FnMut(&str, &ModEntry) -> SortValue,
+) -> Vec<usize> {
+    let needle = view.filter.trim().to_lowercase();
+    let entries = list.entries();
+    let mut rows: Vec<usize> = if needle.is_empty() {
+        unfolded(entries, view)
+    } else {
+        // A filter shows matches even inside collapsed groups: the user is looking for them.
+        (0..entries.len()).filter(|&i| entries[i].name.to_lowercase().contains(&needle)).collect()
+    };
+
+    match &view.sort {
+        SortBy::Priority => {}
+        SortBy::Column(column) => {
+            let mut keyed: Vec<(SortValue, usize)> =
+                rows.iter().map(|&i| (sort_value(column, &entries[i]), i)).collect();
+            // Stable on ties: equal values keep priority order, which reads naturally.
+            keyed.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(Ordering::Equal));
+            rows = keyed.into_iter().map(|(_, i)| i).collect();
+        }
+    }
+    if !view.ascending {
+        rows.reverse();
+    }
+    rows
+}
+
+/// All rows except those inside collapsed separator groups.
+fn unfolded(entries: &[ModEntry], view: &ViewState) -> Vec<usize> {
+    let mut rows = Vec::with_capacity(entries.len());
+    let mut folded = false;
+    for (i, entry) in entries.iter().enumerate() {
+        if entry.kind == ModKind::Separator {
+            folded = view.collapsed.contains(&entry.id);
+            rows.push(i);
+        } else if !folded {
+            rows.push(i);
+        }
+    }
+    rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn list() -> ModList {
+        let mut list = ModList::new();
+        for name in ["b", "Group_separator", "a10", "a9"] {
+            list.push(name, true, ModKind::Regular);
+        }
+        list
+    }
+
+    fn no_values(_: &str, _: &ModEntry) -> SortValue {
+        SortValue::Int(0)
+    }
+
+    #[test]
+    fn collapsed_groups_hide_unless_filtered() {
+        let list = list();
+        let mut view = ViewState::new();
+        view.toggle_collapsed(list.entries()[1].id);
+        assert_eq!(visible_rows(&list, &view, no_values), [0, 1]);
+
+        view.filter = "A".into();
+        assert_eq!(visible_rows(&list, &view, no_values), [2, 3]);
+    }
+
+    #[test]
+    fn column_sort_is_numeric_and_header_click_flips() {
+        let list = list();
+        let mut view = ViewState::new();
+        view.click_header(SortBy::Column("num".into()));
+        let digits = |_: &str, e: &ModEntry| {
+            SortValue::Int(e.name.trim_start_matches(|c: char| !c.is_ascii_digit()).parse().unwrap_or(0))
+        };
+        assert_eq!(visible_rows(&list, &view, digits), [0, 1, 3, 2]);
+
+        view.click_header(SortBy::Column("num".into()));
+        assert!(!view.ascending);
+        assert_eq!(visible_rows(&list, &view, digits), [2, 3, 1, 0]);
+    }
+}
