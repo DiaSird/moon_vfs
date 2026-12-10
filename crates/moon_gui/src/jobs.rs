@@ -17,6 +17,8 @@ use crate::settings::{BackendChoice, GuiSettings};
 #[derive(Debug)]
 pub(crate) enum Done {
     Opened(Result<Box<Session>, String>),
+    /// A mod was installed into the mods directory: its name, or the error.
+    Installed(Result<String, String>),
     /// A launched program exited: its title and exit code, or the error.
     Exited {
         title: String,
@@ -70,6 +72,23 @@ impl Jobs {
         if spawned.is_err() {
             self.running -= 1;
         }
+    }
+
+    /// Install a mod from an archive: extraction can take minutes for large texture packs.
+    pub(crate) fn install(
+        &mut self,
+        archive: PathBuf,
+        mods_dir: PathBuf,
+        guess: moon_core::install::Guess,
+        replace: bool,
+    ) {
+        self.spawn("install", move || {
+            Done::Installed(
+                moon_core::install::install(&archive, &mods_dir, &guess, replace)
+                    .map(|installed| installed.name)
+                    .map_err(|e| format!("{}: {e}", archive.display())),
+            )
+        });
     }
 
     /// Open a profile: scanning every mod is the slow part (parallel inside).

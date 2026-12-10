@@ -1,0 +1,23 @@
+[package]
+name = "moon_archive"
+description = "Extract zip, 7z and rar archives into a directory, safely (no path escapes)"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT OR Apache-2.0"
+repository.workspace = true
+
+[dependencies]
+rayon.workspace = true
+sevenz-rust2.workspace = true
+thiserror.workspace = true
+unrar.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+zip = { workspace = true, features = ["deflate"] }
+
+[lints]
+workspace = true

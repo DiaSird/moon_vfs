@@ -4,6 +4,7 @@
 //! API is complete enough for the app's own UI.
 
 mod columns;
+mod downloads;
 mod panels;
 
 use moon_plugin::{Column, Panel, Plugin};
@@ -28,6 +29,10 @@ impl Plugin for Builtin {
     }
 
     fn panels(&self) -> Vec<Box<dyn Panel>> {
-        vec![Box::new(panels::ConflictsPanel), Box::new(panels::FilesPanel)]
+        vec![
+            Box::new(panels::ConflictsPanel),
+            Box::new(panels::FilesPanel),
+            Box::new(downloads::DownloadsPanel::default()),
+        ]
     }
 }

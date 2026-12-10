@@ -21,7 +21,7 @@ impl Panel for ConflictsPanel {
         "Conflicts"
     }
 
-    fn ui(&mut self, ui: &mut Ui, ctx: &PanelCtx<'_>) {
+    fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
         let p = Palette::get(ui.ctx());
         let Some(&id) = ctx.selection.first() else {
             ui.label(RichText::new("Select a mod.").color(p.text3));
@@ -65,7 +65,7 @@ impl Panel for FilesPanel {
         "Files"
     }
 
-    fn ui(&mut self, ui: &mut Ui, ctx: &PanelCtx<'_>) {
+    fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
         let p = Palette::get(ui.ctx());
         let session = ctx.session;
         let Some(files) = ctx.selection.first().and_then(|id| session.files(*id)) else {

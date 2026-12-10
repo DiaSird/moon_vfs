@@ -25,6 +25,13 @@ pub(crate) enum Dialog {
     Profiles {
         selected: Option<String>,
     },
+    /// Install an archive: the name (guessed from the file name) can be edited.
+    Install {
+        archive: std::path::PathBuf,
+        guess: moon_core::install::Guess,
+        exists: bool,
+        replace: bool,
+    },
 }
 
 /// What a name prompt does with the name.
@@ -68,6 +75,7 @@ impl App {
         let title = match &dialog {
             Dialog::Prompt { title, .. } | Dialog::Confirm { title, .. } => *title,
             Dialog::Profiles { .. } => "Profiles",
+            Dialog::Install { .. } => "Install mod",
         };
         let mut outcome = Outcome::Stay;
         egui::Window::new(title)
@@ -80,6 +88,9 @@ impl App {
                     Dialog::Prompt { text, .. } => prompt(ui, text),
                     Dialog::Confirm { message, .. } => confirm(ui, message),
                     Dialog::Profiles { selected } => profiles(ui, &self.profiles, selected),
+                    Dialog::Install { archive, guess, exists, replace } => {
+                        install(ui, archive, guess, *exists, replace)
+                    }
                 };
             });
         match outcome {
@@ -91,6 +102,11 @@ impl App {
                     Dialog::Prompt { text, then, .. } => then.request(text.trim().to_owned()),
                     Dialog::Confirm { then, .. } => then,
                     Dialog::Profiles { .. } => return,
+                    Dialog::Install { archive, mut guess, replace, .. } => {
+                        guess.name = guess.name.trim().to_owned();
+                        self.actions.push(Action::Install(archive, guess, replace));
+                        return;
+                    }
                 };
                 self.actions.push(Action::Manage(request));
             }
@@ -107,6 +123,30 @@ fn prompt(ui: &mut Ui, text: &mut String) -> Outcome {
         outcome = Outcome::Ok;
     }
     outcome
+}
+
+fn install(
+    ui: &mut Ui,
+    archive: &std::path::Path,
+    guess: &mut moon_core::install::Guess,
+    exists: bool,
+    replace: &mut bool,
+) -> Outcome {
+    let p = Palette::get(ui.ctx());
+    ui.label(RichText::new(archive.display().to_string()).small().color(p.text3));
+    egui::Grid::new("install").num_columns(2).show(ui, |ui| {
+        ui.label("Name");
+        ui.add(egui::TextEdit::singleline(&mut guess.name).desired_width(320.0));
+        ui.end_row();
+        ui.label("Version");
+        ui.text_edit_singleline(&mut guess.version);
+        ui.end_row();
+    });
+    if exists {
+        ui.add(egui_glass::Switch::new(replace, "Replace the installed mod of this name"));
+    }
+    let ok = !guess.name.trim().is_empty() && (!exists || *replace);
+    buttons(ui, ok, "Install")
 }
 
 fn confirm(ui: &mut Ui, message: &str) -> Outcome {

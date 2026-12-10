@@ -62,12 +62,27 @@ pub trait Column {
     }
 }
 
-/// What a panel may read: the session and the selected mods.
-#[derive(Debug, Clone, Copy)]
+/// What a panel asks the app to do; the app owns the state and the disk.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Request {
+    /// Install a mod from an archive (asks for the name first).
+    Install(std::path::PathBuf),
+    /// Open a file or directory with the system's handler.
+    OpenPath(std::path::PathBuf),
+    /// Select a mod in the grid.
+    Select(ModId),
+}
+
+/// What a panel may read, and where it puts its requests.
+#[derive(Debug)]
 pub struct PanelCtx<'a> {
     pub session: &'a Session,
     /// Selected mods, in list order.
     pub selection: &'a [ModId],
+    /// Changes whenever the mod list or its files change: compare it to refresh caches.
+    pub generation: u64,
+    pub requests: &'a mut Vec<Request>,
 }
 
 /// A tab of the side panel.
@@ -76,7 +91,7 @@ pub trait Panel {
 
     fn title(&self) -> &str;
 
-    fn ui(&mut self, ui: &mut egui::Ui, ctx: &PanelCtx<'_>);
+    fn ui(&mut self, ui: &mut egui::Ui, ctx: &mut PanelCtx<'_>);
 }
 
 /// A bundle of contributions.

@@ -28,6 +28,8 @@ pub(crate) enum Action {
     SaveSettings,
     /// Mod and profile management (see `manage`).
     Manage(super::Manage),
+    /// Install an archive as a mod (after the install dialog): guessed or edited name, replace.
+    Install(std::path::PathBuf, moon_core::install::Guess, bool),
     /// Show a dialog.
     Open(crate::ui::dialogs::Dialog),
 }
@@ -82,6 +84,12 @@ impl App {
             Action::ExportMo2 => self.export_mo2(),
             Action::Manage(request) => self.manage(request),
             Action::Open(dialog) => self.dialog = Some(dialog),
+            Action::Install(archive, guess, replace) => {
+                if let Some(mods_dir) = self.session.as_ref().map(|s| s.instance.mods_dir()) {
+                    self.info(format!("Installing {}…", guess.name));
+                    self.jobs.install(archive, mods_dir, guess, replace);
+                }
+            }
             Action::SaveSettings => {
                 if let Err(e) = self.settings.save(&self.home) {
                     self.error(e);
@@ -118,6 +126,19 @@ impl App {
                 self.session = Some(*session);
             }
             Done::Opened(Err(e)) => self.error(e),
+            Done::Installed(Ok(name)) => {
+                if let Some(session) = &mut self.session {
+                    match session.add_installed(&name) {
+                        Ok(id) => {
+                            self.selection.click(id, false, false, &[]);
+                            self.info(format!("Installed {name}"));
+                        }
+                        Err(e) => self.error(e.to_string()),
+                    }
+                    self.rows.invalidate();
+                }
+            }
+            Done::Installed(Err(e)) => self.error(e),
             Done::Exited { title, result: Ok(code) } => self.info(format!("{title} exited ({})", code.unwrap_or(-1))),
             Done::Exited { title, result: Err(e) } => self.error(format!("{title}: {e}")),
         }

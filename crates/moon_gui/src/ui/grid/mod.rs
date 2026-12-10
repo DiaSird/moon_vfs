@@ -37,6 +37,11 @@ pub(crate) struct RowsCache {
 }
 
 impl RowsCache {
+    /// Bumped on every edit of the list: what panels compare to refresh their caches.
+    pub(crate) const fn generation(&self) -> u64 {
+        self.generation
+    }
+
     /// The visible rows' mods, in display order.
     pub(crate) fn visible_ids(&self) -> &[ModId] {
         &self.ids

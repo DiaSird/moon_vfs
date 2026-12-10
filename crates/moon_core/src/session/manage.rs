@@ -121,6 +121,21 @@ impl Session {
         result.map(|()| count)
     }
 
+    /// Add a mod that was just installed into the mods directory (see `install`), disabled
+    /// and with the highest priority; a reinstalled mod keeps its place and state.
+    ///
+    /// # Errors
+    /// Fails when the list cannot be saved.
+    pub fn add_installed(&mut self, name: &str) -> Result<ModId> {
+        let id = match self.mods().find(name) {
+            Some(entry) => entry.id,
+            None => self.edit(|list| list.push(name, false, ModKind::Regular)),
+        };
+        self.rescan(id);
+        self.save()?;
+        Ok(id)
+    }
+
     /// Write a mod's `meta.ini` and keep the new values.
     ///
     /// # Errors

@@ -50,10 +50,17 @@ impl App {
                 widgets::segmented(ui, "side_tab", &mut tab, &titles, true);
                 self.side_tab = tab;
                 ui.add_space(6.0);
+                let mut requests = Vec::new();
                 ui.allocate_ui(vec2(ui.available_width(), ui.available_height()), |ui| {
-                    let ctx = PanelCtx { session, selection: self.selection.ids() };
-                    panels[tab].ui(ui, &ctx);
+                    let mut ctx = PanelCtx {
+                        session,
+                        selection: self.selection.ids(),
+                        generation: self.rows.generation(),
+                        requests: &mut requests,
+                    };
+                    panels[tab].ui(ui, &mut ctx);
                 });
+                self.pending_requests = requests;
             });
     }
 }

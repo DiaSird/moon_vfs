@@ -116,3 +116,50 @@ impl App {
         Ok(String::new())
     }
 }
+
+impl App {
+    /// Carry out a panel's request.
+    pub(super) fn request(&mut self, request: moon_plugin::Request) {
+        match request {
+            moon_plugin::Request::Install(archive) => self.ask_install(archive),
+            moon_plugin::Request::OpenPath(path) => self.manage(Manage::OpenPath(path)),
+            moon_plugin::Request::Select(id) => self.selection.click(id, false, false, &[]),
+            _ => {}
+        }
+    }
+
+    /// Open the install dialog for an archive, with the name guessed from the file name.
+    pub(crate) fn ask_install(&mut self, archive: PathBuf) {
+        let Some(session) = &self.session else { return };
+        let guess = moon_core::install::guess(&archive);
+        let exists = session.mod_dir(&guess.name).exists();
+        self.dialog = Some(crate::ui::dialogs::Dialog::Install { archive, guess, exists, replace: false });
+    }
+
+    /// Archives dropped onto the window are installed, as in MO2. One archive opens the
+    /// install dialog; several are installed under their guessed names.
+    pub(super) fn take_dropped_files(&mut self) {
+        let dropped: Vec<PathBuf> = self.ctx.input(|i| {
+            i.raw
+                .dropped_files
+                .iter()
+                .map(|f| f.path())
+                .filter(|p| moon_archive::is_archive(p))
+                .map(PathBuf::from)
+                .collect()
+        });
+        if self.session.is_none() {
+            return;
+        }
+        match dropped.as_slice() {
+            [] => {}
+            [one] => self.ask_install(one.clone()),
+            many => {
+                for archive in many {
+                    let guess = moon_core::install::guess(archive);
+                    self.actions.push(super::Action::Install(archive.clone(), guess, false));
+                }
+            }
+        }
+    }
+}

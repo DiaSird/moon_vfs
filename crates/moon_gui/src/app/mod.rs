@@ -54,6 +54,8 @@ pub(crate) struct App {
     pub status: Option<Status>,
     pub new_game: Option<NewGame>,
     pub show_settings: bool,
+    /// Requests of the side panel this frame (applied with the actions).
+    pub pending_requests: Vec<moon_plugin::Request>,
     /// The open dialog, if any.
     pub dialog: Option<crate::ui::dialogs::Dialog>,
     /// Theme names for the settings window, read when it opens.
@@ -97,6 +99,7 @@ impl App {
             status: None,
             new_game: None,
             show_settings: false,
+            pending_requests: Vec::new(),
             dialog: None,
             theme_names: Vec::new(),
             side_tab: 0,
@@ -147,6 +150,10 @@ impl eframe::App for App {
             chrome::resize_edges(ui, rect);
         }
 
+        self.take_dropped_files();
+        for request in std::mem::take(&mut self.pending_requests) {
+            self.request(request);
+        }
         for action in std::mem::take(&mut self.actions) {
             self.apply(action);
         }
