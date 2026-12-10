@@ -1,0 +1,35 @@
+//! Errors of the backends. I/O errors carry the path, as in `moon_core`.
+
+use std::path::PathBuf;
+
+pub type Result<T, E = Error> = std::result::Result<T, E>;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("{path}: {source}")]
+    Io { path: PathBuf, source: std::io::Error },
+
+    #[error("deploy manifest {path}: {source}")]
+    Manifest { path: PathBuf, source: serde_json::Error },
+
+    /// The usvfs DLL is missing, has the wrong bitness or lacks an export.
+    #[error("usvfs library {path}: {message}")]
+    Library { path: PathBuf, message: String },
+
+    /// A usvfs call returned failure; `code` is the Win32 last error.
+    #[error("{call} failed (Win32 error {code})")]
+    Usvfs { call: &'static str, code: u32 },
+
+    #[error("{0} of {1} files could not be deployed; first error: {2}")]
+    Partial(usize, usize, Box<Error>),
+}
+
+pub(crate) trait IoAt<T> {
+    fn at(self, path: impl Into<PathBuf>) -> Result<T>;
+}
+
+impl<T> IoAt<T> for std::io::Result<T> {
+    fn at(self, path: impl Into<PathBuf>) -> Result<T> {
+        self.map_err(|source| Error::Io { path: path.into(), source })
+    }
+}

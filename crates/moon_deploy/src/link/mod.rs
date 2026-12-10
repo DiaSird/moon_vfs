@@ -1,0 +1,168 @@
+//! Deployment by links: the portable backend.
+//!
+//! ```text
+//! mount:    for each winning file  ->  back up an existing game file, link the mod file in
+//! unmount:  remove linked files    ->  restore backups  ->  remove directories we created
+//! ```
+//!
+//! The backend owns a state directory (the instance directory in practice) holding the
+//! [`Manifest`] and the backups. Files are processed in parallel: linking is metadata-only and
+//! on SSDs many small operations in flight finish much faster than one after another.
+
+mod manifest;
+mod place;
+
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+use moon_overlay::{MountPlan, Overlay, path::join};
+use rayon::prelude::*;
+
+pub use self::{manifest::Manifest, place::LinkMode};
+use crate::{
+    Backend, LaunchSpec, Running,
+    error::{Error, IoAt as _, Result},
+};
+
+const MANIFEST: &str = "deploy.json";
+const BACKUP_DIR: &str = "deploy_backup";
+
+#[derive(Debug)]
+pub struct LinkBackend {
+    state_dir: PathBuf,
+    mode: LinkMode,
+}
+
+impl LinkBackend {
+    pub fn new(state_dir: impl Into<PathBuf>, mode: LinkMode) -> Self {
+        Self { state_dir: state_dir.into(), mode }
+    }
+
+    fn manifest_path(&self) -> PathBuf {
+        self.state_dir.join(MANIFEST)
+    }
+
+    fn backup_dir(&self) -> PathBuf {
+        self.state_dir.join(BACKUP_DIR)
+    }
+
+    /// Whether a deployment is currently in place.
+    pub fn is_deployed(&self) -> bool {
+        self.manifest_path().is_file()
+    }
+
+    /// Create the missing parent directories of `files`, parents first, and return them.
+    fn create_dirs(target: &Path, files: &[moon_overlay::PlannedFile]) -> Result<Vec<String>> {
+        let parents: BTreeSet<&str> =
+            files.iter().flat_map(|f| f.rel.match_indices('/').map(|(i, _)| &f.rel[..i])).collect();
+        let mut created = Vec::new();
+        // BTreeSet order puts "a" before "a/b": parents are created first.
+        for rel in parents {
+            let dir = join(target, rel);
+            if !dir.exists() {
+                std::fs::create_dir(&dir).at(&dir)?;
+                created.push(rel.to_owned());
+            }
+        }
+        Ok(created)
+    }
+}
+
+impl Backend for LinkBackend {
+    fn name(&self) -> &'static str {
+        "link"
+    }
+
+    fn mount(&mut self, plan: &MountPlan, overlay: &Overlay) -> Result<()> {
+        self.unmount()?; // a previous deployment would otherwise be backed up as "game files"
+        let files = plan.files(overlay);
+        let target = &plan.target;
+        std::fs::create_dir_all(target).at(target)?;
+
+        let mut manifest = Manifest { target: target.clone(), ..Default::default() };
+        manifest.dirs = Self::create_dirs(target, &files)?;
+        manifest.save(&self.manifest_path())?;
+
+        let backup_dir = self.backup_dir();
+        let results: Vec<Result<(String, bool)>> = files
+            .par_iter()
+            .map(|file| {
+                let dest = join(target, &file.rel);
+                // `symlink_metadata`: a dangling link left in the game dir still counts as a file.
+                let existed = dest.symlink_metadata().is_ok();
+                if existed {
+                    place::move_file(&dest, &join(&backup_dir, &file.rel)).at(&dest)?;
+                }
+                if let Err(e) = place::place(&file.source, &dest, self.mode) {
+                    // Put the game file back now: a failed file is not in the manifest, so
+                    // unmount would never restore its backup.
+                    if existed {
+                        let _ = place::move_file(&join(&backup_dir, &file.rel), &dest);
+                    }
+                    return Err(e).at(&dest);
+                }
+                Ok((file.rel.clone(), existed))
+            })
+            .collect();
+
+        let total = results.len();
+        let mut first_error = None;
+        let mut failed = 0;
+        for result in results {
+            match result {
+                Ok((rel, backed_up)) => {
+                    if backed_up {
+                        manifest.backups.push(rel.clone());
+                    }
+                    manifest.files.push(rel);
+                }
+                Err(e) => {
+                    failed += 1;
+                    first_error.get_or_insert(e);
+                }
+            }
+        }
+        manifest.save(&self.manifest_path())?;
+        match first_error {
+            Some(e) => Err(Error::Partial(failed, total, Box::new(e))),
+            None => Ok(()),
+        }
+    }
+
+    fn launch(&mut self, spec: &LaunchSpec) -> Result<Running> {
+        let mut command = Command::new(&spec.program);
+        command.args(&spec.args);
+        if let Some(dir) = spec.working_dir() {
+            command.current_dir(dir);
+        }
+        command.spawn().map(Running::child).at(&spec.program)
+    }
+
+    fn unmount(&mut self) -> Result<()> {
+        let path = self.manifest_path();
+        let Some(manifest) = Manifest::load(&path)? else { return Ok(()) };
+        let target = &manifest.target;
+
+        // A file the user deleted meanwhile is fine: the goal state is "not there".
+        manifest.files.par_iter().for_each(|rel| {
+            let _ = std::fs::remove_file(join(target, rel));
+        });
+        let backup_dir = self.backup_dir();
+        for rel in &manifest.backups {
+            let backup = join(&backup_dir, rel);
+            place::move_file(&backup, &join(target, rel)).at(backup)?;
+        }
+        // Children first; a directory the game wrote new files into stays (remove_dir fails).
+        for rel in manifest.dirs.iter().rev() {
+            let _ = std::fs::remove_dir(join(target, rel));
+        }
+        let _ = std::fs::remove_dir_all(&backup_dir);
+        std::fs::remove_file(&path).at(path)
+    }
+}
+
+#[cfg(test)]
+mod tests;

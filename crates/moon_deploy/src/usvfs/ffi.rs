@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Written with reference to usvfs (https://github.com/ModOrganizer2/usvfs):
+// - include/usvfs/usvfs.h
+// - include/usvfs/usvfsparameters.h
+
+//! The usvfs C ABI, resolved from a DLL at run time.
+//!
+//! Only the calls a mod manager needs are bound. The parameter block is treated as opaque and
+//! filled through its setter functions, so this code does not depend on the struct layout, which
+//! differs between usvfs versions.
+
+use std::{
+    ffi::{CStr, c_char, c_void},
+    path::{Path, PathBuf},
+};
+
+use libloading::Library;
+use windows_sys::{
+    Win32::System::Threading::{PROCESS_INFORMATION, STARTUPINFOW},
+    core::BOOL,
+};
+
+use crate::error::{Error, Result};
+
+/// `LINKFLAG_*` of `usvfs.h`.
+pub(super) const LINKFLAG_CREATETARGET: u32 = 0x4;
+pub(super) const LINKFLAG_RECURSIVE: u32 = 0x8;
+
+/// `LogLevel::Warning`: enough to diagnose failures without slowing every hooked call.
+pub(super) const LOG_LEVEL_WARNING: u8 = 2;
+
+type Params = c_void;
+
+/// Function pointers of a loaded usvfs DLL.
+///
+/// The pointers are plain copies; they stay valid because `_lib` (declared last, dropped last)
+/// keeps the DLL loaded for the lifetime of this struct.
+pub(super) struct Api {
+    pub create_parameters: unsafe extern "C" fn() -> *mut Params,
+    pub free_parameters: unsafe extern "C" fn(*mut Params),
+    pub set_instance_name: unsafe extern "C" fn(*mut Params, *const c_char),
+    pub set_log_level: unsafe extern "C" fn(*mut Params, u8),
+    pub create_vfs: unsafe extern "system" fn(*const Params) -> BOOL,
+    pub disconnect_vfs: unsafe extern "system" fn(),
+    pub clear_virtual_mappings: unsafe extern "system" fn(),
+    pub virtual_link_directory_static: unsafe extern "system" fn(*const u16, *const u16, u32) -> BOOL,
+    #[allow(clippy::type_complexity)]
+    pub create_process_hooked: unsafe extern "system" fn(
+        *const u16,
+        *mut u16,
+        *const c_void,
+        *const c_void,
+        BOOL,
+        u32,
+        *const c_void,
+        *const u16,
+        *const STARTUPINFOW,
+        *mut PROCESS_INFORMATION,
+    ) -> BOOL,
+    pub path: PathBuf,
+    _lib: Library,
+}
+
+impl std::fmt::Debug for Api {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Api").field("path", &self.path).finish_non_exhaustive()
+    }
+}
+
+impl Api {
+    /// Load `usvfs_x64.dll` (or a compatible DLL) and resolve every export.
+    pub(super) fn load(path: &Path) -> Result<Self> {
+        let err = |message: String| Error::Library { path: path.to_path_buf(), message };
+        // SAFETY: loading runs the DLL's initialisation; we trust the DLL the user configured,
+        // as MO2 does with its own usvfs.
+        let lib = unsafe { Library::new(path) }.map_err(|e| err(e.to_string()))?;
+
+        macro_rules! sym {
+            ($name:literal) => {
+                // SAFETY: the type at each use matches the declaration in `usvfs.h`.
+                *unsafe { lib.get($name) }.map_err(|e| err(format!("{}: {e}", $name)))?
+            };
+        }
+        Ok(Self {
+            create_parameters: sym!("usvfsCreateParameters"),
+            free_parameters: sym!("usvfsFreeParameters"),
+            set_instance_name: sym!("usvfsSetInstanceName"),
+            set_log_level: sym!("usvfsSetLogLevel"),
+            create_vfs: sym!("usvfsCreateVFS"),
+            disconnect_vfs: sym!("usvfsDisconnectVFS"),
+            clear_virtual_mappings: sym!("usvfsClearVirtualMappings"),
+            virtual_link_directory_static: sym!("usvfsVirtualLinkDirectoryStatic"),
+            create_process_hooked: sym!("usvfsCreateProcessHooked"),
+            path: path.to_path_buf(),
+            _lib: lib,
+        })
+    }
+
+    /// `usvfsCreateVFS` with a fresh parameter block for `instance`.
+    pub(super) fn create(&self, instance: &CStr) -> bool {
+        // SAFETY: the parameter block is created, used and freed within this call, and
+        // `instance` is NUL-terminated.
+        unsafe {
+            let params = (self.create_parameters)();
+            if params.is_null() {
+                return false;
+            }
+            (self.set_instance_name)(params, instance.as_ptr());
+            (self.set_log_level)(params, LOG_LEVEL_WARNING);
+            let ok = (self.create_vfs)(params) != 0;
+            (self.free_parameters)(params);
+            ok
+        }
+    }
+}
