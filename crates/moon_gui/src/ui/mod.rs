@@ -3,7 +3,9 @@
 //! instance the mod pane shows the welcome screen instead.
 
 pub(crate) mod dialogs;
+pub(crate) mod exe_icons;
 pub(crate) mod grid;
+pub(crate) mod instance_settings;
 mod menu;
 mod mod_pane;
 pub(crate) mod new_game;
@@ -39,6 +41,7 @@ impl App {
         });
         self.new_game_window();
         self.settings_window();
+        self.instance_settings_window();
         self.dialog_window();
     }
 

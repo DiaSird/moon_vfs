@@ -30,11 +30,33 @@ pub struct Button {
     danger: bool,
     small: bool,
     selected: bool,
+    /// Drawn before the text (alone when the text is empty).
+    image: Option<egui::Image<'static>>,
+    min_size: egui::Vec2,
 }
 
 impl Button {
     pub fn new(text: impl Into<WidgetText>) -> Self {
-        Self { text: text.into(), variant: Variant::Default, danger: false, small: false, selected: false }
+        Self {
+            text: text.into(),
+            variant: Variant::Default,
+            danger: false,
+            small: false,
+            selected: false,
+            image: None,
+            min_size: egui::Vec2::ZERO,
+        }
+    }
+
+    /// A button showing an image (an icon), with no text.
+    pub fn image(image: egui::Image<'static>) -> Self {
+        Self { image: Some(image), ..Self::new("") }
+    }
+
+    /// The smallest size the button takes, for rows of equal buttons.
+    pub const fn min_size(mut self, size: egui::Vec2) -> Self {
+        self.min_size = size;
+        self
     }
 
     pub const fn primary(mut self) -> Self {
@@ -68,9 +90,13 @@ impl Button {
 impl Widget for Button {
     fn ui(self, ui: &mut Ui) -> Response {
         let p = Palette::get(ui.ctx());
-        let (h, pad, style) = if self.small { (22.0, 8.0, TextStyle::Small) } else { (28.0, 12.0, TextStyle::Button) };
+        let (h, pad, style): (f32, f32, TextStyle) =
+            if self.small { (22.0, 8.0, TextStyle::Small) } else { (28.0, 12.0, TextStyle::Button) };
         let galley = self.text.into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, style);
-        let size = vec2(galley.size().x + pad * 2.0, h);
+        let image_size = self.image.as_ref().map_or(egui::Vec2::ZERO, |i| i.size().unwrap_or(vec2(16.0, 16.0)));
+        let gap = if image_size.x > 0.0 && galley.size().x > 0.0 { 6.0 } else { 0.0 };
+        let content = vec2(image_size.x + gap + galley.size().x, image_size.y.max(galley.size().y));
+        let size = vec2(content.x + pad * 2.0, h.max(content.y + 6.0)).max(self.min_size);
         let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
         resp.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), galley.text()));
         if !ui.is_rect_visible(rect) {
@@ -119,8 +145,14 @@ impl Widget for Button {
                 fg
             }
         };
-        let pos = rect.center() - galley.size() / 2.0;
-        painter.galley(pos, galley, dim(text_color));
+        let left = rect.center().x - content.x / 2.0;
+        if let Some(image) = self.image {
+            let at = egui::Rect::from_min_size(egui::pos2(left, rect.center().y - image_size.y / 2.0), image_size);
+            let tint = if enabled { Color32::WHITE } else { Color32::from_white_alpha(100) };
+            image.tint(tint).paint_at(ui, at);
+        }
+        let pos = egui::pos2(left + image_size.x + gap, rect.center().y - galley.size().y / 2.0);
+        ui.painter().galley(pos, galley, dim(text_color));
         resp
     }
 }

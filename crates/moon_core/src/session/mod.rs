@@ -179,11 +179,21 @@ impl Session {
 
     /// The mount plan of the current order. Layer indexes match [`Self::overlay`].
     pub fn plan(&self) -> MountPlan {
+        self.plan_to(None)
+    }
+
+    /// The mount plan with new files going to the mod `output` instead of the overwrite
+    /// directory (an executable's "create files in mod" setting).
+    pub fn plan_to(&self, output: Option<&str>) -> MountPlan {
         let mods_dir = self.instance.mods_dir();
+        let overwrite = match output.filter(|o| !o.is_empty()) {
+            Some(name) => mods_dir.join(name),
+            None => self.instance.overwrite_dir(),
+        };
         MountPlan {
             target: self.instance.target_dir(),
             layers: self.profile.mods.active_layers().map(|e| mods_dir.join(&*e.name)).collect(),
-            overwrite: Some(self.instance.overwrite_dir()),
+            overwrite: Some(overwrite),
         }
     }
 }

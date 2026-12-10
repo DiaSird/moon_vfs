@@ -27,6 +27,20 @@ pub struct Executable {
     /// Path template; empty = the program's directory.
     #[serde(default)]
     pub working_dir: String,
+    /// Overrides the Steam app id (`SteamAppId` environment variable); empty = unset.
+    /// Needed by tools that start the game through Steam's API, as in MO2.
+    #[serde(default)]
+    pub steam_app_id: String,
+    /// Mod that receives files the program creates; empty = the overwrite directory
+    /// (MO2's "Create files in mod instead of overwrite").
+    #[serde(default)]
+    pub output_mod: String,
+    /// Also shown as a button on the tool bar.
+    #[serde(default)]
+    pub toolbar: bool,
+    /// Left out of the run list (kept for MO2 round trips).
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

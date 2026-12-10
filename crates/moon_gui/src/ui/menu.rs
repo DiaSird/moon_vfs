@@ -81,6 +81,15 @@ impl App {
                 ui.close();
             }
             ui.separator();
+            if ui.button("Instance paths…").clicked() {
+                self.actions.push(Action::InstanceSettings(crate::ui::instance_settings::PATHS, 0));
+                ui.close();
+            }
+            if ui.button("Executables…").clicked() {
+                self.actions.push(Action::InstanceSettings(crate::ui::instance_settings::EXECUTABLES, self.run_index));
+                ui.close();
+            }
+            ui.separator();
         }
         if ui.button("Add game…").clicked() {
             self.new_game = Some(NewGame::start());
@@ -99,11 +108,16 @@ impl App {
 
     fn run_menu(&mut self, ui: &mut Ui) {
         let Some(session) = &self.session else { return };
-        for (i, exe) in session.instance.config.executables.iter().enumerate() {
+        for (i, exe) in session.instance.config.executables.iter().enumerate().filter(|(_, e)| !e.hidden) {
             if ui.add_enabled(!self.jobs.is_busy(), egui::Button::new(&exe.title)).clicked() {
                 self.actions.push(Action::Run(i));
                 ui.close();
             }
+        }
+        ui.separator();
+        if ui.button("Edit executables…").clicked() {
+            self.actions.push(Action::InstanceSettings(crate::ui::instance_settings::EXECUTABLES, self.run_index));
+            ui.close();
         }
     }
 }

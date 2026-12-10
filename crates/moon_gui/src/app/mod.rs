@@ -54,6 +54,9 @@ pub(crate) struct App {
     pub status: Option<Status>,
     pub new_game: Option<NewGame>,
     pub show_settings: bool,
+    /// The instance settings window (paths, executables), when open.
+    pub instance_settings: Option<crate::ui::instance_settings::InstanceSettings>,
+    pub exe_icons: crate::ui::exe_icons::ExeIcons,
     /// Requests of the side panel this frame (applied with the actions).
     pub pending_requests: Vec<moon_plugin::Request>,
     /// The open dialog, if any.
@@ -99,6 +102,8 @@ impl App {
             status: None,
             new_game: None,
             show_settings: false,
+            instance_settings: None,
+            exe_icons: crate::ui::exe_icons::ExeIcons::default(),
             pending_requests: Vec::new(),
             dialog: None,
             theme_names: Vec::new(),

@@ -36,6 +36,10 @@ impl App {
         if open && tool(ui, "📤", "Export to MO2") {
             self.actions.push(Action::ExportMo2);
         }
+        if open && tool(ui, "🛠", "Executables") {
+            self.actions.push(Action::InstanceSettings(crate::ui::instance_settings::EXECUTABLES, self.run_index));
+        }
+        self.pinned_programs(ui);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if tool(ui, "⚙", "Settings") {
                 self.show_settings = true;
@@ -44,5 +48,34 @@ impl App {
                 ui.label(RichText::new("running…").size(11.5).color(p.text2));
             }
         });
+    }
+
+    /// Programs pinned to the tool bar (MO2's executable shortcuts): their icon, one click runs.
+    fn pinned_programs(&mut self, ui: &mut Ui) {
+        let Some(session) = &self.session else { return };
+        let exes = &session.instance.config.executables;
+        let mut first = true;
+        for (i, exe) in exes.iter().enumerate().filter(|(_, e)| e.toolbar) {
+            if std::mem::take(&mut first) {
+                ui.separator();
+            }
+            let texture = self.exe_icons.get(&self.ctx, &session.instance.expand(&exe.binary));
+            let button = match crate::ui::exe_icons::image(texture.as_ref(), 22.0) {
+                Some(image) => Button::image(image),
+                None => Button::new(RichText::new("▶").size(17.0)),
+            };
+            let busy = self.jobs.is_busy();
+            let response =
+                ui.add_enabled(!busy, button.min_size(vec2(40.0, 34.0))).on_hover_text(format!("Run {}", exe.title));
+            if response.clicked() {
+                self.actions.push(Action::Run(i));
+            }
+            response.context_menu(|ui| {
+                if ui.button("Remove from tool bar").clicked() {
+                    self.actions.push(Action::PinExecutable(i, false));
+                    ui.close();
+                }
+            });
+        }
     }
 }

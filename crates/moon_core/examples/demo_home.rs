@@ -20,11 +20,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::fs::write(game_dir.join("Data").join(name), plugin(1, masters))?;
     }
     let mut config = InstanceConfig::new("skyrimse", &game_dir);
-    config.executables = vec![moon_core::instance::Executable {
-        title: "SKSE".into(),
-        binary: "%GAME_DIR%/skse64_loader.exe".into(),
-        ..Default::default()
-    }];
+    config.executables = vec![
+        moon_core::instance::Executable {
+            title: "SKSE".into(),
+            binary: "%GAME_DIR%/skse64_loader.exe".into(),
+            ..Default::default()
+        },
+        // A program that exists everywhere on Windows, to show icons and the tool bar.
+        moon_core::instance::Executable {
+            title: "Notepad".into(),
+            binary: "C:/Windows/notepad.exe".into(),
+            toolbar: true,
+            ..Default::default()
+        },
+    ];
     let instance = match Instance::open(&home, &games, "Demo") {
         Ok(i) => i,
         Err(_) => Instance::create(&home, &games, "Demo", config)?,

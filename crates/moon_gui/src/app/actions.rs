@@ -32,12 +32,34 @@ pub(crate) enum Action {
     Install(std::path::PathBuf, moon_core::install::Guess, bool),
     /// Show a dialog.
     Open(crate::ui::dialogs::Dialog),
+    /// Store the open instance's edited configuration (instance settings window).
+    SaveInstance(Box<moon_core::InstanceConfig>),
+    /// Open the instance settings window at a tab, with a program selected.
+    InstanceSettings(usize, usize),
+    /// Show (or stop showing) a program on the tool bar.
+    PinExecutable(usize, bool),
 }
 
 impl App {
     pub(super) fn apply(&mut self, action: Action) {
         match action {
             Action::OpenInstance(name) => self.open_instance(&name),
+            Action::SaveInstance(config) => self.save_instance(*config),
+            Action::PinExecutable(index, pin) => {
+                if let Some(session) = &self.session {
+                    let mut config = session.instance.config.clone();
+                    if let Some(exe) = config.executables.get_mut(index) {
+                        exe.toolbar = pin;
+                        self.save_instance(config);
+                    }
+                }
+            }
+            Action::InstanceSettings(tab, exe) => {
+                if let Some(session) = &self.session {
+                    let window = crate::ui::instance_settings::InstanceSettings::new(session, tab, false);
+                    self.instance_settings = Some(window.select(exe));
+                }
+            }
             Action::CloseInstance => {
                 self.session = None;
                 self.settings.last_instance = None;
@@ -123,6 +145,16 @@ impl App {
                 self.selection.retain_existing(session.mods());
                 self.profiles = session.instance.profile_names().unwrap_or_default();
                 self.rows.invalidate();
+                self.exe_icons.clear();
+                // A new instance whose data folders were never chosen: ask for them, as MO2
+                // does when an instance is created, instead of using a default silently.
+                if !session.instance.mods_dir().exists() && session.mods().is_empty() {
+                    self.instance_settings = Some(crate::ui::instance_settings::InstanceSettings::new(
+                        &session,
+                        crate::ui::instance_settings::PATHS,
+                        true,
+                    ));
+                }
                 self.session = Some(*session);
             }
             Done::Opened(Err(e)) => self.error(e),
@@ -141,6 +173,26 @@ impl App {
             Done::Installed(Err(e)) => self.error(e),
             Done::Exited { title, result: Ok(code) } => self.info(format!("{title} exited ({})", code.unwrap_or(-1))),
             Done::Exited { title, result: Err(e) } => self.error(format!("{title}: {e}")),
+        }
+    }
+
+    /// Store the instance configuration; reopen the instance when its paths changed.
+    fn save_instance(&mut self, config: moon_core::InstanceConfig) {
+        let Some(session) = &mut self.session else { return };
+        let mut same_paths = session.instance.config.clone();
+        same_paths.executables.clone_from(&config.executables);
+        let reopen = same_paths != config;
+        session.instance.config = config;
+        if let Err(e) = session.instance.save() {
+            self.error(e.to_string());
+            return;
+        }
+        self.exe_icons.clear();
+        let name = session.instance.name().to_owned();
+        if reopen {
+            self.open_instance(&name);
+        } else {
+            self.info(format!("Saved {name}"));
         }
     }
 
@@ -163,10 +215,15 @@ impl App {
         let Some(exe) = session.instance.config.executables.get(index) else { return };
         let program = session.instance.expand(&exe.binary);
         let cwd = (!exe.working_dir.is_empty()).then(|| session.instance.expand(&exe.working_dir));
+        let env = if exe.steam_app_id.trim().is_empty() {
+            Vec::new()
+        } else {
+            vec![("SteamAppId".into(), exe.steam_app_id.trim().into())]
+        };
         let launch = Launch {
             title: exe.title.clone(),
-            spec: LaunchSpec { program, args: split_args(&exe.arguments), cwd },
-            plan: session.plan(),
+            spec: LaunchSpec { program, args: split_args(&exe.arguments), cwd, env },
+            plan: session.plan_to(Some(&exe.output_mod)),
             overlay: session.overlay().clone(),
             state_dir: session.instance.dir().to_path_buf(),
             load_order: session.load_order_files(),

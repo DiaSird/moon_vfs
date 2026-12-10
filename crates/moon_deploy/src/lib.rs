@@ -33,6 +33,8 @@ pub struct LaunchSpec {
     pub args: Vec<OsString>,
     /// Working directory; `None` = the program's directory (what games expect).
     pub cwd: Option<PathBuf>,
+    /// Environment variables set for the program, on top of the inherited ones.
+    pub env: Vec<(OsString, OsString)>,
 }
 
 impl LaunchSpec {

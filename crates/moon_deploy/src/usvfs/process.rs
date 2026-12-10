@@ -7,7 +7,7 @@ use std::{
 
 use windows_sys::Win32::{
     Foundation::CloseHandle,
-    System::Threading::{PROCESS_INFORMATION, STARTUPINFOW},
+    System::Threading::{CREATE_UNICODE_ENVIRONMENT, PROCESS_INFORMATION, STARTUPINFOW},
 };
 
 use super::{ffi::Api, last_error, wide};
@@ -18,6 +18,8 @@ pub(super) fn create_hooked(api: &Api, spec: &LaunchSpec) -> Result<Running> {
     // CreateProcessW may write into the command line buffer, so it must be mutable and owned.
     let mut command_line = command_line(spec);
     let cwd = spec.working_dir().map(|d| wide(d.as_os_str()));
+    // Null inherits our environment; extra variables need a whole block.
+    let env = (!spec.env.is_empty()).then(|| environment_block(&spec.env));
 
     let startup = STARTUPINFOW { cb: size_of::<STARTUPINFOW>() as u32, ..Default::default() };
     let mut info = PROCESS_INFORMATION::default();
@@ -29,8 +31,8 @@ pub(super) fn create_hooked(api: &Api, spec: &LaunchSpec) -> Result<Running> {
             std::ptr::null(),
             std::ptr::null(),
             0,
-            0,
-            std::ptr::null(),
+            if env.is_some() { CREATE_UNICODE_ENVIRONMENT } else { 0 },
+            env.as_ref().map_or(std::ptr::null(), |e| e.as_ptr().cast()),
             cwd.as_ref().map_or(std::ptr::null(), |c| c.as_ptr()),
             &raw const startup,
             &raw mut info,
@@ -44,6 +46,24 @@ pub(super) fn create_hooked(api: &Api, spec: &LaunchSpec) -> Result<Running> {
     // SAFETY: `hProcess` is a valid handle we own from here on.
     let process = unsafe { OwnedHandle::from_raw_handle(info.hProcess) };
     Ok(Running::handle(process, info.dwProcessId))
+}
+
+/// A `CreateProcessW` environment block: our variables with `extra` applied, each
+/// `NAME=value\0`, ending with an extra `\0`.
+fn environment_block(extra: &[(std::ffi::OsString, std::ffi::OsString)]) -> Vec<u16> {
+    use std::os::windows::ffi::OsStrExt as _;
+    let mut vars: Vec<(std::ffi::OsString, std::ffi::OsString)> =
+        std::env::vars_os().filter(|(k, _)| !extra.iter().any(|(e, _)| e.eq_ignore_ascii_case(k))).collect();
+    vars.extend(extra.iter().cloned());
+    let mut block = Vec::new();
+    for (k, v) in &vars {
+        block.extend(k.encode_wide());
+        block.push(u16::from(b'='));
+        block.extend(v.encode_wide());
+        block.push(0);
+    }
+    block.push(0);
+    block
 }
 
 /// Build a Windows command line: program first, each argument quoted when needed.
@@ -93,7 +113,11 @@ mod tests {
     use super::*;
 
     fn line(program: &str, args: &[&str]) -> String {
-        let spec = LaunchSpec { program: program.into(), args: args.iter().map(Into::into).collect(), cwd: None };
+        let spec = LaunchSpec {
+            program: program.into(),
+            args: args.iter().map(Into::into).collect(),
+            ..LaunchSpec::default()
+        };
         let units = command_line(&spec);
         String::from_utf16(&units[..units.len() - 1]).unwrap()
     }

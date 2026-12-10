@@ -177,6 +177,10 @@ fn read_executables(ini: &Ini) -> Vec<Executable> {
                 binary,
                 arguments: get("arguments"),
                 working_dir: get("workingDirectory"),
+                steam_app_id: get("steamAppID"),
+                toolbar: get("toolbar") == "true",
+                hidden: get("hide") == "true",
+                ..Executable::default()
             })
         })
         .collect()
@@ -193,6 +197,9 @@ fn write_executables(ini: &mut Ini, instance: &Instance) {
         ini.set(EXE_SECTION, &format!("{i}\\binary"), &expand(&exe.binary));
         ini.set(EXE_SECTION, &format!("{i}\\arguments"), &exe.arguments);
         ini.set(EXE_SECTION, &format!("{i}\\workingDirectory"), &expand(&exe.working_dir));
+        ini.set(EXE_SECTION, &format!("{i}\\steamAppID"), &exe.steam_app_id);
+        ini.set(EXE_SECTION, &format!("{i}\\toolbar"), if exe.toolbar { "true" } else { "false" });
+        ini.set(EXE_SECTION, &format!("{i}\\hide"), if exe.hidden { "true" } else { "false" });
     }
     ini.set(EXE_SECTION, "size", &instance.config.executables.len().to_string());
 }

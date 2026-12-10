@@ -21,18 +21,53 @@ impl App {
                 // --- program + Run ------------------------------------------------------------
                 let exes = &session.instance.config.executables;
                 ui.horizontal(|ui| {
-                    let mut index = self.run_index.min(exes.len().saturating_sub(1));
-                    let title = exes.get(index).map_or("No program", |e| e.title.as_str());
-                    egui::ComboBox::from_id_salt("program")
+                    // Hidden programs are skipped; the index stays the one in the full list.
+                    let visible: Vec<usize> = (0..exes.len()).filter(|&i| !exes[i].hidden).collect();
+                    let mut index = if visible.contains(&self.run_index) {
+                        self.run_index
+                    } else {
+                        visible.first().copied().unwrap_or(0)
+                    };
+                    let ctx = &self.ctx;
+                    let icon = |icons: &mut crate::ui::exe_icons::ExeIcons, i: usize| {
+                        icons.get(ctx, &session.instance.expand(&exes[i].binary))
+                    };
+                    let current = visible.contains(&index).then(|| icon(&mut self.exe_icons, index)).flatten();
+                    if let Some(image) = crate::ui::exe_icons::image(current.as_ref(), 22.0) {
+                        ui.add(image);
+                    }
+                    let title = exes.get(index).filter(|e| !e.hidden).map_or("No program", |e| e.title.as_str());
+                    let combo = egui::ComboBox::from_id_salt("program")
                         .selected_text(RichText::new(title).strong())
                         .width((ui.available_width() - 110.0).max(100.0))
                         .show_ui(ui, |ui| {
-                            for (i, exe) in exes.iter().enumerate() {
-                                ui.selectable_value(&mut index, i, &exe.title);
+                            for &i in &visible {
+                                let exe = &exes[i];
+                                let texture = icon(&mut self.exe_icons, i);
+                                let row = ui.horizontal(|ui| {
+                                    match crate::ui::exe_icons::image(texture.as_ref(), 16.0) {
+                                        Some(image) => ui.add(image),
+                                        None => ui.label("▶"),
+                                    };
+                                    ui.selectable_value(&mut index, i, &exe.title)
+                                });
+                                row.inner.context_menu(|ui| {
+                                    let pin = if exe.toolbar { "Remove from tool bar" } else { "Add to tool bar" };
+                                    if ui.button(pin).clicked() {
+                                        self.actions.push(Action::PinExecutable(i, !exe.toolbar));
+                                        ui.close();
+                                    }
+                                });
+                            }
+                            ui.separator();
+                            if ui.selectable_label(false, "<Edit…>").clicked() {
+                                self.actions
+                                    .push(Action::InstanceSettings(crate::ui::instance_settings::EXECUTABLES, index));
                             }
                         });
+                    combo.response.on_hover_text("Right-click a program in the list to pin it to the tool bar");
                     self.run_index = index;
-                    let can_run = !exes.is_empty() && !self.jobs.is_busy();
+                    let can_run = !visible.is_empty() && !self.jobs.is_busy();
                     let run = Button::new(RichText::new("▶  Run").size(15.0)).primary();
                     if ui.add_enabled(can_run, run).clicked() {
                         self.actions.push(Action::Run(index));

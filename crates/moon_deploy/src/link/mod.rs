@@ -135,6 +135,7 @@ impl Backend for LinkBackend {
     fn launch(&mut self, spec: &LaunchSpec) -> Result<Running> {
         let mut command = Command::new(&spec.program);
         command.args(&spec.args);
+        command.envs(spec.env.iter().map(|(k, v)| (k, v)));
         if let Some(dir) = spec.working_dir() {
             command.current_dir(dir);
         }

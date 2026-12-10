@@ -22,6 +22,7 @@ crossbeam-channel.workspace = true
 eframe = { workspace = true, features = ["accesskit", "clipboard", "default_fonts", "glow", "wayland", "x11"] }
 egui.workspace = true
 egui_glass.workspace = true
+exe_icon.workspace = true
 moon_archive.workspace = true
 moon_core.workspace = true
 moon_deploy.workspace = true
