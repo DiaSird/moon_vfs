@@ -5,7 +5,9 @@ use egui::{Align, Layout, RichText, Ui, vec2};
 use egui_glass::{Button, Palette, widgets};
 use moon_grid::can_drag;
 
-use crate::app::{Action, App};
+use moon_core::{AppHome, BackupKind, Session};
+
+use crate::app::{Action, App, Manage};
 
 /// Height of the filter row under the grid.
 const FILTER_H: f32 = 32.0;
@@ -18,7 +20,8 @@ impl App {
             ui.label("Profile");
             // Profile names are read when the instance opens, not every frame.
             let current = session.profile.name.as_str();
-            let width = (ui.available_width() - 160.0).clamp(160.0, 520.0);
+            // Room for the buttons after the combo and the active counter on the right.
+            let width = (ui.available_width() - 290.0).clamp(140.0, 520.0);
             egui::ComboBox::from_id_salt("profile").selected_text(current).width(width).show_ui(ui, |ui| {
                 for profile in &self.profiles {
                     if ui.selectable_label(profile == current, profile).clicked() && profile != current {
@@ -28,6 +31,18 @@ impl App {
             });
             if ui.add(Button::new("⚙").small().ghost()).on_hover_text("Manage profiles").clicked() {
                 self.actions.push(Action::Open(crate::ui::dialogs::Dialog::Profiles { selected: None }));
+            }
+            // MO2's buttons between the profile and the counter: list options, open folder,
+            // restore backup, create backup.
+            ui.menu_button("☰", |ui| list_options(ui, &mut self.actions)).response.on_hover_text("List options");
+            ui.menu_button("📁", |ui| open_folders(ui, session, &self.home, &mut self.actions))
+                .response
+                .on_hover_text("Open folder");
+            if ui.add(Button::new("↺").small().ghost()).on_hover_text("Restore a mod list backup").clicked() {
+                self.actions.push(Action::Backups(BackupKind::Mods));
+            }
+            if ui.add(Button::new("💾").small().ghost()).on_hover_text("Back up the mod list").clicked() {
+                self.actions.push(Action::Manage(Manage::Backup(BackupKind::Mods)));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let active = session.mods().active_layers().count();
@@ -53,4 +68,51 @@ impl App {
             }
         });
     }
+}
+
+/// A menu entry that queues an action.
+fn entry(ui: &mut Ui, actions: &mut Vec<Action>, label: &str, action: Action) {
+    if ui.button(label).clicked() {
+        actions.push(action);
+        ui.close();
+    }
+}
+
+/// MO2's list options menu.
+fn list_options(ui: &mut Ui, actions: &mut Vec<Action>) {
+    entry(ui, actions, "Expand all separators", Action::Manage(Manage::SetAllCollapsed(false)));
+    entry(ui, actions, "Collapse all separators", Action::Manage(Manage::SetAllCollapsed(true)));
+    ui.separator();
+    entry(ui, actions, "Enable all visible", Action::Manage(Manage::SetAllVisible(true)));
+    entry(ui, actions, "Disable all visible", Action::Manage(Manage::SetAllVisible(false)));
+    ui.separator();
+    entry(ui, actions, "Create backup", Action::Manage(Manage::Backup(BackupKind::Mods)));
+    entry(ui, actions, "Restore backup…", Action::Backups(BackupKind::Mods));
+    ui.separator();
+    entry(ui, actions, "Refresh", Action::Rescan);
+}
+
+/// MO2's open folder menu: every directory the instance uses.
+fn open_folders(ui: &mut Ui, session: &Session, home: &AppHome, actions: &mut Vec<Action>) {
+    let instance = &session.instance;
+    let mut open = |label: &str, path: std::path::PathBuf| {
+        let exists = path.is_dir();
+        let response = ui.add_enabled(exists, egui::Button::new(label)).on_hover_text(path.display().to_string());
+        if response.clicked() {
+            actions.push(Action::Manage(Manage::OpenPath(path)));
+            ui.close();
+        }
+    };
+    open("Game folder", instance.config.game_dir.clone());
+    open("Game data folder", instance.target_dir());
+    // Bethesda games keep their INIs and saves in Documents/My Games/<name>.
+    if let (Some(rules), Some(docs)) = (&instance.game.plugins, moon_core::instance::documents_dir()) {
+        open("My Games folder", docs.join("My Games").join(&rules.appdata));
+    }
+    open("Instance folder", instance.config.base(instance.dir()));
+    open("Mods folder", instance.mods_dir());
+    open("Profile folder", instance.profiles_dir().join(&session.profile.name));
+    open("Downloads folder", instance.downloads_dir());
+    open("Overwrite folder", instance.overwrite_dir());
+    open("moon_vfs home folder", home.root().to_path_buf());
 }

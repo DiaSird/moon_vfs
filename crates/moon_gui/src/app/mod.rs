@@ -8,6 +8,7 @@
 mod actions;
 mod display;
 mod manage;
+pub(crate) mod shortcut;
 
 use std::time::{Duration, Instant};
 
@@ -16,7 +17,10 @@ use moon_core::{AppHome, GameRegistry, ModId, Session};
 use moon_grid::{DropTarget, Selection};
 use moon_plugin::Registry;
 
-pub(crate) use self::{actions::Action, manage::Manage};
+pub(crate) use self::{
+    actions::Action,
+    manage::{Manage, SendTo},
+};
 use crate::{jobs::Jobs, settings::GuiSettings, ui::new_game::NewGame};
 
 /// A message in the status bar.
@@ -66,6 +70,8 @@ pub(crate) struct App {
     pub side_tab: usize,
     /// The program picked in the run pane.
     pub run_index: usize,
+    /// A program to start once the instance is open (`--run`, from a shortcut).
+    pub pending_run: Option<String>,
     pub actions: Vec<Action>,
     applied: display::Applied,
 }
@@ -75,6 +81,7 @@ impl App {
         cc: &eframe::CreationContext<'_>,
         home: AppHome,
         settings: GuiSettings,
+        startup: shortcut::Startup,
         error: Option<String>,
     ) -> Self {
         let ctx = cc.egui_ctx.clone();
@@ -109,13 +116,14 @@ impl App {
             theme_names: Vec::new(),
             side_tab: 0,
             run_index: 0,
+            pending_run: startup.run,
             actions: Vec::new(),
             applied: display::Applied::default(),
         };
         if let Some(e) = error.or(games_error) {
             app.error(e);
         }
-        if let Some(name) = app.settings.last_instance.clone() {
+        if let Some(name) = startup.instance.or_else(|| app.settings.last_instance.clone()) {
             app.actions.push(Action::OpenInstance(name));
         }
         app

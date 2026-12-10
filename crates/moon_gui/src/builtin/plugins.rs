@@ -93,6 +93,13 @@ impl PluginsPanel {
             let active = list.iter().filter(|p| p.enabled).count();
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.label(RichText::new(format!("Active {active} / {}", list.len())).small());
+                // MO2's save / restore buttons of the plugins tab.
+                if ui.add(Button::new("💾").small().ghost()).on_hover_text("Back up the load order").clicked() {
+                    ctx.requests.push(Request::BackupPlugins);
+                }
+                if ui.add(Button::new("↺").small().ghost()).on_hover_text("Restore a load order backup").clicked() {
+                    ctx.requests.push(Request::RestorePlugins);
+                }
             });
         });
         ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Filter").desired_width(f32::INFINITY));
@@ -152,6 +159,7 @@ impl PluginsPanel {
                 ctx.requests.push(Request::Select(origin));
             }
         }
+        response.context_menu(|ui| self.menu(ui, ctx, &key, plugin.origin));
         if response.drag_started() && !selected {
             self.selected.clear();
             self.selected.insert(key);
@@ -168,6 +176,45 @@ impl PluginsPanel {
         if response.dnd_hover_payload::<usize>().is_some() {
             let y = rect.top();
             ui.painter().hline(rect.x_range(), y, egui::Stroke::new(2.0, p.accent));
+        }
+    }
+}
+
+impl PluginsPanel {
+    /// MO2's plugin context menu: enable / disable, move, open the origin.
+    fn menu(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>, key: &str, origin: Option<moon_core::ModId>) {
+        if !self.selected.contains(key) {
+            self.selected.clear();
+            self.selected.insert(key.to_owned());
+        }
+        // A copy of the shared reference: the closure below borrows `ctx` mutably.
+        let session = ctx.session;
+        let names = self.selected_names(session);
+        let all: Vec<String> = session.plugins().plugins().iter().map(|p| p.name.clone()).collect();
+        let mut push = |this: &mut Self, ui: &mut Ui, label: &str, request: Request| {
+            if ui.button(label).clicked() {
+                this.push(ctx, request);
+                ui.close();
+            }
+        };
+        push(self, ui, "Enable selected", Request::SetPluginsEnabled(names.clone(), true));
+        push(self, ui, "Disable selected", Request::SetPluginsEnabled(names.clone(), false));
+        ui.separator();
+        push(self, ui, "Enable all", Request::SetPluginsEnabled(all.clone(), true));
+        push(self, ui, "Disable all", Request::SetPluginsEnabled(all, false));
+        ui.separator();
+        ui.menu_button("Send to", |ui| {
+            push(self, ui, "Top", Request::MovePlugins(names.clone(), 0));
+            push(self, ui, "Bottom", Request::MovePlugins(names.clone(), usize::MAX));
+        });
+        ui.separator();
+        if let Some(origin) = origin
+            && let Some(entry) = session.mods().get(origin)
+        {
+            push(self, ui, "Open origin in Explorer", Request::OpenPath(session.mod_dir(&entry.dir_name())));
+            push(self, ui, "Select origin mod", Request::Select(origin));
+        } else {
+            push(self, ui, "Open game data folder", Request::OpenPath(session.instance.target_dir()));
         }
     }
 }

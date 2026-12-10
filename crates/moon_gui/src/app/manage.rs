@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use moon_core::{ModId, Side};
+use moon_core::{BackupKind, ModId, ModKind, Side};
 
 use super::App;
 
@@ -27,6 +27,24 @@ pub(crate) enum Manage {
     CopyProfile(String, String),
     RenameProfile(String, String),
     RemoveProfile(String),
+    /// MO2's "Send to": move mods to a place in the list.
+    SendTo(Vec<ModId>, SendTo),
+    /// Fold or unfold every separator group.
+    SetAllCollapsed(bool),
+    Backup(BackupKind),
+    RestoreBackup(BackupKind, String),
+    RemoveBackup(BackupKind, String),
+}
+
+/// Where "Send to" moves mods.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum SendTo {
+    Top,
+    Bottom,
+    /// The priority typed in (clamped to the list).
+    Priority(usize),
+    /// The end of a separator's group.
+    Separator(ModId),
 }
 
 impl App {
@@ -39,6 +57,46 @@ impl App {
         }
         let result = match request {
             Manage::OpenPath(_) => Ok(String::new()),
+            Manage::SendTo(ids, to) => self.with_session(|s| {
+                s.edit(|list| match to {
+                    SendTo::Top => list.move_to(&ids, 0),
+                    SendTo::Bottom | SendTo::Priority(usize::MAX) => list.move_to(&ids, usize::MAX),
+                    SendTo::Priority(n) => list.move_to(&ids, n),
+                    SendTo::Separator(sep) => {
+                        // Before the next separator, or at the bottom when it is the last group.
+                        let entries = list.entries();
+                        let start = entries.iter().position(|e| e.id == sep).map_or(entries.len(), |i| i + 1);
+                        let next = entries[start..]
+                            .iter()
+                            .find(|e| e.kind == ModKind::Separator && !ids.contains(&e.id))
+                            .map(|e| e.id);
+                        match next {
+                            Some(next) => list.move_relative(&ids, next, Side::Before),
+                            None => list.move_to(&ids, usize::MAX),
+                        }
+                    }
+                });
+                s.save().map(|()| String::new())
+            }),
+            Manage::SetAllCollapsed(collapsed) => {
+                let view = &mut self.settings.view;
+                view.collapsed.clear();
+                if collapsed && let Some(session) = &self.session {
+                    view.collapsed
+                        .extend(session.mods().entries().iter().filter(|e| e.kind == ModKind::Separator).map(|e| e.id));
+                }
+                Ok(String::new())
+            }
+            Manage::Backup(kind) => self.with_session(|s| s.create_backup(kind).map(|_| "Backup created".to_owned())),
+            Manage::RestoreBackup(kind, key) => {
+                let label = moon_core::backup_label(&key);
+                self.with_session(|s| s.restore_backup(kind, &key).map(|()| format!("Restored the backup of {label}")))
+            }
+            Manage::RemoveBackup(kind, key) => {
+                let removed = self.with_session(|s| s.remove_backup(kind, &key).map(|()| String::new()));
+                self.open_backups(kind);
+                removed
+            }
             Manage::CreateMod { name, near, separator } => self.with_session(|s| {
                 let id = if separator { s.create_separator(&name, near) } else { s.create_mod(&name, near) };
                 id.map(|_| format!("Created {name}"))
@@ -118,6 +176,17 @@ impl App {
 }
 
 impl App {
+    /// Open the backup list of the open profile.
+    pub(crate) fn open_backups(&mut self, kind: BackupKind) {
+        let Some(session) = &self.session else { return };
+        match session.backups(kind) {
+            Ok(keys) => {
+                self.dialog = Some(crate::ui::dialogs::Dialog::Backups { kind, keys, selected: None });
+            }
+            Err(e) => self.error(e.to_string()),
+        }
+    }
+
     /// Carry out a panel's request.
     pub(super) fn request(&mut self, request: moon_plugin::Request) {
         match request {
@@ -128,6 +197,8 @@ impl App {
                 self.edit_plugins(|list| list.set_enabled(&names, enabled));
             }
             moon_plugin::Request::MovePlugins(names, index) => self.edit_plugins(|list| list.move_to(&names, index)),
+            moon_plugin::Request::BackupPlugins => self.manage(Manage::Backup(BackupKind::Plugins)),
+            moon_plugin::Request::RestorePlugins => self.open_backups(BackupKind::Plugins),
             _ => {}
         }
     }

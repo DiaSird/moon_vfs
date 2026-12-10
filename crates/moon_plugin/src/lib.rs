@@ -76,6 +76,10 @@ pub enum Request {
     SetPluginsEnabled(Vec<String>, bool),
     /// Move plugins (by name) to an index of the load order.
     MovePlugins(Vec<String>, usize),
+    /// Back up the plugin load order of the open profile.
+    BackupPlugins,
+    /// Show the load order backups to restore one.
+    RestorePlugins,
 }
 
 /// What a panel may read, and where it puts its requests.

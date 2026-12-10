@@ -65,6 +65,11 @@ impl Profile {
     pub fn save(&self) -> Result<()> {
         Ok(self.store.put(&self.ns, &self.name, &Rows(&self.mods))?)
     }
+
+    /// Write the list under another namespace and key (backups).
+    pub(crate) fn save_as(&self, ns: &str, key: &str) -> Result<()> {
+        Ok(self.store.put(ns, key, &Rows(&self.mods))?)
+    }
 }
 
 #[cfg(test)]

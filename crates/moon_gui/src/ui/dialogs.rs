@@ -6,7 +6,7 @@ use egui::{Key, RichText, Ui};
 use egui_glass::{Button, Palette, widgets};
 use moon_core::{ModId, Side};
 
-use crate::app::{Action, App, Manage};
+use crate::app::{Action, App, Manage, SendTo};
 
 #[derive(Debug, Clone)]
 pub(crate) enum Dialog {
@@ -24,6 +24,12 @@ pub(crate) enum Dialog {
     },
     Profiles {
         selected: Option<String>,
+    },
+    /// Pick a backup of the mod list or load order to restore or delete.
+    Backups {
+        kind: moon_core::BackupKind,
+        keys: Vec<String>,
+        selected: Option<usize>,
     },
     /// Install an archive: the name (guessed from the file name) can be edited.
     Install {
@@ -43,6 +49,8 @@ pub(crate) enum Then {
     NewProfile,
     CopyProfile(String),
     RenameProfile(String),
+    /// Move mods to the priority typed in.
+    Priority(Vec<ModId>),
 }
 
 impl Then {
@@ -54,6 +62,8 @@ impl Then {
             Self::NewProfile => Manage::CreateProfile(name),
             Self::CopyProfile(from) => Manage::CopyProfile(from, name),
             Self::RenameProfile(from) => Manage::RenameProfile(from, name),
+            // Not a number: to the bottom, where MO2 also clamps large values.
+            Self::Priority(ids) => Manage::SendTo(ids, SendTo::Priority(name.parse().unwrap_or(usize::MAX))),
         }
     }
 }
@@ -76,6 +86,8 @@ impl App {
             Dialog::Prompt { title, .. } | Dialog::Confirm { title, .. } => *title,
             Dialog::Profiles { .. } => "Profiles",
             Dialog::Install { .. } => "Install mod",
+            Dialog::Backups { kind: moon_core::BackupKind::Mods, .. } => "Mod list backups",
+            Dialog::Backups { .. } => "Load order backups",
         };
         let mut outcome = Outcome::Stay;
         egui::Window::new(title)
@@ -91,6 +103,14 @@ impl App {
                     Dialog::Install { archive, guess, exists, replace } => {
                         install(ui, archive, guess, *exists, replace)
                     }
+                    Dialog::Backups { kind, keys, selected } => match super::backups::ui(ui, *kind, keys, selected) {
+                        super::backups::Picked::None => Outcome::Stay,
+                        super::backups::Picked::Close => Outcome::Close,
+                        super::backups::Picked::Run(request) => {
+                            self.actions.push(Action::Manage(request));
+                            Outcome::Close
+                        }
+                    },
                 };
             });
         match outcome {
@@ -101,7 +121,7 @@ impl App {
                 let request = match dialog {
                     Dialog::Prompt { text, then, .. } => then.request(text.trim().to_owned()),
                     Dialog::Confirm { then, .. } => then,
-                    Dialog::Profiles { .. } => return,
+                    Dialog::Profiles { .. } | Dialog::Backups { .. } => return,
                     Dialog::Install { archive, mut guess, replace, .. } => {
                         guess.name = guess.name.trim().to_owned();
                         self.actions.push(Action::Install(archive, guess, replace));

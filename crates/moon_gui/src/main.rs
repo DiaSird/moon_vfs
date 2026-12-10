@@ -26,6 +26,7 @@ fn main() -> eframe::Result {
         .or_else(|_| AppHome::open(moon_core::home::HOME_DIR_NAME))
         .map_err(|e| eframe::Error::AppCreation(Box::new(e)))?;
     let (settings, load_error) = settings::GuiSettings::load(&home);
+    let startup = app::shortcut::Startup::parse(std::env::args().skip(1));
 
     let viewport = egui::ViewportBuilder::default()
         .with_title(APP_TITLE)
@@ -45,6 +46,6 @@ fn main() -> eframe::Result {
     eframe::run_native(
         APP_TITLE,
         options,
-        Box::new(move |cc| Ok(Box::new(app::App::new(cc, home, settings, load_error)))),
+        Box::new(move |cc| Ok(Box::new(app::App::new(cc, home, settings, startup, load_error)))),
     )
 }

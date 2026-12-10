@@ -4,10 +4,14 @@
 //! mod directory and rebuilds only the overlay after an edit, so dragging a mod in a list of
 //! thousands costs a hash pass over the files, never a disk scan.
 
+mod backup;
 mod manage;
 mod plugins;
 
-pub use self::manage::validate_name;
+pub use self::{
+    backup::{BackupKind, backup_label},
+    manage::validate_name,
+};
 
 use std::{path::PathBuf, sync::Arc};
 

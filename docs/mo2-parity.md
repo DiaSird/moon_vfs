@@ -31,10 +31,11 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 
 ### Mod list pane (left)
 - [x] Profile combo
-- [ ] List options button (menu: backups, collapse/expand, export CSV, …)
-- [ ] Open folder button: game, MyGames, INIs, instance, mods, profile, downloads,
-      overwrite, MO2 install/plugins/logs folders
-- [ ] Mod list backup: save, restore (choose backup)
+- [~] List options button (menu: backups, collapse/expand, enable/disable visible, refresh;
+      export CSV missing)
+- [x] Open folder button: game, data, My Games, instance, mods, profile, downloads,
+      overwrite, home folders
+- [x] Mod list backup: save, restore (choose backup), delete
 - [x] Active mod counter
 - [ ] Overwrite pseudo-row at the bottom (open, clear, move content to a mod)
 - [ ] Category filters panel (tree, And/Or, separators filter, clear, edit categories)
@@ -46,13 +47,16 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 
 ### Mod list context menu
 - [x] Create empty mod / separator above
-- [ ] Create empty mod below / inside, separator below
+- [x] Create empty mod below, separator below
+- [ ] Create empty mod inside (a separator)
 - [ ] Install mod above / below / inside
 - [x] Rename, remove (mods and separators), select / reset color
 - [x] Enable / disable selected, enable / disable all (visible)
 - [ ] Enable / disable all matching mods (filter)
-- [ ] Send to: top, bottom, priority…, separator…, first / last conflict
-- [ ] Expand all, collapse all, collapse others
+- [x] Send to: top, bottom, priority…, separator…
+- [ ] Send to: first / last conflict
+- [x] Expand all, collapse all
+- [ ] Collapse others
 - [ ] Information… (mod info dialog)
 - [ ] Reinstall mod
 - [ ] Create backup, restore backup, remove backup (`<mod>_backup1`)
@@ -68,15 +72,16 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 ### Run area (right, top)
 - [x] Executables combo with icons, `<Edit...>` entry
 - [x] Run button
-- [ ] Shortcut button: tool bar, desktop, Start menu
+- [x] Shortcut button: tool bar, desktop, Start menu (`--instance`, `--run` arguments)
 
 ### Plugins tab
 - [x] List: enabled, name, origin mod, ESM/ESL flags, index, missing masters
 - [ ] Sort button (LOOT)
-- [ ] Load order backup: save, restore
+- [x] Load order backup: save, restore
 - [x] Active plugin counter
-- [ ] Context menu: enable / disable selected and all, Top / Bottom / priority… / send to,
-      open origin in Explorer, open origin info, lock / unlock load order
+- [x] Context menu: enable / disable selected and all, send to top / bottom, open origin
+      in Explorer, select origin mod
+- [ ] Context menu: priority…, open origin info, lock / unlock load order
 - [ ] Columns: flags (has INI, has BSA, …), mod index, priority
 
 ### Archives tab

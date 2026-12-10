@@ -36,8 +36,12 @@ pub(crate) enum Action {
     SaveInstance(Box<moon_core::InstanceConfig>),
     /// Open the instance settings window at a tab, with a program selected.
     InstanceSettings(usize, usize),
+    /// Open the backup list of the mod list or load order.
+    Backups(moon_core::BackupKind),
     /// Show (or stop showing) a program on the tool bar.
     PinExecutable(usize, bool),
+    /// Create a desktop or Start menu shortcut for a program.
+    Shortcut(usize, super::shortcut::Place),
 }
 
 impl App {
@@ -45,6 +49,16 @@ impl App {
         match action {
             Action::OpenInstance(name) => self.open_instance(&name),
             Action::SaveInstance(config) => self.save_instance(*config),
+            Action::Backups(kind) => self.open_backups(kind),
+            Action::Shortcut(index, place) => {
+                let Some(session) = &self.session else { return };
+                let Some(exe) = session.instance.config.executables.get(index) else { return };
+                let icon = session.instance.expand(&exe.binary);
+                match super::shortcut::create(place, session.instance.name(), &exe.title, &icon) {
+                    Ok(path) => self.info(format!("Created {}", path.display())),
+                    Err(e) => self.error(format!("Shortcut: {e}")),
+                }
+            }
             Action::PinExecutable(index, pin) => {
                 if let Some(session) = &self.session {
                     let mut config = session.instance.config.clone();
@@ -156,6 +170,17 @@ impl App {
                     ));
                 }
                 self.session = Some(*session);
+                // Started from a shortcut: run its program now that the instance is open.
+                if let Some(title) = self.pending_run.take() {
+                    let exes = self.session.as_ref().map(|s| &s.instance.config.executables);
+                    match exes.and_then(|e| e.iter().position(|x| x.title == title)) {
+                        Some(index) => {
+                            self.run_index = index;
+                            self.actions.push(Action::Run(index));
+                        }
+                        None => self.error(format!("No program named `{title}`")),
+                    }
+                }
             }
             Done::Opened(Err(e)) => self.error(e),
             Done::Installed(Ok(name)) => {

@@ -2,6 +2,7 @@
 //! filter) on the left, the run pane with tabs on the right; a status bar. Without an open
 //! instance the mod pane shows the welcome screen instead.
 
+pub(crate) mod backups;
 pub(crate) mod dialogs;
 pub(crate) mod exe_icons;
 pub(crate) mod grid;

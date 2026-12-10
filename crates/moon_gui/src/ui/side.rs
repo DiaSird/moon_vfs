@@ -5,7 +5,7 @@ use egui::{Margin, RichText, vec2};
 use egui_glass::{Button, Palette, widgets};
 use moon_plugin::PanelCtx;
 
-use crate::app::{Action, App};
+use crate::app::{Action, App, shortcut::Place};
 
 impl App {
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui) {
@@ -39,7 +39,7 @@ impl App {
                     let title = exes.get(index).filter(|e| !e.hidden).map_or("No program", |e| e.title.as_str());
                     let combo = egui::ComboBox::from_id_salt("program")
                         .selected_text(RichText::new(title).strong())
-                        .width((ui.available_width() - 110.0).max(100.0))
+                        .width((ui.available_width() - 150.0).max(100.0))
                         .show_ui(ui, |ui| {
                             for &i in &visible {
                                 let exe = &exes[i];
@@ -71,6 +71,24 @@ impl App {
                     let run = Button::new(RichText::new("▶  Run").size(15.0)).primary();
                     if ui.add_enabled(can_run, run).clicked() {
                         self.actions.push(Action::Run(index));
+                    }
+                    // MO2's shortcut button: tool bar, desktop, Start menu.
+                    if let Some(exe) = exes.get(index).filter(|_| !visible.is_empty()) {
+                        ui.menu_button("🔗", |ui| {
+                            let pin = if exe.toolbar { "Remove from tool bar" } else { "Add to tool bar" };
+                            if ui.button(pin).clicked() {
+                                self.actions.push(Action::PinExecutable(index, !exe.toolbar));
+                                ui.close();
+                            }
+                            for place in [Place::Desktop, Place::StartMenu] {
+                                if ui.button(format!("Create {} shortcut", place.label())).clicked() {
+                                    self.actions.push(Action::Shortcut(index, place));
+                                    ui.close();
+                                }
+                            }
+                        })
+                        .response
+                        .on_hover_text("Shortcut");
                     }
                 });
                 ui.add_space(10.0);

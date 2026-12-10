@@ -178,12 +178,21 @@ fn menu(ui: &mut Ui, session: &Session, selection: &Selection, id: moon_core::Mo
     let prompt = |title, text: String, then| Action::Open(Dialog::Prompt { title, text, then });
 
     act(ui, slot, "Create empty mod above", prompt("New mod", String::new(), Then::NewMod(Some((id, Side::Before)))));
+    act(ui, slot, "Create empty mod below", prompt("New mod", String::new(), Then::NewMod(Some((id, Side::After)))));
     act(
         ui,
         slot,
         "Create separator above",
         prompt("New separator", String::new(), Then::NewSeparator(Some((id, Side::Before)))),
     );
+    act(
+        ui,
+        slot,
+        "Create separator below",
+        prompt("New separator", String::new(), Then::NewSeparator(Some((id, Side::After)))),
+    );
+    ui.separator();
+    send_to(ui, session, &ids, slot);
     ui.separator();
     if entry.kind != moon_core::ModKind::Foreign {
         act(ui, slot, "Rename…", prompt("Rename", entry.name.clone(), Then::Rename(id)));
@@ -224,5 +233,30 @@ fn menu(ui: &mut Ui, session: &Session, selection: &Selection, id: moon_core::Mo
     act(ui, slot, "Enable all visible", Action::Manage(Manage::SetAllVisible(true)));
     act(ui, slot, "Disable all visible", Action::Manage(Manage::SetAllVisible(false)));
     ui.separator();
+    act(ui, slot, "Expand all", Action::Manage(Manage::SetAllCollapsed(false)));
+    act(ui, slot, "Collapse all", Action::Manage(Manage::SetAllCollapsed(true)));
+    ui.separator();
     act(ui, slot, "Open in explorer", Action::Manage(Manage::OpenPath(session.mod_dir(&entry.dir_name()))));
+}
+
+/// MO2's "Send to" submenu: top, bottom, a priority, a separator's group.
+fn send_to(ui: &mut Ui, session: &Session, ids: &[moon_core::ModId], slot: &mut Option<Action>) {
+    use crate::{
+        app::{Manage, SendTo},
+        ui::dialogs::{Dialog, Then},
+    };
+    ui.menu_button("Send to", |ui| {
+        let send = |to| Action::Manage(Manage::SendTo(ids.to_vec(), to));
+        act(ui, slot, "Top", send(SendTo::Top));
+        act(ui, slot, "Bottom", send(SendTo::Bottom));
+        let ask = Dialog::Prompt { title: "Set priority", text: String::new(), then: Then::Priority(ids.to_vec()) };
+        act(ui, slot, "Priority…", Action::Open(ask));
+        ui.menu_button("Separator", |ui| {
+            egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
+                for sep in session.mods().entries().iter().filter(|e| e.kind == moon_core::ModKind::Separator) {
+                    act(ui, slot, &sep.name, send(SendTo::Separator(sep.id)));
+                }
+            });
+        });
+    });
 }

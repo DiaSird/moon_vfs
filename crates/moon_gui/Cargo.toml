@@ -19,6 +19,7 @@ winresource.workspace = true
 
 [dependencies]
 crossbeam-channel.workspace = true
+dirs.workspace = true
 eframe = { workspace = true, features = ["accesskit", "clipboard", "default_fonts", "glow", "wayland", "x11"] }
 egui.workspace = true
 egui_glass.workspace = true
@@ -34,6 +35,9 @@ open.workspace = true
 rustc-hash.workspace = true
 rfd.workspace = true
 serde.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+mslnk.workspace = true
 
 [lints]
 workspace = true

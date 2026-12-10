@@ -31,6 +31,7 @@ egui = { version = "0.38.0", features = ["monochrome_emoji_fonts"] }
 crossbeam-channel = "0.5.17"
 dirs = "7.0.0"
 libloading = "0.9.1"
+mslnk = "0.1.8"
 open = "5.4.5"
 parking_lot = "0.13.0"
 rayon = "1.12.0"

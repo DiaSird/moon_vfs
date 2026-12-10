@@ -24,6 +24,11 @@ use crate::{
 /// Placeholder for the user's documents directory in a game's data directory.
 const DOCUMENTS: &str = "%DOCUMENTS%";
 
+/// The user's documents directory (Bethesda games keep INIs and saves in `My Games` there).
+pub fn documents_dir() -> Option<PathBuf> {
+    dirs::document_dir()
+}
+
 #[derive(Debug, Clone)]
 pub struct Instance {
     name: String,
