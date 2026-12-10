@@ -7,6 +7,9 @@
 
 use moon_core::{AppHome, GameRegistry, Instance, InstanceConfig, ModKind, ModList};
 
+/// A separator and its mods with their files.
+type Group = (&'static str, &'static [(&'static str, &'static [&'static str])]);
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let dir = std::path::PathBuf::from(std::env::args().nth(1).ok_or("usage: demo_home <dir>")?);
     let home = AppHome::open(dir.join(".moon_vfs"))?;
@@ -23,7 +26,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Ok(i) => i,
         Err(_) => Instance::create(&home, &games, "Demo", config)?,
     };
-    let groups: [(&str, &[(&str, &[&str])]); 3] = [
+    let groups: [Group; 3] = [
         (
             "Textures",
             &[
