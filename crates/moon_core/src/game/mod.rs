@@ -55,6 +55,37 @@ pub struct GameDef {
     pub mo2_names: Vec<String>,
     #[serde(default)]
     pub executables: Vec<ExecutableDef>,
+    /// How the game loads plugins (Bethesda games); `None`: no plugins tab.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugins: Option<PluginRules>,
+}
+
+/// The plugin rules of a Bethesda game.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PluginRules {
+    /// Loaded first, always; not written to `plugins.txt`.
+    #[serde(default)]
+    pub primary: Vec<String>,
+    /// `plugins.txt` lists every plugin with `*` for enabled (Skyrim SE and later); otherwise
+    /// only enabled plugins, with the order in `loadorder.txt`.
+    #[serde(default)]
+    pub star_format: bool,
+    /// Light plugins (ESL) share load slot FE.
+    #[serde(default)]
+    pub light: bool,
+    /// Directory below `%LOCALAPPDATA%` where the game reads `plugins.txt`.
+    pub appdata: String,
+    /// Creation Club list (`Skyrim.ccc`) in the game directory: its plugins load after the
+    /// primaries when present.
+    #[serde(default)]
+    pub ccc: Option<String>,
+    /// Size of a record header: 20 for Oblivion, 24 for later games.
+    #[serde(default = "default_record_len")]
+    pub record_len: u8,
+}
+
+const fn default_record_len() -> u8 {
+    24
 }
 
 /// The content of a games TOML file.

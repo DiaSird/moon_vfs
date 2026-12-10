@@ -124,7 +124,19 @@ impl App {
             moon_plugin::Request::Install(archive) => self.ask_install(archive),
             moon_plugin::Request::OpenPath(path) => self.manage(Manage::OpenPath(path)),
             moon_plugin::Request::Select(id) => self.selection.click(id, false, false, &[]),
+            moon_plugin::Request::SetPluginsEnabled(names, enabled) => {
+                self.edit_plugins(|list| list.set_enabled(&names, enabled));
+            }
+            moon_plugin::Request::MovePlugins(names, index) => self.edit_plugins(|list| list.move_to(&names, index)),
             _ => {}
+        }
+    }
+
+    /// Change the load order and store it; a failure goes to the status line.
+    fn edit_plugins(&mut self, edit: impl FnOnce(&mut moon_core::plugins::PluginList)) {
+        let Some(session) = &mut self.session else { return };
+        if let Err(e) = session.edit_plugins(edit) {
+            self.error(format!("Plugins: {e}"));
         }
     }
 

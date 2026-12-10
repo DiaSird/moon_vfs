@@ -35,6 +35,39 @@ pub(crate) struct Launch {
     pub overlay: Overlay,
     /// State directory for the link backend (the instance directory).
     pub state_dir: PathBuf,
+    /// `plugins.txt` / `loadorder.txt` to put in place while the game runs.
+    pub load_order: Vec<(PathBuf, String)>,
+}
+
+/// Files replaced for the duration of a launch, restored afterwards.
+struct Replaced(Vec<(PathBuf, Option<Vec<u8>>)>);
+
+impl Replaced {
+    /// Write `files`, remembering what was there. The game reads its load order from the
+    /// user's AppData, outside any virtualized directory, so the profile's order is written
+    /// there and the user's own file comes back when the game exits (as MO2 does).
+    fn write(files: Vec<(PathBuf, String)>) -> Result<Self, String> {
+        let mut replaced = Self(Vec::with_capacity(files.len()));
+        for (path, text) in files {
+            replaced.0.push((path.clone(), std::fs::read(&path).ok()));
+            if let Some(dir) = path.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            }
+            std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
+        Ok(replaced)
+    }
+}
+
+impl Drop for Replaced {
+    fn drop(&mut self) {
+        for (path, before) in self.0.drain(..) {
+            let _ = match before {
+                Some(bytes) => std::fs::write(&path, bytes),
+                None => std::fs::remove_file(&path),
+            };
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -106,8 +139,10 @@ impl Jobs {
     pub(crate) fn launch(&mut self, settings: &GuiSettings, launch: Launch) {
         let (choice, link_mode, dll) = (settings.backend, settings.link_mode, settings.usvfs_dll.clone());
         self.spawn("launch", move || {
-            let Launch { title, spec, plan, overlay, state_dir } = launch;
+            let Launch { title, spec, plan, overlay, state_dir, load_order } = launch;
             let result = (|| {
+                // Restored when this closure returns, also on errors.
+                let _load_order = Replaced::write(load_order)?;
                 let mut backend = make_backend(choice, link_mode, dll, &state_dir)?;
                 backend.mount(&plan, &overlay).map_err(|e| e.to_string())?;
                 let run = backend.launch(&spec).and_then(|mut running| running.wait());

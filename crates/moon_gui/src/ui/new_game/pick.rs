@@ -36,7 +36,7 @@ impl Pick {
                 && let Some(dir) = rfd::FileDialog::new().set_title("Game folder").pick_folder()
             {
                 let name = dir.file_name().map_or_else(|| "Game".to_owned(), |n| n.to_string_lossy().into_owned());
-                next = Next::Configure(GameDef::guess(&name, None, &dir), dir, false);
+                next = Next::Configure(Box::new(GameDef::guess(&name, None, &dir)), dir, false);
             }
         });
         if !self.steam_found {
@@ -53,9 +53,9 @@ impl Pick {
                 let sub = known.map_or_else(|| format!("app {}", app.app_id), |g| format!("supported · {}", g.name));
                 if widgets::nav_item(ui, false, &app.name, &sub, None).clicked() {
                     next = match known {
-                        Some(def) => Next::Configure(def.clone(), app.path.clone(), true),
+                        Some(def) => Next::Configure(Box::new(def.clone()), app.path.clone(), true),
                         None => Next::Configure(
-                            GameDef::guess(&app.name, Some(app.app_id), &app.path),
+                            Box::new(GameDef::guess(&app.name, Some(app.app_id), &app.path)),
                             app.path.clone(),
                             false,
                         ),

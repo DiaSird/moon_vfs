@@ -85,6 +85,11 @@ impl Instance {
         Ok(self.store.put(ns::INSTANCE, &self.name, &self.config)?)
     }
 
+    /// The home's store (for per-instance rows such as plugin orders).
+    pub const fn store(&self) -> &moon_store::Store {
+        &self.store
+    }
+
     pub fn name(&self) -> &str {
         &self.name
     }

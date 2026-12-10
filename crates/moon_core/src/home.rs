@@ -36,6 +36,8 @@ pub mod ns {
     pub const INSTANCE: &str = "instance";
     /// Game id -> `GameDef` made in a front end.
     pub const GAME: &str = "game";
+    /// `plugins/<instance>`: profile name -> plugin load order.
+    pub const PLUGINS: &str = "plugins";
     /// Front-end name (`gui`, ...) -> its settings.
     pub const SETTINGS: &str = "settings";
 

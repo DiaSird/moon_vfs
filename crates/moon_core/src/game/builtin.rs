@@ -7,7 +7,7 @@
 //! it, and adding a row is one line. Steam app ids are public store ids; `mo2_names` are the
 //! names MO2 writes as `gameName`, so imported MO2 instances map to the right game.
 
-use super::{ExecutableDef, GameDef};
+use super::{ExecutableDef, GameDef, PluginRules};
 
 /// `(id, name, steam app id, data dir, MO2 names, main executable)`
 type Row = (&'static str, &'static str, u32, &'static str, &'static [&'static str], &'static str);
@@ -37,6 +37,81 @@ pub(super) fn games() -> Vec<GameDef> {
             data_dir: data.into(),
             mo2_names: mo2.iter().map(|&n| n.into()).collect(),
             executables: vec![ExecutableDef { title: name.into(), binary: exe.into() }],
+            plugins: plugin_rules(id),
         })
         .collect()
+}
+
+/// Plugin rules of the built-in games (the same data MO2's game plugins hard-code).
+fn plugin_rules(id: &str) -> Option<PluginRules> {
+    const SKYRIM_SE: &[&str] = &["Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm"];
+    const FALLOUT4: &[&str] = &[
+        "Fallout4.esm",
+        "DLCRobot.esm",
+        "DLCworkshop01.esm",
+        "DLCCoast.esm",
+        "DLCworkshop02.esm",
+        "DLCworkshop03.esm",
+        "DLCNukaWorld.esm",
+        "DLCUltraHighResolution.esm",
+    ];
+    let (primary, star, light, appdata, ccc, record_len): (&[&str], bool, bool, &str, Option<&str>, u8) = match id {
+        "skyrimse" => (SKYRIM_SE, true, true, "Skyrim Special Edition", Some("Skyrim.ccc"), 24),
+        "skyrimvr" => (
+            &["Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm", "SkyrimVR.esm"],
+            true,
+            false,
+            "Skyrim VR",
+            None,
+            24,
+        ),
+        "enderalse" => (
+            &[
+                "Skyrim.esm",
+                "Update.esm",
+                "Dawnguard.esm",
+                "HearthFires.esm",
+                "Dragonborn.esm",
+                "Enderal - Forgotten Stories.esm",
+            ],
+            true,
+            true,
+            "Enderal Special Edition",
+            None,
+            24,
+        ),
+        "skyrim" => (&["Skyrim.esm", "Update.esm"], false, false, "Skyrim", None, 24),
+        "oblivion" => (&["Oblivion.esm"], false, false, "Oblivion", None, 20),
+        "fallout3" => (&["Fallout3.esm"], false, false, "Fallout3", None, 24),
+        "falloutnv" => (&["FalloutNV.esm"], false, false, "FalloutNV", None, 24),
+        "fallout4" => (FALLOUT4, true, true, "Fallout4", Some("Fallout4.ccc"), 24),
+        "fallout4vr" => (&["Fallout4.esm", "Fallout4_VR.esm"], true, false, "Fallout4VR", None, 24),
+        "starfield" => (
+            &[
+                "Starfield.esm",
+                "Constellation.esm",
+                "OldMars.esm",
+                "BlueprintShips-Starfield.esm",
+                "SFBGS003.esm",
+                "SFBGS004.esm",
+                "SFBGS006.esm",
+                "SFBGS007.esm",
+                "SFBGS008.esm",
+            ],
+            true,
+            true,
+            "Starfield",
+            Some("Starfield.ccc"),
+            24,
+        ),
+        _ => return None,
+    };
+    Some(PluginRules {
+        primary: primary.iter().map(|&p| p.into()).collect(),
+        star_format: star,
+        light,
+        appdata: appdata.into(),
+        ccc: ccc.map(Into::into),
+        record_len,
+    })
 }

@@ -31,6 +31,9 @@ use crate::{
 pub const INI_FILE: &str = "ModOrganizer.ini";
 /// MO2's mod list of a profile.
 pub const MODLIST_FILE: &str = "modlist.txt";
+/// MO2's plugin files of a profile (the same formats as the game's).
+const PLUGINS_FILE: &str = "plugins.txt";
+const LOADORDER_FILE: &str = "loadorder.txt";
 const EXE_SECTION: &str = "customExecutables";
 
 /// Create an instance that uses the MO2 instance in `mo2_dir` (the directory holding
@@ -81,6 +84,12 @@ fn import_profiles(instance: &Instance) -> Result<()> {
             continue; // not a profile
         };
         instance.create_profile(&name, modlist_txt::parse(&text))?;
+        // The plugin order of the profile, when the game has plugins.
+        if let Ok(plugins) = std::fs::read_to_string(entry.path().join(PLUGINS_FILE)) {
+            let loadorder = std::fs::read_to_string(entry.path().join(LOADORDER_FILE)).ok();
+            let stored = crate::plugins::txt::parse(&plugins, loadorder.as_deref());
+            instance.store().put(&format!("{}/{}", crate::home::ns::PLUGINS, instance.name()), &name, &stored)?;
+        }
     }
     Ok(())
 }
@@ -116,6 +125,15 @@ pub fn export(instance: &Instance, dest: &Path) -> Result<PathBuf> {
         let profile = instance.load_profile(&name)?;
         std::fs::create_dir_all(&profile.dir).at(&profile.dir)?;
         write_atomic(&profile.dir.join(MODLIST_FILE), &modlist_txt::write(&profile.mods))?;
+        if instance.game.plugins.is_some() {
+            // The plugin order needs the mods scanned: open a session for it.
+            let session = crate::Session::open(instance.clone(), &name)?;
+            for (path, text) in session.load_order_files() {
+                if let Some(file) = path.file_name() {
+                    write_atomic(&profile.dir.join(file), &text)?;
+                }
+            }
+        }
     }
     std::fs::create_dir_all(dest).at(dest)?;
     std::fs::write(&path, ini.to_string()).at(&path)?;

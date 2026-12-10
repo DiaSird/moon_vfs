@@ -72,6 +72,10 @@ pub enum Request {
     OpenPath(std::path::PathBuf),
     /// Select a mod in the grid.
     Select(ModId),
+    /// Enable or disable plugins (`.esp`/`.esm`/`.esl`) by name.
+    SetPluginsEnabled(Vec<String>, bool),
+    /// Move plugins (by name) to an index of the load order.
+    MovePlugins(Vec<String>, usize),
 }
 
 /// What a panel may read, and where it puts its requests.

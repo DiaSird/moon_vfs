@@ -6,6 +6,7 @@
 mod columns;
 mod downloads;
 mod panels;
+mod plugins;
 
 use moon_plugin::{Column, Panel, Plugin};
 
@@ -30,6 +31,7 @@ impl Plugin for Builtin {
 
     fn panels(&self) -> Vec<Box<dyn Panel>> {
         vec![
+            Box::new(plugins::PluginsPanel::default()),
             Box::new(panels::ConflictsPanel),
             Box::new(panels::FilesPanel),
             Box::new(downloads::DownloadsPanel::default()),

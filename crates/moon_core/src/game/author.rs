@@ -33,6 +33,7 @@ impl GameDef {
             data_dir: guess_data_dir(game_dir),
             mo2_names: vec![name.to_owned()],
             executables,
+            plugins: None,
         }
     }
 }

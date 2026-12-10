@@ -169,6 +169,7 @@ impl App {
             plan: session.plan(),
             overlay: session.overlay().clone(),
             state_dir: session.instance.dir().to_path_buf(),
+            load_order: session.load_order_files(),
         };
         self.info(format!("Starting {}…", launch.title));
         self.jobs.launch(&self.settings, launch);

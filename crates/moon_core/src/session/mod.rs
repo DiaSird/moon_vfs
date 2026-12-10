@@ -5,6 +5,7 @@
 //! thousands costs a hash pass over the files, never a disk scan.
 
 mod manage;
+mod plugins;
 
 pub use self::manage::validate_name;
 
@@ -26,6 +27,8 @@ pub struct Session {
     /// `meta.ini` of each mod (separators included: they carry the color).
     metas: FxHashMap<ModId, ModMeta>,
     overwrite: Arc<ModFiles>,
+    /// Plugin load order (Bethesda games), see `plugins`.
+    plugin_state: plugins::PluginState,
     overlay: Overlay,
     /// Mod of each overlay layer, by layer index; the last layer is the overwrite directory.
     layers: Vec<ModId>,
@@ -47,10 +50,12 @@ impl Session {
             scans: FxHashMap::default(),
             metas: FxHashMap::default(),
             overwrite: Arc::default(),
+            plugin_state: plugins::PluginState::default(),
             overlay: Overlay::default(),
             layers: Vec::new(),
             layer_index: FxHashMap::default(),
         };
+        session.load_plugin_state()?;
         session.rescan_all();
         Ok(session)
     }
@@ -73,7 +78,8 @@ impl Session {
     /// # Errors
     /// Fails when `modlist.txt` cannot be written.
     pub fn save(&self) -> Result<()> {
-        self.profile.save()
+        self.profile.save()?;
+        self.save_plugins()
     }
 
     /// Directory of a mod.
@@ -97,6 +103,8 @@ impl Session {
             .unzip();
         let scans = scan_dirs(&dirs);
         self.scans = ids.into_iter().zip(scans).map(|(id, s)| (id, Arc::new(s.unwrap_or_default()))).collect();
+        self.plugin_state.by_mod = self.scans.iter().map(|(&id, files)| (id, plugins::root_plugins(files))).collect();
+        self.plugin_state.base = plugins::dir_plugins(&self.instance.target_dir());
         // One small file per mod: read in parallel, thousands of mods are common.
         let entries: Vec<(ModId, PathBuf)> = self
             .profile
@@ -117,6 +125,7 @@ impl Session {
             let dir = self.mod_dir(&entry.dir_name());
             let files = scan_dir(&dir).unwrap_or_default();
             self.metas.insert(id, ModMeta::read(&dir));
+            self.plugin_state.by_mod.insert(id, plugins::root_plugins(&files));
             self.scans.insert(id, Arc::new(files));
             self.resolve();
         }
@@ -136,6 +145,7 @@ impl Session {
         }
         files.push(&self.overwrite);
         self.overlay = Overlay::resolve(files);
+        self.reconcile_plugins();
     }
 
     pub fn overlay(&self) -> &Overlay {

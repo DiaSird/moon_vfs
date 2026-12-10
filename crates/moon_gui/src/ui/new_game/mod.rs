@@ -34,7 +34,7 @@ enum Step {
 pub(super) enum Next {
     Stay,
     /// Go on with a game at this directory: (definition, is it a known game unchanged).
-    Configure(GameDef, PathBuf, bool),
+    Configure(Box<GameDef>, PathBuf, bool),
     Back,
     Create,
 }
@@ -68,7 +68,7 @@ impl App {
         match next {
             Next::Stay => {}
             Next::Configure(def, dir, known) => {
-                wizard.step = Step::Configure(Box::new(Configure::new(def, dir, known)));
+                wizard.step = Step::Configure(Box::new(Configure::new(*def, dir, known)));
                 wizard.error = None;
             }
             Next::Back => wizard.step = Step::Pick(Pick::load()),

@@ -170,7 +170,7 @@ fn to_game(attrs: &Attrs) -> Option<GameDef> {
     if let Some(short) = text("GameShortName").filter(|s| !s.eq_ignore_ascii_case(name)) {
         mo2_names.push(short.to_owned());
     }
-    Some(GameDef { id, name: name.to_owned(), steam_ids, data_dir, mo2_names, executables })
+    Some(GameDef { id, name: name.to_owned(), steam_ids, data_dir, mo2_names, executables, plugins: None })
 }
 
 /// MO2's data path as ours: relative to the game directory, `/` separated. Other

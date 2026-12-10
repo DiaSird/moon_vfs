@@ -150,6 +150,7 @@ impl Session {
     fn forget(&mut self, id: ModId) {
         self.scans.remove(&id);
         self.metas.remove(&id);
+        self.plugin_state.by_mod.remove(&id);
     }
 }
 
