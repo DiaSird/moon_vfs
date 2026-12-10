@@ -9,7 +9,7 @@
 //! ```text
 //! <exe dir>/.moon_vfs/
 //!   moon_vfs.db         everything the manager writes itself (see below)
-//!   games/*.toml        hand-written game definitions to share (optional, see `game`)
+//!   games.toml          hand-written game definitions to share (optional, see `game`)
 //!   themes/*.toml       hand-written GUI themes (optional)
 //!   instances/<name>/   default base directory of an instance (mods, overwrite, ...)
 //! ```
@@ -96,8 +96,9 @@ impl AppHome {
         self.instances_dir().join(name)
     }
 
-    pub fn games_dir(&self) -> PathBuf {
-        self.root.join("games")
+    /// Hand-written game definitions (optional).
+    pub fn games_file(&self) -> PathBuf {
+        self.root.join("games.toml")
     }
 
     pub fn themes_dir(&self) -> PathBuf {

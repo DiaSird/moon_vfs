@@ -9,6 +9,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+dirs.workspace = true
 moon_overlay.workspace = true
 moon_steam.workspace = true
 moon_store.workspace = true

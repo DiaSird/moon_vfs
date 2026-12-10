@@ -38,7 +38,7 @@ A fast, portable mod manager with a virtual file system, in the spirit of
 ```text
 <exe dir>/.moon_vfs/
   moon_vfs.db       instances, profiles, games made in the GUI, settings (SQLite)
-  games/*.toml      hand-written game definitions to share (optional)
+  games.toml        hand-written game definitions to share (optional)
   themes/*.toml     hand-written themes (optional)
   instances/<name>/ default place of an instance's mods, overwrite and downloads
 ```

@@ -21,6 +21,9 @@ use crate::{
     home::ns,
 };
 
+/// Placeholder for the user's documents directory in a game's data directory.
+const DOCUMENTS: &str = "%DOCUMENTS%";
+
 #[derive(Debug, Clone)]
 pub struct Instance {
     name: String,
@@ -112,8 +115,16 @@ impl Instance {
     }
 
     /// The directory the game reads mods from: what the VFS overlays.
+    ///
+    /// Usually below the game directory; some games read mods from the user's documents
+    /// (`%DOCUMENTS%/...` in the game definition, as in MO2).
     pub fn target_dir(&self) -> PathBuf {
         let data = self.config.data_dir.as_deref().unwrap_or(&self.game.data_dir);
+        if let Some(rest) = data.strip_prefix(DOCUMENTS)
+            && let Some(docs) = dirs::document_dir()
+        {
+            return docs.join(rest.trim_start_matches('/'));
+        }
         if data.is_empty() { self.config.game_dir.clone() } else { self.config.game_dir.join(data) }
     }
 

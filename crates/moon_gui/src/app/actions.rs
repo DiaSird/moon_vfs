@@ -22,6 +22,8 @@ pub(crate) enum Action {
     Run(usize),
     DetectSteam,
     ImportMo2,
+    /// Read game definitions from MO2's game plugins.
+    ImportMo2Games,
     ExportMo2,
     SaveSettings,
 }
@@ -72,6 +74,7 @@ impl App {
             Action::Run(index) => self.run(index),
             Action::DetectSteam => self.detect_steam(),
             Action::ImportMo2 => self.import_mo2(),
+            Action::ImportMo2Games => self.import_mo2_games(),
             Action::ExportMo2 => self.export_mo2(),
             Action::SaveSettings => {
                 if let Err(e) = self.settings.save(&self.home) {
@@ -156,6 +159,19 @@ impl App {
                 self.info(format!("Created: {}", names.join(", ")));
                 self.instances = self.home.instance_names().unwrap_or_default();
             }
+            Err(e) => self.error(e.to_string()),
+        }
+    }
+
+    fn import_mo2_games(&mut self) {
+        let Some(dir) = rfd::FileDialog::new().set_title("MO2 folder (or its plugins folder)").pick_folder() else {
+            return;
+        };
+        let games = mo2::game_plugins::scan(&dir);
+        let count = games.len();
+        match self.games.save_user_games(&self.home, games) {
+            Ok(()) if count == 0 => self.error(format!("No game plugins found in {}", dir.display())),
+            Ok(()) => self.info(format!("Imported {count} games from MO2 plugins")),
             Err(e) => self.error(e.to_string()),
         }
     }

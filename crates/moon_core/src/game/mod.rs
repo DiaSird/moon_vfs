@@ -1,15 +1,22 @@
 //! Supported games.
 //!
-//! A game definition is data, not code: adding a game must not need a new release. Built-in
-//! definitions cover the common games; users add or override games with TOML files in
-//! `<home>/games/*.toml`:
+//! A game definition is data, not code: adding a game must not need a new release. Sources,
+//! each replacing a game with the same id from the ones before:
+//!
+//! 1. `mo2_games.toml`: generated from MO2's basic games plugins (see `mo2::game_plugins` and
+//!    `examples/mo2_games.rs`), compiled into the program;
+//! 2. the hand-written table in `builtin` (MO2's C++ game plugins: the Bethesda games);
+//! 3. `<home>/games.toml`, hand-written, to share;
+//! 4. games made or imported in the GUI (the home's store).
+//!
+//! One file (not a file per game) and the compiled-in tables keep startup to one small read.
 //!
 //! ```toml
 //! [[game]]
 //! id = "mygame"
 //! name = "My Game"
-//! steam_app_id = 123456
-//! data_dir = "Data"          # "" when mods go into the game's root directory
+//! steam_ids = [123456]
+//! data_dir = "Data"          # "" = the game's root; may start with %DOCUMENTS%
 //! mo2_names = ["My Game"]    # MO2's `gameName`, used when importing MO2 instances
 //! executables = [{ title = "My Game", binary = "MyGame.exe" }]
 //! ```
@@ -21,7 +28,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::{IoAt as _, Result, read_toml};
+use crate::error::{Result, read_toml};
 
 /// A program a game ships with, relative to the game directory.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,9 +44,9 @@ pub struct GameDef {
     pub id: String,
     /// Display name.
     pub name: String,
-    /// Used to find the game automatically (see `moon_steam`).
-    #[serde(default)]
-    pub steam_app_id: Option<u32>,
+    /// Steam app ids (editions sold separately have their own); used to find the game.
+    #[serde(default, alias = "steam_app_id", deserialize_with = "one_or_many")]
+    pub steam_ids: Vec<u32>,
     /// Directory below the game root that mods are overlaid onto; empty = the root itself.
     #[serde(default)]
     pub data_dir: String,
@@ -50,12 +57,29 @@ pub struct GameDef {
     pub executables: Vec<ExecutableDef>,
 }
 
-/// The content of a `games/*.toml` file.
-#[derive(Debug, Serialize, Deserialize)]
-struct GameFile {
+/// The content of a games TOML file.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct GameFile {
     #[serde(default)]
-    game: Vec<GameDef>,
+    pub game: Vec<GameDef>,
 }
+
+/// Accept `steam_app_id = 1` (one id, older files) as well as `steam_ids = [1, 2]`.
+fn one_or_many<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Vec<u32>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum OneOrMany {
+        One(u32),
+        Many(Vec<u32>),
+    }
+    Ok(match OneOrMany::deserialize(d)? {
+        OneOrMany::One(id) => vec![id],
+        OneOrMany::Many(ids) => ids,
+    })
+}
+
+/// Games generated from MO2's basic games plugins.
+const MO2_GAMES: &str = include_str!("mo2_games.toml");
 
 /// All known games: built-in ones, then user files (a user definition with a built-in id
 /// replaces it, so a wrong built-in can be fixed without waiting for a release).
@@ -66,7 +90,10 @@ pub struct GameRegistry {
 
 impl Default for GameRegistry {
     fn default() -> Self {
-        Self { games: builtin::games() }
+        // The embedded file is checked by a test; a parse error here cannot happen at run time.
+        let mut registry = Self { games: toml::from_str::<GameFile>(MO2_GAMES).unwrap_or_default().game };
+        builtin::games().into_iter().for_each(|g| registry.insert(g));
+        registry
     }
 }
 
@@ -78,7 +105,7 @@ impl GameRegistry {
     /// Fails on an unreadable or invalid file: a silently ignored typo would make a game
     /// "disappear" with no hint why.
     pub fn load(home: &crate::AppHome) -> Result<Self> {
-        let mut registry = Self::from_dir(&home.games_dir())?;
+        let mut registry = Self::from_file(&home.games_file())?;
         let store = home.store();
         for id in store.keys(crate::home::ns::GAME)? {
             if let Some(game) = store.get(crate::home::ns::GAME, &id)? {
@@ -88,22 +115,14 @@ impl GameRegistry {
         Ok(registry)
     }
 
-    /// Built-in games plus every `*.toml` in `dir` (a missing directory is fine).
+    /// Built-in games plus the games of a TOML file (a missing file is fine).
     ///
     /// # Errors
     /// See [`Self::load`].
-    pub fn from_dir(dir: &Path) -> Result<Self> {
+    pub fn from_file(file: &Path) -> Result<Self> {
         let mut registry = Self::default();
-        let entries = match std::fs::read_dir(dir) {
-            Ok(entries) => entries,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(registry),
-            Err(e) => return Err(e).at(dir),
-        };
-        let mut files: Vec<_> = entries.filter_map(|e| e.ok()).map(|e| e.path()).collect();
-        files.retain(|p| p.extension().is_some_and(|x| x == "toml"));
-        files.sort(); // deterministic override order
-        for file in files {
-            let parsed: GameFile = read_toml(&file)?;
+        if file.is_file() {
+            let parsed: GameFile = read_toml(file)?;
             parsed.game.into_iter().for_each(|g| registry.insert(g));
         }
         Ok(registry)
@@ -132,7 +151,12 @@ impl GameRegistry {
 
     /// Games installed through Steam, with their install directories.
     pub fn detect_steam(&self, steam: &moon_steam::Steam) -> Vec<(&GameDef, moon_steam::AppInstall)> {
-        self.games.iter().filter_map(|g| Some((g, steam.find_app(g.steam_app_id?)?))).collect()
+        self.games.iter().filter_map(|g| Some((g, g.steam_ids.iter().find_map(|&id| steam.find_app(id))?))).collect()
+    }
+
+    /// The game a Steam app belongs to.
+    pub fn by_steam_id(&self, app_id: u32) -> Option<&GameDef> {
+        self.games.iter().find(|g| g.steam_ids.contains(&app_id))
     }
 }
 
@@ -141,14 +165,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn embedded_mo2_games_parse() {
+        let file: GameFile = toml::from_str(MO2_GAMES).unwrap();
+        assert!(file.game.len() > 50);
+        let reg = GameRegistry::default();
+        assert_eq!(reg.by_steam_id(413_150).unwrap().data_dir, "mods"); // Stardew Valley
+        assert_eq!(reg.get("skyrimse").unwrap().data_dir, "Data"); // the hand table wins
+    }
+
+    #[test]
     fn user_file_overrides_builtin() {
         let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("games.toml");
         std::fs::write(
-            dir.path().join("a.toml"),
-            "[[game]]\nid = \"skyrimse\"\nname = \"Custom\"\n\n[[game]]\nid = \"new\"\nname = \"New\"\n",
+            &file,
+            "[[game]]\nid = \"skyrimse\"\nname = \"Custom\"\nsteam_app_id = 1\n\n[[game]]\nid = \"new\"\nname = \"New\"\n",
         )
         .unwrap();
-        let reg = GameRegistry::from_dir(dir.path()).unwrap();
+        let reg = GameRegistry::from_file(&file).unwrap();
+        assert_eq!(reg.get("skyrimse").unwrap().steam_ids, [1]);
         assert_eq!(reg.get("skyrimse").unwrap().name, "Custom");
         assert!(reg.get("new").is_some());
         assert_eq!(reg.by_mo2_name("Fallout 4").unwrap().id, "fallout4");

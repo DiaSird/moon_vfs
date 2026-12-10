@@ -1,5 +1,8 @@
 //! Built-in game definitions.
 //!
+//! The games MO2 supports with C++ plugins (the Bethesda games); the others come from MO2's
+//! basic games plugins (`mo2_games.toml`).
+//!
 //! Kept as a compact table instead of a TOML file embedded at build time: the compiler checks
 //! it, and adding a row is one line. Steam app ids are public store ids; `mo2_names` are the
 //! names MO2 writes as `gameName`, so imported MO2 instances map to the right game.
@@ -22,9 +25,6 @@ const GAMES: &[Row] = &[
     ("fallout4",     "Fallout 4",              377_160,   "Data", &["Fallout 4"],              "Fallout4.exe"),
     ("fallout4vr",   "Fallout 4 VR",           611_660,   "Data", &["Fallout 4 VR"],           "Fallout4VR.exe"),
     ("starfield",    "Starfield",              1_716_740, "Data", &["Starfield"],              "Starfield.exe"),
-    ("cyberpunk2077", "Cyberpunk 2077",        1_091_500, "",     &["Cyberpunk 2077"],         "bin/x64/Cyberpunk2077.exe"),
-    ("baldursgate3", "Baldur's Gate 3",        1_086_940, "",     &["Baldur's Gate 3"],        "bin/bg3.exe"),
-    ("stardewvalley", "Stardew Valley",        413_150,   "",     &["Stardew Valley"],         "Stardew Valley.exe"),
 ];
 
 pub(super) fn games() -> Vec<GameDef> {
@@ -33,7 +33,7 @@ pub(super) fn games() -> Vec<GameDef> {
         .map(|&(id, name, app, data, mo2, exe)| GameDef {
             id: id.into(),
             name: name.into(),
-            steam_app_id: Some(app),
+            steam_ids: vec![app],
             data_dir: data.into(),
             mo2_names: mo2.iter().map(|&n| n.into()).collect(),
             executables: vec![ExecutableDef { title: name.into(), binary: exe.into() }],

@@ -14,6 +14,7 @@
 //! * **export** writes a `ModOrganizer.ini` that points MO2 at this instance's directories and
 //!   a `modlist.txt` for each profile.
 
+pub mod game_plugins;
 pub mod ini;
 pub mod modlist_txt;
 

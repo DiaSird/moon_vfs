@@ -29,7 +29,7 @@ impl GameDef {
         Self {
             id: slug(name),
             name: name.to_owned(),
-            steam_app_id,
+            steam_ids: steam_app_id.into_iter().collect(),
             data_dir: guess_data_dir(game_dir),
             mo2_names: vec![name.to_owned()],
             executables,
@@ -43,8 +43,16 @@ impl GameRegistry {
     /// # Errors
     /// Fails on a store error.
     pub fn save_user_game(&mut self, home: &AppHome, game: GameDef) -> Result<()> {
-        home.store().put(ns::GAME, &game.id, &game)?;
-        self.insert(game);
+        self.save_user_games(home, vec![game])
+    }
+
+    /// Store several definitions in one transaction (one disk sync for a whole import).
+    ///
+    /// # Errors
+    /// Fails on a store error; then none is stored.
+    pub fn save_user_games(&mut self, home: &AppHome, games: Vec<GameDef>) -> Result<()> {
+        home.store().batch(|b| games.iter().try_for_each(|g| b.put(ns::GAME, &g.id, g)))?;
+        games.into_iter().for_each(|g| self.insert(g));
         Ok(())
     }
 }

@@ -49,7 +49,7 @@ impl Pick {
             self.apps.iter().filter(|a| needle.is_empty() || a.name.to_lowercase().contains(&needle)).collect();
         ScrollArea::vertical().auto_shrink(false).show_rows(ui, ROW_H, shown.len(), |ui, range| {
             for app in &shown[range] {
-                let known = games.all().iter().find(|g| g.steam_app_id == Some(app.app_id));
+                let known = games.by_steam_id(app.app_id);
                 let sub = known.map_or_else(|| format!("app {}", app.app_id), |g| format!("supported · {}", g.name));
                 if widgets::nav_item(ui, false, &app.name, &sub, None).clicked() {
                     next = match known {

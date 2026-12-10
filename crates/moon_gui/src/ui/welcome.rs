@@ -40,6 +40,9 @@ impl App {
                 if ui.add(Button::new("Import MO2…")).clicked() {
                     self.actions.push(Action::ImportMo2);
                 }
+                if ui.add(Button::new("Import MO2 game plugins…")).clicked() {
+                    self.actions.push(Action::ImportMo2Games);
+                }
             });
         });
     }
