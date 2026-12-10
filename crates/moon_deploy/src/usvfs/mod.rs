@@ -83,7 +83,8 @@ impl Backend for UsvfsBackend {
         }
         if let Some(overwrite) = &plan.overwrite {
             // Created on first launch, not with the instance: the user picks where data goes.
-            std::fs::create_dir_all(overwrite).map_err(|source| crate::error::Error::Io { path: overwrite.clone(), source })?;
+            std::fs::create_dir_all(overwrite)
+                .map_err(|source| crate::error::Error::Io { path: overwrite.clone(), source })?;
             self.link(overwrite, &plan.target, LINKFLAG_RECURSIVE | LINKFLAG_CREATETARGET)?;
         }
         Ok(())

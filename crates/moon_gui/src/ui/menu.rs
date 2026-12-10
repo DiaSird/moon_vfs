@@ -65,6 +65,23 @@ impl App {
             self.actions.push(Action::Rescan);
             ui.close();
         }
+        if self.session.is_some() {
+            use crate::ui::dialogs::{Dialog, Then};
+            for (label, title, then) in [
+                ("Create empty mod…", "New mod", Then::NewMod(None)),
+                ("Create separator…", "New separator", Then::NewSeparator(None)),
+            ] {
+                if ui.button(label).clicked() {
+                    self.dialog = Some(Dialog::Prompt { title, text: String::new(), then });
+                    ui.close();
+                }
+            }
+            if ui.button("Profiles…").clicked() {
+                self.dialog = Some(Dialog::Profiles { selected: None });
+                ui.close();
+            }
+            ui.separator();
+        }
         if ui.button("Add game…").clicked() {
             self.new_game = Some(NewGame::start());
             ui.close();

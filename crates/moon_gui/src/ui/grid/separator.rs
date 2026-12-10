@@ -8,9 +8,19 @@ use moon_core::ModEntry;
 use crate::app::Action;
 
 /// Paint the band over `band` and handle the arrow; `open`: the group is expanded.
-pub(super) fn show(ui: &mut Ui, band: Rect, entry: &ModEntry, open: bool) -> Option<Action> {
+/// `color`: the separator's color from `meta.ini` (MO2 compatible), else the theme accent.
+pub(super) fn show(ui: &mut Ui, band: Rect, entry: &ModEntry, open: bool, color: Option<[u8; 3]>) -> Option<Action> {
     let p = Palette::get(ui.ctx());
-    ui.painter().rect_filled(band.shrink2(vec2(2.0, 1.0)), 5, p.accent.gamma_multiply(0.22));
+    let (fill, text_color) = match color {
+        // A user color is painted solid, as MO2 does, with text that stays readable on it.
+        Some([r, g, b]) => {
+            let luma = 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
+            let text = if luma > 140.0 { egui::Color32::from_gray(20) } else { egui::Color32::WHITE };
+            (egui::Color32::from_rgb(r, g, b).gamma_multiply(0.9), text)
+        }
+        None => (p.accent.gamma_multiply(0.22), p.text),
+    };
+    ui.painter().rect_filled(band.shrink2(vec2(2.0, 1.0)), 5, fill);
 
     let arrow = Rect::from_min_size(band.min, vec2(22.0, band.height()));
     let resp = ui.interact(arrow, ui.scope_id().with(("sep_arrow", entry.id)), Sense::click());
@@ -20,13 +30,13 @@ pub(super) fn show(ui: &mut Ui, band: Rect, entry: &ModEntry, open: bool) -> Opt
     let (sin, cos) = angle.sin_cos();
     let c = arrow.center();
     let rot = |x: f32, y: f32| c + vec2(x * cos - y * sin, x * sin + y * cos);
-    let color = if resp.hovered() { p.text } else { p.text2 };
-    ui.painter().add(Shape::line(vec![rot(-2.5, -4.0), rot(3.0, 0.0), rot(-2.5, 4.0)], Stroke::new(1.6, color)));
+    let arrow_color = text_color.gamma_multiply(if resp.hovered() { 1.0 } else { 0.7 });
+    ui.painter().add(Shape::line(vec![rot(-2.5, -4.0), rot(3.0, 0.0), rot(-2.5, 4.0)], Stroke::new(1.6, arrow_color)));
 
     let font = TextStyle::Body.resolve(ui.style());
-    let text = ui.painter().layout_no_wrap(entry.name.clone(), font, p.text);
+    let text = ui.painter().layout_no_wrap(entry.name.clone(), font, text_color);
     let pos = Align2::CENTER_CENTER.anchor_size(band.center(), text.size()).min;
-    ui.painter().with_clip_rect(band.shrink2(vec2(24.0, 0.0))).galley(pos, text, p.text);
+    ui.painter().with_clip_rect(band.shrink2(vec2(24.0, 0.0))).galley(pos, text, text_color);
 
     resp.clicked().then_some(Action::ToggleCollapsed(entry.id))
 }

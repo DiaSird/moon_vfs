@@ -86,6 +86,11 @@ impl ModList {
         self.entries[..at].iter().rev().find(|e| e.kind == ModKind::Separator).map(|e| e.id)
     }
 
+    /// Remove `ids` from the list; returns how many were removed.
+    pub fn remove(&mut self, ids: &[ModId]) -> usize {
+        self.take(ids).map_or(0, |taken| taken.len())
+    }
+
     /// Remove `ids` from the list and return them in list order. `None` if none was found.
     fn take(&mut self, ids: &[ModId]) -> Option<Vec<ModEntry>> {
         // A set: "select all + drag" moves thousands of ids through a list of thousands.

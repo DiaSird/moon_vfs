@@ -26,6 +26,9 @@ impl App {
                     }
                 }
             });
+            if ui.add(Button::new("⚙").small().ghost()).on_hover_text("Manage profiles").clicked() {
+                self.actions.push(Action::Open(crate::ui::dialogs::Dialog::Profiles { selected: None }));
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let active = session.mods().active_layers().count();
                 ui.label(RichText::new(active.to_string()).size(20.0).monospace().color(p.text));

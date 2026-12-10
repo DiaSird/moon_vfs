@@ -42,6 +42,21 @@ impl Ini {
         entries.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)).map(|(_, raw)| decode(raw))
     }
 
+    /// The value as written, without decoding (for QSettings types such as `@Variant`).
+    pub fn get_raw(&self, section: &str, key: &str) -> Option<&str> {
+        let (_, entries) = self.sections.iter().find(|(name, _)| name == section)?;
+        entries.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)).map(|(_, raw)| raw.as_str())
+    }
+
+    /// Set an already encoded value.
+    pub fn set_raw(&mut self, section: &str, key: &str, raw: String) {
+        let entries = self.section_mut(section);
+        match entries.iter_mut().find(|(k, _)| k.eq_ignore_ascii_case(key)) {
+            Some(entry) => entry.1 = raw,
+            None => entries.push((key.to_owned(), raw)),
+        }
+    }
+
     /// Set a value, encoding it (see [`encode`]); replaces an existing key in place.
     pub fn set(&mut self, section: &str, key: &str, value: &str) {
         let raw = encode(value);

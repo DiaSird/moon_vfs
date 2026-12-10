@@ -77,6 +77,7 @@ mod tests {
         let home = AppHome::open(tmp.path()).unwrap();
         let config = InstanceConfig::new("skyrimse", tmp.path().join("game"));
         let instance = Instance::create(&home, &GameRegistry::default(), "I", config).unwrap();
+        assert_eq!(instance.config.selected_profile, "Default");
         for dir in ["a", "Group_separator"] {
             std::fs::create_dir_all(instance.mods_dir().join(dir)).unwrap();
         }
@@ -91,5 +92,13 @@ mod tests {
         assert_eq!(view(&loaded.mods), view(&mods));
         assert_eq!(instance.profile_names().unwrap(), ["Default", "P"]);
         assert_eq!(home.instance_names().unwrap(), ["I"]);
+
+        let mut instance = instance;
+        instance.copy_profile("P", "Q").unwrap();
+        assert!(instance.copy_profile("P", "Q").is_err());
+        instance.rename_profile("Default", "Main").unwrap();
+        assert_eq!(instance.config.selected_profile, "Main");
+        instance.remove_profile("Q").unwrap();
+        assert_eq!(instance.profile_names().unwrap(), ["Main", "P"]);
     }
 }

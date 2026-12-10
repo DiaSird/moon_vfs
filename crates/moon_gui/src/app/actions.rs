@@ -26,6 +26,10 @@ pub(crate) enum Action {
     ImportMo2Games,
     ExportMo2,
     SaveSettings,
+    /// Mod and profile management (see `manage`).
+    Manage(super::Manage),
+    /// Show a dialog.
+    Open(crate::ui::dialogs::Dialog),
 }
 
 impl App {
@@ -76,6 +80,8 @@ impl App {
             Action::ImportMo2 => self.import_mo2(),
             Action::ImportMo2Games => self.import_mo2_games(),
             Action::ExportMo2 => self.export_mo2(),
+            Action::Manage(request) => self.manage(request),
+            Action::Open(dialog) => self.dialog = Some(dialog),
             Action::SaveSettings => {
                 if let Err(e) = self.settings.save(&self.home) {
                     self.error(e);

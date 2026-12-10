@@ -118,7 +118,13 @@ impl Row<'_> {
 
         if separator {
             let band = Rect::from_min_max(rect.min, pos2(band_end, rect.bottom()));
-            out.action = out.action.or(super::separator::show(ui, band, entry, !row_ctx.collapsed));
+            out.action = out.action.or(super::separator::show(
+                ui,
+                band,
+                entry,
+                !row_ctx.collapsed,
+                self.session.meta(id).and_then(|m| m.color),
+            ));
         }
         resp.context_menu(|ui| menu(ui, self.session, selection, id, &mut out));
         out
@@ -137,20 +143,86 @@ fn to_action(action: RowAction, selection: &Selection) -> Action {
     }
 }
 
+/// A menu entry that sets the menu's result.
+fn act(ui: &mut Ui, slot: &mut Option<Action>, label: &str, action: Action) {
+    if ui.button(label).clicked() {
+        *slot = Some(action);
+        ui.close();
+    }
+}
+
+/// Separator colors offered in the menu (MO2 lets any color be picked; these cover the usual
+/// "group by kind" uses and look right on the glass themes).
+const SEPARATOR_COLORS: [[u8; 3]; 8] = [
+    [0xff, 0xf5, 0x7a],
+    [0xf0, 0xa0, 0x40],
+    [0xe0, 0x5a, 0x5a],
+    [0xc0, 0x6e, 0xd8],
+    [0x5a, 0x8e, 0xe8],
+    [0x4c, 0xb8, 0xc4],
+    [0x5c, 0xc0, 0x6c],
+    [0xe8, 0xe8, 0xe8],
+];
+
+/// The row's context menu, laid out like MO2's: create, edit, enable, open.
 fn menu(ui: &mut Ui, session: &Session, selection: &Selection, id: moon_core::ModId, out: &mut RowOut) {
+    use moon_core::Side;
+
+    use crate::{
+        app::Manage,
+        ui::dialogs::{Dialog, Then},
+    };
     let ids = if selection.contains(id) { selection.ids().to_vec() } else { vec![id] };
-    if ui.button("Enable").clicked() {
-        out.action = Some(Action::SetEnabled(ids.clone(), true));
-        ui.close();
+    let Some(entry) = session.mods().get(id) else { return };
+    let slot = &mut out.action;
+    let prompt = |title, text: String, then| Action::Open(Dialog::Prompt { title, text, then });
+
+    act(ui, slot, "Create empty mod above", prompt("New mod", String::new(), Then::NewMod(Some((id, Side::Before)))));
+    act(
+        ui,
+        slot,
+        "Create separator above",
+        prompt("New separator", String::new(), Then::NewSeparator(Some((id, Side::Before)))),
+    );
+    ui.separator();
+    if entry.kind != moon_core::ModKind::Foreign {
+        act(ui, slot, "Rename…", prompt("Rename", entry.name.clone(), Then::Rename(id)));
+        let what = if ids.len() == 1 { format!("`{}`", entry.name) } else { format!("{} mods", ids.len()) };
+        act(
+            ui,
+            slot,
+            "Remove…",
+            Action::Open(Dialog::Confirm {
+                title: "Remove mods",
+                message: format!("Move {what} to the recycle bin?"),
+                then: Manage::Remove(ids.clone()),
+            }),
+        );
     }
-    if ui.button("Disable").clicked() {
-        out.action = Some(Action::SetEnabled(ids, false));
-        ui.close();
+    if entry.kind == moon_core::ModKind::Separator {
+        ui.menu_button("Color", |ui| {
+            ui.horizontal(|ui| {
+                for rgb in SEPARATOR_COLORS {
+                    let [r, g, b] = rgb;
+                    let (rect, resp) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), Sense::click());
+                    ui.painter().rect_filled(rect, 4, egui::Color32::from_rgb(r, g, b));
+                    if resp.clicked() {
+                        *slot = Some(Action::Manage(Manage::SetColor(id, Some(rgb))));
+                        ui.close();
+                    }
+                }
+            });
+            if ui.button("Reset").clicked() {
+                *slot = Some(Action::Manage(Manage::SetColor(id, None)));
+                ui.close();
+            }
+        });
     }
-    if let Some(entry) = session.mods().get(id)
-        && ui.button("Open folder").clicked()
-    {
-        let _ = open::that_detached(session.mod_dir(&entry.dir_name()));
-        ui.close();
-    }
+    ui.separator();
+    act(ui, slot, "Enable selected", Action::SetEnabled(ids.clone(), true));
+    act(ui, slot, "Disable selected", Action::SetEnabled(ids, false));
+    act(ui, slot, "Enable all visible", Action::Manage(Manage::SetAllVisible(true)));
+    act(ui, slot, "Disable all visible", Action::Manage(Manage::SetAllVisible(false)));
+    ui.separator();
+    act(ui, slot, "Open in explorer", Action::Manage(Manage::OpenPath(session.mod_dir(&entry.dir_name()))));
 }

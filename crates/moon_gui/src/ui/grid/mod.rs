@@ -37,6 +37,11 @@ pub(crate) struct RowsCache {
 }
 
 impl RowsCache {
+    /// The visible rows' mods, in display order.
+    pub(crate) fn visible_ids(&self) -> &[ModId] {
+        &self.ids
+    }
+
     /// Mark the cache stale after an edit of the list.
     pub(crate) fn invalidate(&mut self) {
         self.generation = self.generation.wrapping_add(1);

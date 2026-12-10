@@ -2,6 +2,7 @@
 //! filter) on the left, the run pane with tabs on the right; a status bar. Without an open
 //! instance the mod pane shows the welcome screen instead.
 
+pub(crate) mod dialogs;
 pub(crate) mod grid;
 mod menu;
 mod mod_pane;
@@ -37,6 +38,7 @@ impl App {
         });
         self.new_game_window();
         self.settings_window();
+        self.dialog_window();
     }
 
     fn grid(&mut self, ui: &mut Ui) {

@@ -7,6 +7,7 @@
 
 mod actions;
 mod display;
+mod manage;
 
 use std::time::{Duration, Instant};
 
@@ -15,7 +16,7 @@ use moon_core::{AppHome, GameRegistry, ModId, Session};
 use moon_grid::{DropTarget, Selection};
 use moon_plugin::Registry;
 
-pub(crate) use self::actions::Action;
+pub(crate) use self::{actions::Action, manage::Manage};
 use crate::{jobs::Jobs, settings::GuiSettings, ui::new_game::NewGame};
 
 /// A message in the status bar.
@@ -53,6 +54,8 @@ pub(crate) struct App {
     pub status: Option<Status>,
     pub new_game: Option<NewGame>,
     pub show_settings: bool,
+    /// The open dialog, if any.
+    pub dialog: Option<crate::ui::dialogs::Dialog>,
     /// Theme names for the settings window, read when it opens.
     pub theme_names: Vec<String>,
     pub side_tab: usize,
@@ -94,6 +97,7 @@ impl App {
             status: None,
             new_game: None,
             show_settings: false,
+            dialog: None,
             theme_names: Vec::new(),
             side_tab: 0,
             run_index: 0,

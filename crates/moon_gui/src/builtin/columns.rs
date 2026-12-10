@@ -1,4 +1,4 @@
-//! The built-in grid columns: enabled, name, conflicts, files, priority.
+//! The built-in grid columns: enabled, name, conflicts, files, priority, version.
 //!
 //! Drawn with the painter instead of stock egui widgets, so the grid looks like part of the
 //! glass UI, and animated (check fill, collapse arrow) so state changes read as motion.
@@ -212,6 +212,41 @@ impl Column for Priority {
     fn cell(&self, ui: &mut Ui, row: &RowCtx<'_>) -> Option<RowAction> {
         right_aligned(ui, &row.priority.to_string(), Palette::get(ui.ctx()).text3);
         None
+    }
+}
+
+/// The mod's version from `meta.ini`, as MO2's version column.
+#[derive(Debug)]
+pub(super) struct Version;
+
+impl Column for Version {
+    fn id(&self) -> &'static str {
+        "version"
+    }
+
+    fn title(&self) -> &str {
+        "Version"
+    }
+
+    fn width(&self) -> f32 {
+        90.0
+    }
+
+    fn cell(&self, ui: &mut Ui, row: &RowCtx<'_>) -> Option<RowAction> {
+        let version = row.session.meta(row.entry.id).map_or("", |m| m.version.as_str());
+        if !version.is_empty() {
+            let p = Palette::get(ui.ctx());
+            ui.add(egui::Label::new(egui::RichText::new(version).small().color(p.ok)).selectable(false).truncate());
+        }
+        None
+    }
+
+    fn sortable(&self) -> bool {
+        true
+    }
+
+    fn sort_value(&self, row: &RowCtx<'_>) -> Option<SortValue> {
+        row.session.meta(row.entry.id).map(|m| SortValue::Text(m.version.clone()))
     }
 }
 

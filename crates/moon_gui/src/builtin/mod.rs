@@ -23,6 +23,7 @@ impl Plugin for Builtin {
             Box::new(columns::Conflicts),
             Box::new(columns::Files),
             Box::new(columns::Priority),
+            Box::new(columns::Version),
         ]
     }
 

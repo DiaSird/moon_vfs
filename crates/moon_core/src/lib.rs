@@ -16,6 +16,7 @@ pub mod home;
 pub mod instance;
 pub mod mo2;
 pub mod mod_list;
+pub mod mod_meta;
 pub mod session;
 
 pub use self::{
@@ -24,5 +25,6 @@ pub use self::{
     home::AppHome,
     instance::{Instance, InstanceConfig, Profile},
     mod_list::{ModEntry, ModId, ModKind, ModList, Side},
+    mod_meta::ModMeta,
     session::Session,
 };

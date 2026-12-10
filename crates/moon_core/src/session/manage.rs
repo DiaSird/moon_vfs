@@ -1,0 +1,171 @@
+//! Editing mods on disk: create, add separators, rename, remove, edit `meta.ini`.
+//!
+//! Every operation changes the directory first and the list second, then saves the list: if
+//! the disk part fails, the list still matches the disk.
+
+use crate::{
+    ModId, ModKind, ModMeta, Session, Side,
+    error::{Error, IoAt as _, Result},
+    mod_list::SEPARATOR_SUFFIX,
+};
+
+/// Characters Windows refuses in file names; refused everywhere so instances stay portable.
+const FORBIDDEN: &[char] = &['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
+
+/// Check a mod name typed by the user.
+///
+/// # Errors
+/// Empty names, names Windows cannot store, and `.`/`..`.
+pub fn validate_name(name: &str) -> Result<&str> {
+    let name = name.trim();
+    if name.is_empty() || name == "." || name == ".." || name.ends_with('.') {
+        return Err(Error::Invalid(format!("`{name}` is not a valid name")));
+    }
+    if let Some(c) = name.chars().find(|c| FORBIDDEN.contains(c) || c.is_control()) {
+        return Err(Error::Invalid(format!("a name cannot contain `{c}`")));
+    }
+    Ok(name)
+}
+
+impl Session {
+    /// Create an empty mod (disabled) next to `near`, or with the highest priority.
+    ///
+    /// # Errors
+    /// Fails on an invalid or taken name, or when the directory cannot be created.
+    pub fn create_mod(&mut self, name: &str, near: Option<(ModId, Side)>) -> Result<ModId> {
+        self.add_dir(name, ModKind::Regular, near)
+    }
+
+    /// Create a separator next to `near`, or with the highest priority.
+    ///
+    /// # Errors
+    /// See [`Self::create_mod`].
+    pub fn create_separator(&mut self, name: &str, near: Option<(ModId, Side)>) -> Result<ModId> {
+        self.add_dir(name, ModKind::Separator, near)
+    }
+
+    fn add_dir(&mut self, name: &str, kind: ModKind, near: Option<(ModId, Side)>) -> Result<ModId> {
+        let name = validate_name(name)?;
+        let dir_name = if kind == ModKind::Separator { format!("{name}{SEPARATOR_SUFFIX}") } else { name.to_owned() };
+        let dir = self.mod_dir(&dir_name);
+        if dir.exists() || self.mods().find(&dir_name).is_some() {
+            return Err(Error::Invalid(format!("`{name}` already exists")));
+        }
+        std::fs::create_dir_all(&dir).at(&dir)?;
+        let id = self.edit(|list| {
+            let id = list.push(name, false, kind);
+            if let Some((target, side)) = near {
+                list.move_relative(&[id], target, side);
+            }
+            id
+        });
+        self.rescan(id);
+        self.save()?;
+        Ok(id)
+    }
+
+    /// Rename a mod or separator (its directory, and the list entry).
+    ///
+    /// # Errors
+    /// Fails on an invalid or taken name, or when the directory cannot be renamed.
+    pub fn rename_mod(&mut self, id: ModId, new_name: &str) -> Result<()> {
+        let new_name = validate_name(new_name)?;
+        let Some(entry) = self.mods().get(id) else { return Ok(()) };
+        if entry.kind == ModKind::Foreign {
+            return Err(Error::Invalid("this entry is not a mod directory".into()));
+        }
+        let suffix = if entry.kind == ModKind::Separator { SEPARATOR_SUFFIX } else { "" };
+        let from = self.mod_dir(&entry.dir_name());
+        let to = self.mod_dir(&format!("{new_name}{suffix}"));
+        // A case-only rename is the same directory on Windows: allowed, `rename` handles it.
+        if to.exists() && !from.to_string_lossy().eq_ignore_ascii_case(&to.to_string_lossy()) {
+            return Err(Error::Invalid(format!("`{new_name}` already exists")));
+        }
+        std::fs::rename(&from, &to).at(&from)?;
+        self.edit(|list| {
+            if let Some(entry) = list.get_mut(id) {
+                new_name.clone_into(&mut entry.name);
+            }
+        });
+        self.save()
+    }
+
+    /// Move mod directories to the recycle bin and drop them from the list. Returns how many
+    /// were removed. The recycle bin (not a hard delete) because a mod may hold hours of work.
+    ///
+    /// # Errors
+    /// Fails when a directory cannot be moved to the recycle bin; the mods before it are
+    /// removed, the rest stay.
+    pub fn remove_mods(&mut self, ids: &[ModId]) -> Result<usize> {
+        let mut removed = Vec::with_capacity(ids.len());
+        let mut result = Ok(());
+        for &id in ids {
+            let Some(entry) = self.mods().get(id) else { continue };
+            if entry.kind == ModKind::Foreign {
+                continue;
+            }
+            let dir = self.mod_dir(&entry.dir_name());
+            if dir.exists()
+                && let Err(e) = trash::delete(&dir)
+            {
+                result = Err(Error::Invalid(format!("{}: cannot move to the recycle bin: {e}", dir.display())));
+                break;
+            }
+            removed.push(id);
+        }
+        let count = self.edit(|list| list.remove(&removed));
+        for id in &removed {
+            self.forget(*id);
+        }
+        self.save()?;
+        result.map(|()| count)
+    }
+
+    /// Write a mod's `meta.ini` and keep the new values.
+    ///
+    /// # Errors
+    /// Fails when the file cannot be written.
+    pub fn set_meta(&mut self, id: ModId, meta: ModMeta) -> Result<()> {
+        let Some(entry) = self.mods().get(id) else { return Ok(()) };
+        meta.write(&self.mod_dir(&entry.dir_name()))?;
+        self.metas.insert(id, meta);
+        Ok(())
+    }
+
+    fn forget(&mut self, id: ModId) {
+        self.scans.remove(&id);
+        self.metas.remove(&id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{AppHome, GameRegistry, Instance, InstanceConfig, ModKind, Session, Side};
+
+    #[test]
+    fn create_rename_and_place() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = AppHome::open(tmp.path().join("h")).unwrap();
+        let mut config = InstanceConfig::new("skyrimse", tmp.path().join("game"));
+        config.base_dir = Some(tmp.path().join("data"));
+        let instance = Instance::create(&home, &GameRegistry::default(), "I", config).unwrap();
+        let mut s = Session::open(instance, "Default").unwrap();
+
+        let a = s.create_mod("A", None).unwrap();
+        let sep = s.create_separator("Group", Some((a, Side::Before))).unwrap();
+        assert!(s.mod_dir("Group_separator").is_dir());
+        assert_eq!(s.mods().entries()[0].kind, ModKind::Separator);
+        assert!(s.create_mod("A", None).is_err());
+        assert!(s.create_mod("bad/name", None).is_err());
+
+        s.rename_mod(a, "B").unwrap();
+        assert!(s.mod_dir("B").is_dir() && !s.mod_dir("A").exists());
+        s.rename_mod(sep, "G2").unwrap();
+        assert!(s.mod_dir("G2_separator").is_dir());
+
+        // Reopening finds the same list.
+        let names: Vec<_> = s.mods().entries().iter().map(|e| e.name.clone()).collect();
+        let reopened = Session::open(s.instance.clone(), "Default").unwrap();
+        assert_eq!(reopened.mods().entries().iter().map(|e| e.name.clone()).collect::<Vec<_>>(), names);
+    }
+}

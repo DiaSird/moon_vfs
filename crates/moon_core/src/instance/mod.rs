@@ -170,6 +170,51 @@ impl Instance {
         Ok(profile)
     }
 
+    /// Copy a profile under a new name.
+    ///
+    /// # Errors
+    /// Fails when the source does not exist, the name is invalid or taken, or on a store error.
+    pub fn copy_profile(&self, from: &str, to: &str) -> Result<Profile> {
+        let to = crate::session::validate_name(to)?;
+        self.ensure_free(to)?;
+        let mods = Profile::read(&self.store, &self.profiles_ns, from)?
+            .ok_or_else(|| Error::UnknownProfile(from.to_owned()))?;
+        self.create_profile(to, mods)
+    }
+
+    /// Rename a profile (keeps `selected_profile` pointing at it).
+    ///
+    /// # Errors
+    /// See [`Self::copy_profile`].
+    pub fn rename_profile(&mut self, from: &str, to: &str) -> Result<()> {
+        self.copy_profile(from, to)?;
+        self.store.remove(&self.profiles_ns, from)?;
+        if self.config.selected_profile == from {
+            to.trim().clone_into(&mut self.config.selected_profile);
+            self.save()?;
+        }
+        Ok(())
+    }
+
+    /// Delete a profile. The last one cannot be deleted: an instance always has a profile.
+    ///
+    /// # Errors
+    /// Fails for the last profile or on a store error.
+    pub fn remove_profile(&self, name: &str) -> Result<()> {
+        if self.profile_names()?.len() <= 1 {
+            return Err(Error::Invalid("the last profile cannot be deleted".into()));
+        }
+        self.store.remove(&self.profiles_ns, name)?;
+        Ok(())
+    }
+
+    fn ensure_free(&self, name: &str) -> Result<()> {
+        if self.store.contains(&self.profiles_ns, name)? {
+            return Err(Error::Invalid(format!("profile `{name}` already exists")));
+        }
+        Ok(())
+    }
+
     fn profile(&self, name: &str, mods: ModList) -> Profile {
         Profile::new(
             name.to_owned(),

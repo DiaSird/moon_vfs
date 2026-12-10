@@ -4,12 +4,17 @@
 //! mod directory and rebuilds only the overlay after an edit, so dragging a mod in a list of
 //! thousands costs a hash pass over the files, never a disk scan.
 
+mod manage;
+
+pub use self::manage::validate_name;
+
 use std::{path::PathBuf, sync::Arc};
 
 use moon_overlay::{LayerConflicts, ModFiles, MountPlan, Overlay, scan_dir, scan_dirs};
+use rayon::prelude::*;
 use rustc_hash::FxHashMap;
 
-use crate::{Instance, ModId, ModKind, ModList, Profile, error::Result};
+use crate::{Instance, ModId, ModKind, ModList, ModMeta, Profile, error::Result};
 
 #[derive(Debug)]
 pub struct Session {
@@ -18,6 +23,8 @@ pub struct Session {
     /// Scans by mod id. Ids are stable for the life of the session, so a resolve looks scans
     /// up without building a key string per mod.
     scans: FxHashMap<ModId, Arc<ModFiles>>,
+    /// `meta.ini` of each mod (separators included: they carry the color).
+    metas: FxHashMap<ModId, ModMeta>,
     overwrite: Arc<ModFiles>,
     overlay: Overlay,
     /// Mod of each overlay layer, by layer index; the last layer is the overwrite directory.
@@ -38,6 +45,7 @@ impl Session {
             instance,
             profile,
             scans: FxHashMap::default(),
+            metas: FxHashMap::default(),
             overwrite: Arc::default(),
             overlay: Overlay::default(),
             layers: Vec::new(),
@@ -89,6 +97,16 @@ impl Session {
             .unzip();
         let scans = scan_dirs(&dirs);
         self.scans = ids.into_iter().zip(scans).map(|(id, s)| (id, Arc::new(s.unwrap_or_default()))).collect();
+        // One small file per mod: read in parallel, thousands of mods are common.
+        let entries: Vec<(ModId, PathBuf)> = self
+            .profile
+            .mods
+            .entries()
+            .iter()
+            .filter(|e| e.kind != ModKind::Foreign)
+            .map(|e| (e.id, mods_dir.join(&*e.dir_name())))
+            .collect();
+        self.metas = entries.into_par_iter().map(|(id, dir)| (id, ModMeta::read(&dir))).collect();
         self.overwrite = Arc::new(scan_dir(&self.instance.overwrite_dir()).unwrap_or_default());
         self.resolve();
     }
@@ -96,7 +114,9 @@ impl Session {
     /// Scan one mod again (after installing or editing its files) and resolve.
     pub fn rescan(&mut self, id: ModId) {
         if let Some(entry) = self.profile.mods.get(id) {
-            let files = scan_dir(&self.mod_dir(&entry.dir_name())).unwrap_or_default();
+            let dir = self.mod_dir(&entry.dir_name());
+            let files = scan_dir(&dir).unwrap_or_default();
+            self.metas.insert(id, ModMeta::read(&dir));
             self.scans.insert(id, Arc::new(files));
             self.resolve();
         }
@@ -135,6 +155,11 @@ impl Session {
     /// Conflict summary of an active mod.
     pub fn conflicts(&self, id: ModId) -> Option<&LayerConflicts> {
         self.overlay.conflicts(self.layer_of(id)?)
+    }
+
+    /// `meta.ini` of a mod.
+    pub fn meta(&self, id: ModId) -> Option<&ModMeta> {
+        self.metas.get(&id)
     }
 
     /// Scanned files of a mod (also of disabled ones, for the info panel).
