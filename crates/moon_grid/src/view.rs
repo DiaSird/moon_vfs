@@ -89,13 +89,13 @@ pub fn visible_rows(
     view: &ViewState,
     mut sort_value: impl FnMut(&str, &ModEntry) -> SortValue,
 ) -> Vec<usize> {
-    let needle = view.filter.trim().to_lowercase();
+    let needle = view.filter.trim();
     let entries = list.entries();
     let mut rows: Vec<usize> = if needle.is_empty() {
         unfolded(entries, view)
     } else {
         // A filter shows matches even inside collapsed groups: the user is looking for them.
-        (0..entries.len()).filter(|&i| entries[i].name.to_lowercase().contains(&needle)).collect()
+        (0..entries.len()).filter(|&i| contains_ignore_case(&entries[i].name, needle)).collect()
     };
 
     match &view.sort {
@@ -112,6 +112,21 @@ pub fn visible_rows(
         rows.reverse();
     }
     rows
+}
+
+/// Case-insensitive `haystack.contains(needle)`.
+///
+/// Runs for every row on every frame while a filter is typed, so the ASCII case (mod names are
+/// almost always ASCII) compares bytes in place instead of lowercasing a copy of each name.
+fn contains_ignore_case(haystack: &str, needle: &str) -> bool {
+    if needle.is_empty() {
+        return true;
+    }
+    if haystack.is_ascii() && needle.is_ascii() {
+        let (h, n) = (haystack.as_bytes(), needle.as_bytes());
+        return h.windows(n.len()).any(|w| w.eq_ignore_ascii_case(n));
+    }
+    haystack.to_lowercase().contains(&needle.to_lowercase())
 }
 
 /// All rows except those inside collapsed separator groups.

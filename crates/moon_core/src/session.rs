@@ -15,12 +15,16 @@ use crate::{Instance, ModId, ModKind, ModList, Profile, error::Result};
 pub struct Session {
     pub instance: Instance,
     pub profile: Profile,
-    /// Scans by lowercased directory name (names compare case-insensitively).
-    scans: FxHashMap<String, Arc<ModFiles>>,
+    /// Scans by mod id. Ids are stable for the life of the session, so a resolve looks scans
+    /// up without building a key string per mod.
+    scans: FxHashMap<ModId, Arc<ModFiles>>,
     overwrite: Arc<ModFiles>,
     overlay: Overlay,
     /// Mod of each overlay layer, by layer index; the last layer is the overwrite directory.
     layers: Vec<ModId>,
+    /// The inverse of `layers`. The grid asks "conflicts of this row?" for every visible row
+    /// every frame; a linear search there would be O(rows x mods) per frame.
+    layer_index: FxHashMap<ModId, u32>,
 }
 
 impl Session {
@@ -37,6 +41,7 @@ impl Session {
             overwrite: Arc::default(),
             overlay: Overlay::default(),
             layers: Vec::new(),
+            layer_index: FxHashMap::default(),
         };
         session.rescan_all();
         Ok(session)
@@ -73,12 +78,17 @@ impl Session {
     /// A directory that cannot be read counts as empty: the grid still shows the mod, and the
     /// error is visible as a mod without files rather than a session that fails to open.
     pub fn rescan_all(&mut self) {
-        let names: Vec<String> =
-            self.profile.mods.entries().iter().filter(|e| e.kind == ModKind::Regular).map(|e| e.dir_name()).collect();
-        let dirs: Vec<PathBuf> = names.iter().map(|n| self.mod_dir(n)).collect();
+        let mods_dir = self.instance.mods_dir();
+        let (ids, dirs): (Vec<ModId>, Vec<PathBuf>) = self
+            .profile
+            .mods
+            .entries()
+            .iter()
+            .filter(|e| e.kind == ModKind::Regular)
+            .map(|e| (e.id, mods_dir.join(&*e.name)))
+            .unzip();
         let scans = scan_dirs(&dirs);
-        self.scans =
-            names.into_iter().zip(scans).map(|(n, s)| (n.to_lowercase(), Arc::new(s.unwrap_or_default()))).collect();
+        self.scans = ids.into_iter().zip(scans).map(|(id, s)| (id, Arc::new(s.unwrap_or_default()))).collect();
         self.overwrite = Arc::new(scan_dir(&self.instance.overwrite_dir()).unwrap_or_default());
         self.resolve();
     }
@@ -86,9 +96,8 @@ impl Session {
     /// Scan one mod again (after installing or editing its files) and resolve.
     pub fn rescan(&mut self, id: ModId) {
         if let Some(entry) = self.profile.mods.get(id) {
-            let name = entry.dir_name();
-            let files = scan_dir(&self.mod_dir(&name)).unwrap_or_default();
-            self.scans.insert(name.to_lowercase(), Arc::new(files));
+            let files = scan_dir(&self.mod_dir(&entry.dir_name())).unwrap_or_default();
+            self.scans.insert(id, Arc::new(files));
             self.resolve();
         }
     }
@@ -96,15 +105,17 @@ impl Session {
     /// Rebuild the overlay from the current order. No I/O.
     pub fn resolve(&mut self) {
         let empty = ModFiles::default();
-        let mut layers = Vec::new();
-        let mut files: Vec<&ModFiles> = Vec::new();
+        // Reuse the buffers of the previous resolve: this runs on every edit.
+        self.layers.clear();
+        self.layer_index.clear();
+        let mut files: Vec<&ModFiles> = Vec::with_capacity(self.layers.capacity() + 1);
         for entry in self.profile.mods.active_layers() {
-            layers.push(entry.id);
-            files.push(self.scans.get(&entry.dir_name().to_lowercase()).map_or(&empty, |s| s));
+            self.layer_index.insert(entry.id, self.layers.len() as u32);
+            self.layers.push(entry.id);
+            files.push(self.scans.get(&entry.id).map_or(&empty, |s| s));
         }
         files.push(&self.overwrite);
         self.overlay = Overlay::resolve(files);
-        self.layers = layers;
     }
 
     pub fn overlay(&self) -> &Overlay {
@@ -113,7 +124,7 @@ impl Session {
 
     /// Overlay layer index of a mod, `None` when it is not an active layer.
     pub fn layer_of(&self, id: ModId) -> Option<u32> {
-        self.layers.iter().position(|l| *l == id).map(|i| i as u32)
+        self.layer_index.get(&id).copied()
     }
 
     /// Mod of an overlay layer; `None` for the overwrite layer.
@@ -128,8 +139,7 @@ impl Session {
 
     /// Scanned files of a mod (also of disabled ones, for the info panel).
     pub fn files(&self, id: ModId) -> Option<&ModFiles> {
-        let entry = self.profile.mods.get(id)?;
-        self.scans.get(&entry.dir_name().to_lowercase()).map(|s| &**s)
+        self.scans.get(&id).map(|s| &**s)
     }
 
     /// The mount plan of the current order. Layer indexes match [`Self::overlay`].
@@ -137,7 +147,7 @@ impl Session {
         let mods_dir = self.instance.mods_dir();
         MountPlan {
             target: self.instance.target_dir(),
-            layers: self.profile.mods.active_layers().map(|e| mods_dir.join(e.dir_name())).collect(),
+            layers: self.profile.mods.active_layers().map(|e| mods_dir.join(&*e.name)).collect(),
             overwrite: Some(self.instance.overwrite_dir()),
         }
     }

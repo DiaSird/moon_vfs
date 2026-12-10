@@ -9,6 +9,10 @@
 
 mod ops;
 
+use std::borrow::Cow;
+
+use rustc_hash::FxHashSet;
+
 pub use self::ops::Side;
 
 /// Stable identity of an entry within one loaded [`ModList`]. Not persisted: ids are assigned
@@ -46,10 +50,13 @@ impl ModEntry {
     }
 
     /// The directory name of the entry inside the mods directory.
-    pub fn dir_name(&self) -> String {
+    ///
+    /// Borrowed for regular entries (the common case, called per row and per resolve); only
+    /// separators need the suffix appended.
+    pub fn dir_name(&self) -> Cow<'_, str> {
         match self.kind {
-            ModKind::Separator => format!("{}{}", self.name, SEPARATOR_SUFFIX),
-            ModKind::Regular | ModKind::Foreign => self.name.clone(),
+            ModKind::Separator => Cow::Owned(format!("{}{}", self.name, SEPARATOR_SUFFIX)),
+            ModKind::Regular | ModKind::Foreign => Cow::Borrowed(&self.name),
         }
     }
 }
@@ -128,14 +135,17 @@ impl ModList {
     /// Entries whose directory is gone are dropped (foreign entries are kept: they are not
     /// directories). New directories are appended with the highest priority and disabled, so
     /// installing a mod never silently changes what the game sees.
+    ///
+    /// Hash sets of lowercased names keep this linear: it runs on every profile load, with
+    /// thousands of entries on both sides.
     pub fn reconcile<'a>(&mut self, installed: impl IntoIterator<Item = &'a str>) {
         let installed: Vec<&str> = installed.into_iter().collect();
-        let exists = |dir: &str| installed.iter().any(|i| i.eq_ignore_ascii_case(dir));
-        self.entries.retain(|e| e.kind == ModKind::Foreign || exists(&e.dir_name()));
+        let on_disk: FxHashSet<String> = installed.iter().map(|d| d.to_lowercase()).collect();
+        self.entries.retain(|e| e.kind == ModKind::Foreign || on_disk.contains(&e.dir_name().to_lowercase()));
 
+        let mut known: FxHashSet<String> = self.entries.iter().map(|e| e.dir_name().to_lowercase()).collect();
         for dir in installed {
-            let known = self.entries.iter().any(|e| e.dir_name().eq_ignore_ascii_case(dir));
-            if !known {
+            if known.insert(dir.to_lowercase()) {
                 self.push(dir, false, ModKind::Regular);
             }
         }

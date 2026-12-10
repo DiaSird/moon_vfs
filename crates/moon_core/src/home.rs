@@ -89,7 +89,8 @@ impl AppHome {
             .filter(|e| e.path().join(crate::instance::CONFIG_FILE).is_file())
             .filter_map(|e| e.file_name().into_string().ok())
             .collect();
-        names.sort_unstable_by_key(|n| n.to_lowercase());
+        // Cached key: one lowercase copy per name, not one per comparison.
+        names.sort_by_cached_key(|n| n.to_lowercase());
         Ok(names)
     }
 }

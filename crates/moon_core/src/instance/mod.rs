@@ -163,6 +163,7 @@ fn list_dirs(dir: &Path) -> Result<Vec<String>> {
         .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
         .filter_map(|e| e.file_name().into_string().ok())
         .collect();
-    names.sort_unstable_by_key(|n| n.to_lowercase());
+    // Cached key: one lowercase copy per name, not one per comparison.
+    names.sort_by_cached_key(|n| n.to_lowercase());
     Ok(names)
 }

@@ -11,6 +11,8 @@
 
 use std::ops::Range;
 
+use rustc_hash::FxHashSet;
+
 use super::{ModEntry, ModId, ModKind, ModList};
 
 /// Which side of the target row a drop lands on.
@@ -58,6 +60,7 @@ impl ModList {
 
     /// Enable or disable entries. Separators cannot be enabled: they are not layers.
     pub fn set_enabled(&mut self, ids: &[ModId], enabled: bool) {
+        let ids: FxHashSet<ModId> = ids.iter().copied().collect();
         for entry in self.entries.iter_mut().filter(|e| ids.contains(&e.id)) {
             entry.enabled = enabled && entry.kind != ModKind::Separator;
         }
@@ -85,6 +88,8 @@ impl ModList {
 
     /// Remove `ids` from the list and return them in list order. `None` if none was found.
     fn take(&mut self, ids: &[ModId]) -> Option<Vec<ModEntry>> {
+        // A set: "select all + drag" moves thousands of ids through a list of thousands.
+        let ids: FxHashSet<ModId> = ids.iter().copied().collect();
         let mut moved = Vec::with_capacity(ids.len());
         let mut kept = Vec::with_capacity(self.entries.len());
         for entry in self.entries.drain(..) {
