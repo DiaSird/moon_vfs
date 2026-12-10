@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/moon_core", "crates/moon_deploy", "crates/moon_grid", "crates/moon_overlay", "crates/moon_steam"]
+members = ["crates/egui_glass", "crates/moon_core", "crates/moon_deploy", "crates/moon_grid", "crates/moon_overlay", "crates/moon_steam"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,6 +12,7 @@ repository = "https://github.com/SARDONYX-sard/moon_vfs"
 
 [workspace.dependencies]
 # workspace members
+egui_glass = { path = "crates/egui_glass" }
 moon_core = { path = "crates/moon_core" }
 moon_deploy = { path = "crates/moon_deploy" }
 moon_grid = { path = "crates/moon_grid" }
@@ -35,6 +36,7 @@ thiserror = "2.0.21"
 toml = "1.2.3"
 tracing = "0.1.44"
 tracing-subscriber = "0.3.23"
+window-vibrancy = "0.8.1"
 windows-sys = { version = "0.101.0", features = [
     "Win32_Foundation",
     "Win32_Security",
