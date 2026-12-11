@@ -34,6 +34,9 @@ pub(crate) struct RowsCache {
     version: u64,
     /// Conflict links of the picked mod.
     links: links::Links,
+    /// A display row the jump buttons asked to bring into view (applied the next frame:
+    /// the scroll area is built before the buttons).
+    jump: Option<usize>,
 }
 
 impl RowsCache {
@@ -45,6 +48,15 @@ impl RowsCache {
     /// The visible rows' mods, in display order.
     pub(crate) fn visible_ids(&self) -> &[ModId] {
         &self.ids
+    }
+
+    /// The conflict jump buttons (beside the filter): `▲ 2/5 ▼` while the picked mod has
+    /// conflicts. The rows scroll to the mod on the next frame.
+    pub(crate) fn conflict_jump(&mut self, ui: &mut Ui) {
+        if let Some(forward) = links::jump_buttons(ui, &self.links) {
+            self.jump = self.links.step(forward);
+            ui.ctx().request_repaint();
+        }
     }
 
     /// Mark the cache stale after an edit of the list.
@@ -105,29 +117,31 @@ impl Grid<'_> {
         // `show_rows` adds the spacing to the row height: it must be zero before the call, or
         // the scroll range drifts from the rows drawn.
         ui.spacing_mut().item_spacing.y = 0.0;
+        let mut area = ScrollArea::vertical().id_salt("mod_grid").auto_shrink(false);
+        if let Some(row) = cache.jump.take() {
+            // Centred in the view, as far as the list allows.
+            #[expect(clippy::cast_precision_loss, reason = "row counts, far below 2^24")]
+            let y = (row as f32 + 0.5).mul_add(ROW_H, -ui.available_height() / 2.0);
+            area = area.vertical_scroll_offset(y.max(0.0));
+        }
         let links = &cache.links;
-        let body = ScrollArea::vertical().id_salt("mod_grid").auto_shrink(false).show_rows(
-            ui,
-            ROW_H,
-            cache.rows.len(),
-            |ui, range| {
-                for (slot, &index) in cache.rows[range.clone()].iter().enumerate() {
-                    let row = row::Row {
-                        session,
-                        registry,
-                        view,
-                        cols: &cols,
-                        index,
-                        stripe: (range.start + slot) % 2 == 1,
-                        links,
-                        left: links::GUTTER,
-                    };
-                    let out = row.show(ui, selection, drag, &cache.ids, draggable);
-                    actions.extend(out.action);
-                    line = line.or(out.drop_line);
-                }
-            },
-        );
+        let body = area.show_rows(ui, ROW_H, cache.rows.len(), |ui, range| {
+            for (slot, &index) in cache.rows[range.clone()].iter().enumerate() {
+                let row = row::Row {
+                    session,
+                    registry,
+                    view,
+                    cols: &cols,
+                    index,
+                    stripe: (range.start + slot) % 2 == 1,
+                    links,
+                    left: links::GUTTER,
+                };
+                let out = row.show(ui, selection, drag, &cache.ids, draggable);
+                actions.extend(out.action);
+                line = line.or(out.drop_line);
+            }
+        });
         let fade = ui.ctx().animate_bool_with_time(Id::unique("conflict_links"), picked.is_some(), 0.15);
         if fade > 0.0 {
             let area = body.inner_rect;
@@ -135,6 +149,7 @@ impl Grid<'_> {
             let painter = ui.painter_at(area);
             links.paint(&painter, &Palette::get(ui.ctx()), gutter, area.top() - body.state.clamped_offset().y, fade);
         }
+
         finish_drag(ui, body.inner_rect, drag, line, actions);
     }
 }

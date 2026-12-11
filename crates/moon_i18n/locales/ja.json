@@ -282,6 +282,8 @@
     "collapse_others": "他を折りたたむ",
     "conflict_loses": "− 負け",
     "conflict_mixed": "± 混在",
+    "conflict_next": "次の競合MOD",
+    "conflict_prev": "前の競合MOD",
     "conflict_redundant": "完全上書き",
     "conflict_wins": "+ 優先",
     "create_backup": "バックアップを作成",

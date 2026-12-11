@@ -42,6 +42,8 @@ pub(crate) struct Links {
     /// Related rows by display index (for the lines; also rows scrolled out of view).
     rows: Vec<(usize, Relation)>,
     max: u32,
+    /// Index into `rows` of the row the jump buttons last went to.
+    cursor: Option<usize>,
 }
 
 impl Links {
@@ -56,6 +58,7 @@ impl Links {
         self.rows.clear();
         self.max = 0;
         self.picked_row = None;
+        self.cursor = None;
         let Some(picked) = picked else { return };
         self.picked_row = ids.iter().position(|&id| id == picked);
         let Some(layer) = session.layer_of(picked) else { return };
@@ -72,6 +75,36 @@ impl Links {
                 self.rows.push((row, relation));
             }
         }
+    }
+
+    /// `(1-based position, count)` of the row last jumped to, for the jump buttons' label.
+    pub(super) fn position(&self) -> Option<(usize, usize)> {
+        (!self.rows.is_empty()).then(|| (self.cursor.map_or(0, |c| c + 1), self.rows.len()))
+    }
+
+    /// The display row of the next (or previous) related mod, after the one last jumped to, or
+    /// the picked row on the first jump; wraps around at the ends.
+    pub(super) fn step(&mut self, forward: bool) -> Option<usize> {
+        let n = self.rows.len();
+        if n == 0 {
+            return None;
+        }
+        let next = match (self.cursor, forward) {
+            (Some(c), true) => (c + 1) % n,
+            (Some(c), false) => (c + n - 1) % n,
+            (None, _) => {
+                let picked = self.picked_row.unwrap_or(0);
+                let after = self.rows.partition_point(|&(row, _)| row <= picked);
+                if forward { after % n } else { (after + n - 1) % n }
+            }
+        };
+        self.cursor = Some(next);
+        Some(self.rows[next].0)
+    }
+
+    /// Display row of the mod last jumped to (ringed in the gutter).
+    fn cursor_row(&self) -> Option<usize> {
+        self.rows.get(self.cursor?).map(|&(row, _)| row)
     }
 
     fn get(&self, id: ModId) -> Option<Relation> {
@@ -104,6 +137,9 @@ impl Links {
         if !self.rows.is_empty() {
             painter.circle_filled(from, 3.5, p.accent.gamma_multiply(fade));
         }
+        if let Some(row) = self.cursor_row() {
+            painter.circle_stroke(pos2(gutter.right(), y(row)), 5.5, Stroke::new(1.5, p.accent.gamma_multiply(fade)));
+        }
     }
 }
 
@@ -129,4 +165,22 @@ fn strength(count: u32, max: u32) -> f32 {
 
 fn scaled((weakest, strongest): (f32, f32), strength: f32) -> f32 {
     (strongest - weakest).mul_add(strength, weakest)
+}
+
+/// `▲ 2/5 ▼` while the picked mod has conflicts: steps through the related rows, which may
+/// lie far out of view. `Some(true)`: next was clicked.
+pub(super) fn jump_buttons(ui: &mut egui::Ui, links: &Links) -> Option<bool> {
+    use moon_i18n::{k, t};
+    let (at, count) = links.position()?;
+    let mut clicked = None;
+    ui.spacing_mut().item_spacing.x = 2.0;
+    if ui.small_button("▲").on_hover_text(t(k::mods::CONFLICT_PREV)).clicked() {
+        clicked = Some(false);
+    }
+    let label = if at == 0 { format!("{count}") } else { format!("{at}/{count}") };
+    ui.add(egui::Label::new(egui::RichText::new(label).small()).selectable(false));
+    if ui.small_button("▼").on_hover_text(t(k::mods::CONFLICT_NEXT)).clicked() {
+        clicked = Some(true);
+    }
+    clicked
 }

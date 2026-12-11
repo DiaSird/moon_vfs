@@ -13,6 +13,8 @@ use crate::{
     ui::icons::{self, Icon},
 };
 
+/// Width of the conflict jump buttons (`▲ 2/5 ▼`) right of the filter.
+const JUMP_W: f32 = 96.0;
 /// Height of the filter row under the grid.
 const FILTER_H: f32 = 32.0;
 
@@ -68,7 +70,8 @@ impl App {
                 ui,
                 &mut view.filter,
                 t(k::common::FILTER),
-                (ui.available_width() - 140.0).max(120.0),
+                // Room for the unlock and the conflict jump buttons.
+                (ui.available_width() - 220.0).max(120.0),
             );
             if !can_drag(view)
                 && ui
@@ -78,6 +81,9 @@ impl App {
             {
                 view.reset_order();
             }
+            // Right-aligned by hand: a right-to-left layout would mirror ▲ and ▼.
+            ui.add_space((ui.available_width() - JUMP_W).max(0.0));
+            self.rows.conflict_jump(ui);
         });
     }
 }

@@ -283,6 +283,8 @@
     "collapse_others": "Collapse others",
     "conflict_loses": "− loses",
     "conflict_mixed": "± mixed",
+    "conflict_next": "Next conflicting mod",
+    "conflict_prev": "Previous conflicting mod",
     "conflict_redundant": "redundant",
     "conflict_wins": "+ wins",
     "create_backup": "Create backup",
