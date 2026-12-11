@@ -90,8 +90,11 @@ pub(super) fn show(
     // Edges after every title: a later widget wins where two overlap, and an edge reaches into
     // the next title. Registered before it, a drag on the edge's right half moved that column
     // instead of resizing.
-    for (cell, id, next) in edges {
-        resize_edge(ui, cell, &ids, id, next, view);
+    // Right of the name column the columns are pinned to the right side, so the column a
+    // border sizes is the one after it there: the border then follows the pointer.
+    let fill_at = edges.iter().position(|(_, id, _)| *id == "name").unwrap_or(usize::MAX);
+    for (at, (cell, id, next)) in edges.into_iter().enumerate() {
+        resize_edge(ui, cell, &ids, id, next, at >= fill_at, view);
     }
     if let Some((id, pointer_x)) = reorder {
         drop_column(ui, &cells, &shown, id, pointer_x, view, &p);
@@ -143,20 +146,22 @@ fn drop_column(ui: &Ui, cells: &[Rect], shown: &[&str], id: &str, pointer_x: f32
     }
 }
 
-/// The grab area on a column's right edge. The name column stretches, so its edge resizes
-/// the next column instead (the edge belongs to both). `next`: the next column, with width.
+/// The grab area on a column's right edge. `next`: the next column, with width. `after_fill`:
+/// the edge is at or right of the stretching name column, so it sizes the next column (a drag
+/// to the right makes it narrower); the last edge there has nothing to size.
 fn resize_edge(
     ui: &Ui,
     cell: Rect,
     ids: &[&str],
     id: &'static str,
     next: Option<(&'static str, f32)>,
+    after_fill: bool,
     view: &mut ViewState,
 ) {
-    let (target, width, sign) = match (id, next) {
-        ("name", Some((next, width))) => (next, width, -1.0),
-        ("name", None) => return,
-        _ => (id, cell.width(), 1.0),
+    let (target, width, sign) = match (after_fill, next) {
+        (true, Some((next, width))) => (next, width, -1.0),
+        (true, None) => return,
+        (false, _) => (id, cell.width(), 1.0),
     };
     let edge = Rect::from_center_size(pos2(cell.right(), cell.center().y), vec2(EDGE, HEADER_H));
     let resp = ui.interact(edge, ui.scope_id().with(("edge", id)), Sense::click_and_drag());

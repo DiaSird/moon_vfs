@@ -144,14 +144,14 @@ pub(super) fn header(ui: &mut Ui, columns: &[Col<'_>], view: &mut ListView, defa
         ui.painter().vline(x, rect.y_range().shrink(4.0), Stroke::new(1.0, p.line));
     }
     // Edges after every title: where they overlap the later widget wins, and an edge reaches
-    // into the next title (a resize must not turn into a reorder). The edge after the fill
-    // column resizes the column after it instead (the fill takes the rest), so every border
-    // can be dragged.
+    // into the next title (a resize must not turn into a reorder). Right of the fill column the
+    // columns are pinned to the right side, so a border there sizes the column after it: the
+    // border then follows the pointer. The last border there has nothing to size.
+    let fill_at = order.iter().position(|&i| columns[i].width == Width::Fill).unwrap_or(usize::MAX);
     for (at, &i) in order.iter().enumerate() {
-        let next = order.get(at + 1).map(|&n| (n, cells[at + 1]));
-        match (columns[i].width, next) {
-            (Width::Fill, Some((n, cell))) => resize(ui, cells[at], cell, true, &ids, columns[n].id, view),
-            (Width::Fill, None) => {}
+        match order.get(at + 1) {
+            Some(&n) if at >= fill_at => resize(ui, cells[at], cells[at + 1], true, &ids, columns[n].id, view),
+            None if at >= fill_at => {}
             _ => resize(ui, cells[at], cells[at], false, &ids, columns[i].id, view),
         }
     }
