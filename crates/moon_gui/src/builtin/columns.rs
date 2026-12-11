@@ -136,10 +136,10 @@ impl Column for Conflicts {
         let p = Palette::get(ui.ctx());
         let (text, color) = match Self::state(row) {
             ConflictState::None => return None,
-            ConflictState::Overwrite => ("+ wins", p.ok),
-            ConflictState::Overwritten => ("− loses", p.danger),
-            ConflictState::Mixed => ("± mixed", p.warn),
-            ConflictState::Redundant => ("redundant", p.text3),
+            ConflictState::Overwrite => (t(k::mods::CONFLICT_WINS), p.ok),
+            ConflictState::Overwritten => (t(k::mods::CONFLICT_LOSES), p.danger),
+            ConflictState::Mixed => (t(k::mods::CONFLICT_MIXED), p.warn),
+            ConflictState::Redundant => (t(k::mods::CONFLICT_REDUNDANT), p.text3),
         };
         egui_glass::widgets::badge(ui, text, color);
         None

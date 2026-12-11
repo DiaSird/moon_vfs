@@ -113,7 +113,11 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
                     exe.output_mod.clear();
                 }
                 if to_mod {
-                    let shown = if exe.output_mod.is_empty() { "choose a mod" } else { exe.output_mod.as_str() };
+                    let shown = if exe.output_mod.is_empty() {
+                        t(k::executables::CHOOSE_A_MOD)
+                    } else {
+                        exe.output_mod.as_str()
+                    };
                     ComboBox::from_id_salt("output_mod").selected_text(shown).width(180.0).show_ui(ui, |ui| {
                         for name in env.mods {
                             if ui.selectable_label(exe.output_mod == *name, name.as_str()).clicked() {
@@ -132,7 +136,7 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
 /// A path template field with a Browse button (file or folder).
 fn path_row(ui: &mut Ui, label: &str, value: &mut String, env: &Env<'_>, folder: bool) {
     ui.label(label);
-    let hint = if folder { "the program's folder" } else { "%GAME_DIR%/game.exe" };
+    let hint = if folder { t(k::executables::PROGRAMS_FOLDER) } else { "%GAME_DIR%/game.exe" };
     ui.add(egui::TextEdit::singleline(value).hint_text(hint).min_size(egui::vec2(300.0, 0.0)));
     if ui.add(Button::new(t(k::common::BROWSE)).small()).clicked() {
         let dialog = rfd::FileDialog::new().set_directory(env.game_dir);

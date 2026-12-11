@@ -1,7 +1,7 @@
 //! The mod list's context menu commands beyond editing the list: install next to a mod,
 //! reinstall, back up a mod, export to CSV, fold every group but one.
 
-use moon_i18n::{k, tf};
+use moon_i18n::{k, t, tf};
 use std::path::PathBuf;
 
 use moon_core::{ModId, ModKind, Side};
@@ -40,9 +40,12 @@ impl App {
                     .filter(|p| !file.is_empty() && p.is_absolute())
                     .unwrap_or_else(|| session.instance.downloads_dir().join(&file));
                 if file.is_empty() || !archive.is_file() {
-                    let shown =
-                        if file.is_empty() { "none recorded".to_owned() } else { archive.display().to_string() };
-                    self.error(format!("{}: the archive it was installed from is missing ({shown})", entry.name));
+                    let shown = if file.is_empty() {
+                        t(k::mods::NONE_RECORDED).to_owned()
+                    } else {
+                        archive.display().to_string()
+                    };
+                    self.error(tf(k::mods::ARCHIVE_MISSING, &[("mod", &entry.name), ("archive", &shown)]));
                     return;
                 }
                 let mut guess = moon_core::install::guess(&archive);

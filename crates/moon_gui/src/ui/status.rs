@@ -9,7 +9,7 @@ use egui_glass::{
     Palette,
     widgets::{self, ToastLevel},
 };
-use moon_i18n::{k, t};
+use moon_i18n::{k, t, tf};
 
 use crate::app::App;
 
@@ -79,10 +79,13 @@ impl App {
                         if let Some(session) = &self.session {
                             let enabled = session.mods().active_layers().count();
                             ui.label(
-                                RichText::new(format!(
-                                    "{enabled}/{} active · {} files",
-                                    session.mods().len(),
-                                    session.overlay().len()
+                                RichText::new(tf(
+                                    k::status::COUNTS,
+                                    &[
+                                        ("active", &enabled.to_string()),
+                                        ("mods", &session.mods().len().to_string()),
+                                        ("files", &session.overlay().len().to_string()),
+                                    ],
                                 ))
                                 .size(11.5)
                                 .color(p.text3),

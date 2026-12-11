@@ -139,10 +139,10 @@ impl FomodWindow {
             ui.horizontal(|ui| {
                 widgets::section_label(ui, &group.name);
                 let rule = match group.kind {
-                    GroupKind::ExactlyOne => "choose one",
-                    GroupKind::AtMostOne => "one or none",
-                    GroupKind::AtLeastOne => "at least one",
-                    GroupKind::All => "all included",
+                    GroupKind::ExactlyOne => t(k::fomod::CHOOSE_ONE),
+                    GroupKind::AtMostOne => t(k::fomod::ONE_OR_NONE),
+                    GroupKind::AtLeastOne => t(k::fomod::AT_LEAST_ONE),
+                    GroupKind::All => t(k::fomod::ALL_INCLUDED),
                     GroupKind::Any => "",
                 };
                 ui.label(RichText::new(rule).size(11.0).color(p.text3));
@@ -165,8 +165,8 @@ impl FomodWindow {
                         let badge = match ty {
                             ChoiceType::Required => Some(("required", p.accent)),
                             ChoiceType::Recommended => Some(("recommended", p.ok)),
-                            ChoiceType::CouldBeUsable => Some(("may not work", p.warn)),
-                            ChoiceType::NotUsable => Some(("not usable", p.text3)),
+                            ChoiceType::CouldBeUsable => Some((t(k::fomod::MAY_NOT_WORK), p.warn)),
+                            ChoiceType::NotUsable => Some((t(k::fomod::NOT_USABLE), p.text3)),
                             ChoiceType::Optional => None,
                         };
                         if let Some((text, color)) = badge {

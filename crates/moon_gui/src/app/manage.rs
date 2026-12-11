@@ -189,7 +189,7 @@ impl App {
             }
             Manage::RemoveProfile(name) => {
                 if self.session.as_ref().is_some_and(|s| s.profile.name == name) {
-                    Err("the open profile cannot be deleted; switch first".to_owned())
+                    Err(t(k::profiles::OPEN_PROFILE_NOT_DELETABLE).to_owned())
                 } else {
                     self.with_instance(|i| i.remove_profile(&name))
                 }

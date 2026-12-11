@@ -181,11 +181,13 @@ impl App {
         }
         match done {
             Done::Opened(Ok(session)) => {
-                self.info(format!(
-                    "{} · {} mods, {} files",
-                    session.instance.name(),
-                    session.mods().len(),
-                    session.overlay().len()
+                self.info(tf(
+                    k::status::OPENED,
+                    &[
+                        ("instance", session.instance.name()),
+                        ("mods", &session.mods().len().to_string()),
+                        ("files", &session.overlay().len().to_string()),
+                    ],
                 ));
                 self.settings.last_instance = Some(session.instance.name().to_owned());
                 self.selection.retain_existing(session.mods());

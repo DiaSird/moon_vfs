@@ -188,7 +188,7 @@ fn launch(ui: &mut Ui, s: &mut GuiSettings) {
         let text = s
             .usvfs_dll
             .as_ref()
-            .map_or_else(|| "usvfs_x64.dll next to the program".to_owned(), |p| p.display().to_string());
+            .map_or_else(|| t(k::settings::USVFS_NEXT_TO_PROGRAM).to_owned(), |p| p.display().to_string());
         ui.label(text);
         if ui.add(egui_glass::Button::new(t(k::common::BROWSE)).small()).clicked()
             && let Some(file) = rfd::FileDialog::new().add_filter("DLL", &["dll"]).pick_file()
