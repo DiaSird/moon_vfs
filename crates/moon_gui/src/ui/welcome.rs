@@ -28,8 +28,8 @@ impl App {
             ui.add_space(margin);
             ui.vertical(|ui| {
                 ui.set_width(COLUMN.min(ui.available_width()));
+                title(ui);
                 ui.vertical_centered(|ui| {
-                    ui.label(RichText::new("moon_vfs").size(28.0).strong());
                     ui.label(RichText::new("Pick an instance, or add a game.").color(p.text2));
                 });
                 ui.add_space(18.0);
@@ -106,4 +106,22 @@ impl App {
             self.error(error);
         }
     }
+}
+
+/// The app icon beside the name, centered as one.
+fn title(ui: &mut Ui) {
+    const LOGO: f32 = 40.0;
+    let name = egui::WidgetText::from(RichText::new("moon_vfs").size(28.0).strong()).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Extend),
+        f32::INFINITY,
+        egui::TextStyle::Body,
+    );
+    ui.horizontal(|ui| {
+        let gap = ui.spacing().item_spacing.x;
+        ui.add_space(((ui.available_width() - LOGO - gap - name.size().x) / 2.0 - gap).max(0.0));
+        let logo = egui::Image::new(egui::include_image!("../../../../assets/icon.svg"));
+        ui.add(logo.fit_to_exact_size(egui::vec2(LOGO, LOGO)));
+        ui.label(name);
+    });
 }
