@@ -72,9 +72,11 @@ impl Widget for MenuItem {
         }
         let enabled = ui.is_enabled();
         let hot = enabled && response.hovered();
+        // Quick: a menu is crossed fast, a slow fade would trail behind the pointer.
+        let glow = ui.ctx().animate_bool_with_time(response.id.with("hover"), hot, 0.06);
         let painter = ui.painter();
-        if hot {
-            painter.rect_filled(rect, 6.0, p.accent);
+        if glow > 0.0 {
+            painter.rect_filled(rect, 6.0, p.accent.gamma_multiply(glow));
         }
         let color = match () {
             () if !enabled => p.text3,

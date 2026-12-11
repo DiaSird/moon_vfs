@@ -7,7 +7,7 @@ use egui::{
 
 use crate::{
     Palette,
-    paint::{gradient_rect, lighten},
+    paint::{gradient_rect, lerp, lighten},
 };
 
 /// The look of a [`Button`].
@@ -111,18 +111,16 @@ impl Widget for Button {
         let enabled = ui.is_enabled();
         let press = ui.ctx().animate_bool_with_time(resp.id.with("press"), resp.is_pointer_button_down_on(), 0.08);
         let rect = rect.shrink2(rect.size() * 0.02 * press);
-        let hover = enabled && resp.hovered();
+        // Fades in and out instead of switching: the pointer crossing a tool bar reads calmer.
+        let hover = ui.ctx().animate_bool_with_time(resp.id.with("hover"), enabled && resp.hovered(), 0.12);
         let cr = CornerRadius::same(if self.small { 6 } else { 7 });
         let painter = ui.painter();
         let dim = |c: Color32| if enabled { c } else { c.gamma_multiply(0.4) };
         let fg = if self.danger { p.danger } else { p.text };
         let text_color = match self.variant {
             Variant::Primary => {
-                let (top, bottom) = if hover {
-                    (lighten(p.accent, 0.3), lighten(p.accent, 0.1))
-                } else {
-                    (lighten(p.accent, 0.18), p.accent)
-                };
+                let top = lighten(p.accent, 0.18 + 0.12 * hover);
+                let bottom = lighten(p.accent, 0.1 * hover);
                 if enabled {
                     painter.add(
                         egui::Shadow { offset: [0, 1], blur: 3, spread: 0, color: p.accent.gamma_multiply(0.45) }
@@ -133,19 +131,14 @@ impl Widget for Button {
                 p.on_accent()
             }
             Variant::Ghost => {
-                if hover || self.selected {
-                    painter.rect_filled(rect, cr, p.fill2);
+                let t = if self.selected { 1.0 } else { hover };
+                if t > 0.0 {
+                    painter.rect_filled(rect, cr, p.fill2.gamma_multiply(t));
                 }
                 fg
             }
             Variant::Default => {
-                let fill = if self.selected {
-                    p.accent.gamma_multiply(0.28)
-                } else if hover {
-                    p.fill2
-                } else {
-                    p.control
-                };
+                let fill = if self.selected { p.accent.gamma_multiply(0.28) } else { lerp(p.control, p.fill2, hover) };
                 let stroke = if self.selected { p.accent.gamma_multiply(0.6) } else { p.line_strong };
                 painter.rect(rect, cr, dim(fill), Stroke::new(1.0, dim(stroke)), StrokeKind::Inside);
                 fg

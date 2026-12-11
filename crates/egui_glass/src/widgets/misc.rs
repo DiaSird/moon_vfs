@@ -6,7 +6,7 @@ use egui::{
 
 use crate::{
     Palette,
-    paint::{gradient_rect, lighten},
+    paint::{gradient_rect, lerp, lighten},
 };
 
 /// A sidebar row: a title, a caption, a count; filled with the selection color when active.
@@ -43,12 +43,17 @@ fn nav_row(
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
         let cr = CornerRadius::same(7);
-        if active {
-            painter.rect_filled(rect, cr, p.sel);
-        } else if resp.hovered() {
-            painter.rect_filled(rect, cr, p.fill2);
+        // The selection fades in on the row picked (and out of the last one); hover too.
+        let picked = ui.ctx().animate_bool_with_time(resp.id.with("active"), active, 0.15);
+        let hover = ui.ctx().animate_bool_with_time(resp.id.with("hover"), resp.hovered(), 0.12);
+        if hover > 0.0 && picked < 1.0 {
+            painter.rect_filled(rect, cr, p.fill2.gamma_multiply(hover * (1.0 - picked)));
         }
-        let (fg, fg2) = if active { (p.on_accent(), p.on_accent().gamma_multiply(0.75)) } else { (p.text, p.text3) };
+        if picked > 0.0 {
+            painter.rect_filled(rect, cr, p.sel.gamma_multiply(picked));
+        }
+        let (fg, fg2) =
+            (lerp(p.text, p.on_accent(), picked), lerp(p.text3, p.on_accent().gamma_multiply(0.75), picked));
         let mut right = rect.right() - 8.0;
         if let Some(c) = count {
             let font = egui::FontId::proportional(11.0);
