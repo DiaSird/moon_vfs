@@ -39,6 +39,9 @@ pub struct ViewState {
     pub filter: String,
     pub sort: SortBy,
     pub ascending: bool,
+    /// Column order, widths and hidden columns.
+    #[serde(default)]
+    pub columns: crate::ColumnLayout,
     /// Separators whose group is folded away (only in priority order, as in MO2).
     #[serde(skip)]
     pub collapsed: FxHashSet<ModId>,
@@ -47,6 +50,16 @@ pub struct ViewState {
 impl ViewState {
     pub fn new() -> Self {
         Self { ascending: true, ..Default::default() }
+    }
+
+    /// Whether both views show the same rows in the same order (the column layout aside):
+    /// resizing a column must not rebuild the rows.
+    pub fn same_rows(&self, other: &Self) -> bool {
+        self.mode == other.mode
+            && self.filter == other.filter
+            && self.sort == other.sort
+            && self.ascending == other.ascending
+            && self.collapsed == other.collapsed
     }
 
     pub fn is_filtered(&self) -> bool {

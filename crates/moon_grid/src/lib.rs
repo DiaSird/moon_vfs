@@ -12,11 +12,13 @@
 //!   list in ascending priority, where a row's position *is* its priority; any other view is
 //!   read-only except for the checkboxes.
 
+mod columns;
 mod drop;
 mod selection;
 mod view;
 
 pub use self::{
+    columns::{ColumnLayout, ColumnState},
     drop::{DropTarget, can_drag, drop_side},
     selection::Selection,
     view::{GridMode, SortBy, SortValue, ViewState, visible_rows},

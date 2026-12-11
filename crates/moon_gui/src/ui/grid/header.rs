@@ -1,33 +1,46 @@
 //! The grid header: column titles that sort on click, with an animated direction arrow.
+//! Edges resize a column, titles drag to reorder, and a right click shows or hides columns;
+//! all of it is kept in the view state (saved with the settings).
 
-use egui::{Align2, Sense, Stroke, TextStyle, Ui, pos2, vec2};
-use egui_glass::Palette;
+use egui::{Align2, CursorIcon, Rect, Sense, Stroke, TextStyle, Ui, pos2, vec2};
+use egui_glass::{MenuItem, Palette};
 use moon_grid::{SortBy, ViewState};
 use moon_plugin::Registry;
 
 const HEADER_H: f32 = 26.0;
+/// Width of the grab area on a column's right edge.
+const EDGE: f32 = 6.0;
+/// How far a title moves before it is a reorder and not a click.
+const DRAG_START: f32 = 6.0;
 
-/// `left`: space before the first column (the conflict-link gutter). `all_enabled`: whether
-/// the visible mods are all enabled (`Some(true)`), none (`Some(false)`) or some (`None`);
-/// drawn as a check box over the enabled column. Returns the state the user clicked it to.
+/// `cols`: the columns as drawn, (index in the registry, width). `left`: space before the
+/// first column (the conflict-link gutter). `all_enabled`: whether the visible mods are all
+/// enabled (`Some(true)`), none (`Some(false)`) or some (`None`); drawn as a check box over
+/// the enabled column. Returns the state the user clicked it to.
 pub(super) fn show(
     ui: &mut Ui,
     registry: &Registry,
-    widths: &[f32],
+    cols: &[(usize, f32)],
     view: &mut ViewState,
     left: f32,
     all_enabled: Option<bool>,
 ) -> Option<bool> {
     let mut set_all = None;
     let p = Palette::get(ui.ctx());
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), HEADER_H), Sense::hover());
+    let (rect, back) = ui.allocate_exact_size(vec2(ui.available_width(), HEADER_H), Sense::click());
     let painter = ui.painter_at(rect);
     painter.hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0, p.line));
 
+    let columns = registry.columns();
+    let shown: Vec<&str> = cols.iter().map(|&(i, _)| columns[i].id()).collect();
     let font = TextStyle::Small.resolve(ui.style());
     let mut x = rect.left() + left;
-    for (column, &width) in registry.columns().iter().zip(widths) {
-        let cell = egui::Rect::from_min_size(pos2(x, rect.top()), vec2(width, HEADER_H));
+    let mut cells = Vec::with_capacity(cols.len());
+    let mut reorder = None;
+    for (at, &(index, width)) in cols.iter().enumerate() {
+        let column = &columns[index];
+        let cell = Rect::from_min_size(pos2(x, rect.top()), vec2(width, HEADER_H));
+        cells.push(cell);
         x += width;
         // The priority column sorts by the list order itself; others by their values. Compared
         // without building a `SortBy` (which owns a String): this runs every frame.
@@ -49,29 +62,105 @@ pub(super) fn show(
             if child.add(check).on_hover_text("Enable or disable all visible mods").changed() {
                 set_all = Some(checked);
             }
+        } else {
+            let id = ui.scope_id().with(("header", column.id()));
+            let resp = ui.interact(cell.with_max_x(cell.right() - EDGE / 2.0), id, Sense::click_and_drag());
+            let color = if active || resp.hovered() { p.text } else { p.text2 };
+            let title_pos = pos2(cell.left() + 8.0, cell.center().y);
+            painter.with_clip_rect(cell).text(title_pos, Align2::LEFT_CENTER, column.title(), font.clone(), color);
+            if active {
+                sort_arrow(ui, &painter, cell, view.ascending, &p);
+            }
+            if sortable && resp.clicked() {
+                view.click_header(if is_priority { SortBy::Priority } else { SortBy::Column(column.id().to_owned()) });
+            }
+            reorder = reorder.or_else(|| drag_title(ui, &resp, column.id()));
+            resp.context_menu(|ui| column_menu(ui, registry, view));
+        }
+        let next = cols.get(at + 1).map(|&(i, w)| (columns[i].id(), w));
+        resize_edge(ui, cell, column.id(), next, view);
+    }
+    if let Some((id, pointer_x)) = reorder {
+        drop_column(ui, &cells, &shown, id, pointer_x, view, &p);
+    }
+    back.context_menu(|ui| column_menu(ui, registry, view));
+    set_all
+}
+
+/// The sort direction arrow; rotates between up and down when the direction flips.
+fn sort_arrow(ui: &Ui, painter: &egui::Painter, cell: Rect, ascending: bool, p: &Palette) {
+    let t = ui.ctx().animate_bool_with_time(ui.scope_id().with("sort_dir"), ascending, 0.15);
+    let c = pos2(cell.right() - 12.0, cell.center().y);
+    let dy = egui::lerp(3.0..=-3.0, t);
+    painter.line_segment([c + vec2(-3.5, -dy * 0.5), c + vec2(0.0, dy * 0.5)], Stroke::new(1.4, p.accent));
+    painter.line_segment([c + vec2(0.0, dy * 0.5), c + vec2(3.5, -dy * 0.5)], Stroke::new(1.4, p.accent));
+}
+
+/// A title being dragged sideways: `(column id, pointer x)` while it moves and in the frame
+/// it is dropped.
+fn drag_title(ui: &Ui, resp: &egui::Response, id: &'static str) -> Option<(&'static str, f32)> {
+    if !(resp.dragged() || resp.drag_stopped()) {
+        return None;
+    }
+    let (origin, pos) = ui.input(|i| (i.pointer.press_origin(), i.pointer.latest_pos()));
+    let (origin, pos) = (origin?, pos?);
+    ((pos.x - origin.x).abs() > DRAG_START).then_some((id, pos.x))
+}
+
+/// The insertion mark while a title is dragged, and the move when it is released.
+fn drop_column(ui: &Ui, cells: &[Rect], shown: &[&str], id: &str, pointer_x: f32, view: &mut ViewState, p: &Palette) {
+    // The gap nearest to the pointer: before cell `to`.
+    let to = cells.iter().position(|c| pointer_x < c.center().x).unwrap_or(cells.len());
+    let gap = cells.get(to).map_or_else(|| cells.last().map_or(0.0, |c| c.right()), |c| c.left());
+    let top = cells.first().map_or(0.0, |c| c.top());
+    ui.painter().line_segment([pos2(gap, top + 3.0), pos2(gap, top + HEADER_H - 3.0)], Stroke::new(2.0, p.accent));
+    ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+    if ui.input(|i| i.pointer.any_released()) {
+        let from = shown.iter().position(|c| *c == id).unwrap_or(0);
+        // Taking the column out first shifts the gaps after it by one.
+        let to = if to > from { to - 1 } else { to };
+        view.columns.move_to(shown, id, to);
+    }
+}
+
+/// The grab area on a column's right edge. The name column stretches, so its edge resizes
+/// the next column instead (the edge belongs to both). `next`: the next column, with width.
+fn resize_edge(ui: &Ui, cell: Rect, id: &'static str, next: Option<(&'static str, f32)>, view: &mut ViewState) {
+    let (target, width, sign) = match (id, next) {
+        ("name", Some((next, width))) => (next, width, -1.0),
+        ("name", None) => return,
+        _ => (id, cell.width(), 1.0),
+    };
+    let edge = Rect::from_center_size(pos2(cell.right(), cell.center().y), vec2(EDGE, HEADER_H));
+    let resp = ui.interact(edge, ui.scope_id().with(("edge", id)), Sense::click_and_drag());
+    if resp.hovered() || resp.dragged() {
+        ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
+    }
+    if resp.dragged() {
+        view.columns.set_width(target, (width + resp.drag_delta().x * sign).max(32.0));
+    }
+    if resp.double_clicked() {
+        // Back to the default width, as list views do on a double click of the edge.
+        view.columns.reset_width(target);
+    }
+}
+
+/// Show or hide columns, or go back to the default layout.
+fn column_menu(ui: &mut Ui, registry: &Registry, view: &mut ViewState) {
+    for column in registry.columns() {
+        // The name and enabled columns are the list itself: always shown.
+        if matches!(column.id(), "name" | "enabled") {
             continue;
         }
-        let resp = ui.interact(cell, ui.scope_id().with(("header", column.id())), Sense::click());
-        let color = if active || resp.hovered() { p.text } else { p.text2 };
-        painter.text(
-            pos2(cell.left() + 8.0, cell.center().y),
-            Align2::LEFT_CENTER,
-            column.title(),
-            font.clone(),
-            color,
-        );
-
-        if active {
-            // Rotates between up and down when the direction flips.
-            let t = ui.ctx().animate_bool_with_time(ui.scope_id().with("sort_dir"), view.ascending, 0.15);
-            let c = pos2(cell.right() - 12.0, cell.center().y);
-            let dy = egui::lerp(3.0..=-3.0, t);
-            painter.line_segment([c + vec2(-3.5, -dy * 0.5), c + vec2(0.0, dy * 0.5)], Stroke::new(1.4, p.accent));
-            painter.line_segment([c + vec2(0.0, dy * 0.5), c + vec2(3.5, -dy * 0.5)], Stroke::new(1.4, p.accent));
-        }
-        if sortable && resp.clicked() {
-            view.click_header(if is_priority { SortBy::Priority } else { SortBy::Column(column.id().to_owned()) });
+        let shown = !view.columns.is_hidden(column.id());
+        let mark = if shown { "✔" } else { "" };
+        if ui.add(MenuItem::new(column.title()).trailing(mark)).clicked() {
+            view.columns.set_hidden(column.id(), shown);
         }
     }
-    set_all
+    ui.separator();
+    if ui.add(MenuItem::new("Reset columns")).clicked() {
+        view.columns = moon_grid::ColumnLayout::default();
+        ui.close();
+    }
 }

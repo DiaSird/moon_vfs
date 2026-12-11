@@ -54,7 +54,7 @@ impl RowsCache {
     }
 
     fn refresh(&mut self, session: &Session, view: &ViewState, registry: &Registry) {
-        if self.view.as_ref() == Some(view) {
+        if self.view.as_ref().is_some_and(|v| v.same_rows(view)) {
             return;
         }
         let list = session.mods();
@@ -84,10 +84,10 @@ pub(crate) struct Grid<'a> {
 impl Grid<'_> {
     pub(crate) fn show(self, ui: &mut Ui) {
         let Self { session, registry, view, selection, drag, cache, actions } = self;
-        let widths = column_widths(registry, ui.available_width() - links::GUTTER);
+        let cols = column_layout(registry, view, ui.available_width() - links::GUTTER);
         cache.refresh(session, view, registry);
         let all_enabled = all_enabled(session, cache.visible_ids());
-        if let Some(enabled) = header::show(ui, registry, &widths, view, links::GUTTER, all_enabled) {
+        if let Some(enabled) = header::show(ui, registry, &cols, view, links::GUTTER, all_enabled) {
             actions.push(Action::Manage(crate::app::Manage::SetAllVisible(enabled)));
         }
         // Ctrl+A selects every visible row, unless a text field has the keyboard.
@@ -116,7 +116,7 @@ impl Grid<'_> {
                         session,
                         registry,
                         view,
-                        widths: &widths,
+                        cols: &cols,
                         index,
                         stripe: (range.start + slot) % 2 == 1,
                         links,
@@ -151,13 +151,22 @@ fn all_enabled(session: &moon_core::Session, visible: &[moon_core::ModId]) -> Op
 }
 
 /// Column widths in points: declared widths, the name column takes what is left.
-fn column_widths(registry: &Registry, available: f32) -> Vec<f32> {
-    let mut widths: Vec<f32> = registry.columns().iter().map(|c| c.width()).collect();
-    let fixed: f32 = registry.columns().iter().zip(&widths).filter(|(c, _)| c.id() != "name").map(|(_, w)| w).sum();
-    if let Some(i) = registry.columns().iter().position(|c| c.id() == "name") {
-        widths[i] = (available - fixed).max(160.0);
+/// The columns to draw, in the user's order: (index in the registry, width). The name column
+/// takes the room the others leave, as MO2's stretching column does.
+fn column_layout(registry: &Registry, view: &ViewState, available: f32) -> Vec<(usize, f32)> {
+    let columns = registry.columns();
+    let ids: Vec<&str> = columns.iter().map(|c| c.id()).collect();
+    let mut cols: Vec<(usize, f32)> = view
+        .columns
+        .order(&ids)
+        .into_iter()
+        .map(|i| (i, view.columns.width(ids[i]).unwrap_or_else(|| columns[i].width())))
+        .collect();
+    let fixed: f32 = cols.iter().filter(|(i, _)| ids[*i] != "name").map(|(_, w)| w).sum();
+    if let Some(name) = cols.iter_mut().find(|(i, _)| ids[*i] == "name") {
+        name.1 = (available - fixed).max(160.0);
     }
-    widths
+    cols
 }
 
 /// The insertion line, auto-scroll, the drag ghost, and the drop itself on release.

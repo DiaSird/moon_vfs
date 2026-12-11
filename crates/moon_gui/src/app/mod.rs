@@ -169,11 +169,9 @@ impl App {
         }
         let previous = self.settings.window;
         let geometry = match (outer, inner) {
-            (Some(outer), Some(inner)) if !maximized => crate::settings::WindowGeometry {
-                pos: outer.min.into(),
-                size: inner.size().into(),
-                maximized,
-            },
+            (Some(outer), Some(inner)) if !maximized => {
+                crate::settings::WindowGeometry { pos: outer.min.into(), size: inner.size().into(), maximized }
+            }
             _ => match previous {
                 Some(w) => crate::settings::WindowGeometry { maximized, ..w },
                 None => return,

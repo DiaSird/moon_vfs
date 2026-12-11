@@ -16,7 +16,8 @@ pub(super) struct Row<'a> {
     pub session: &'a Session,
     pub registry: &'a Registry,
     pub view: &'a ViewState,
-    pub widths: &'a [f32],
+    /// Columns to draw, in order: (index in the registry, width).
+    pub cols: &'a [(usize, f32)],
     /// Index in the mod list.
     pub index: usize,
     pub stripe: bool,
@@ -109,10 +110,14 @@ impl Row<'_> {
         // A separator is a band up to the priority column (MO2 keeps that column visible).
         let separator = entry.kind == ModKind::Separator;
         let mut band_end = rect.right();
-        for (column, &width) in self.registry.columns().iter().zip(self.widths) {
+        let columns = self.registry.columns();
+        for (at, &(index, width)) in self.cols.iter().enumerate() {
+            let column = &columns[index];
             let cell = Rect::from_min_max(pos2(x + 6.0, rect.top()), pos2(x + width - 2.0, rect.bottom()));
             if separator {
-                if column.id() != "priority" {
+                // The band stops before the priority column when that is the last one;
+                // elsewhere the band covers the whole row.
+                if column.id() != "priority" || at + 1 != self.cols.len() {
                     x += width;
                     continue;
                 }
