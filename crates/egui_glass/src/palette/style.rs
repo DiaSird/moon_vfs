@@ -60,6 +60,9 @@ impl Palette {
             x.expansion = 0.0;
         }
         s.visuals = v;
+        // An app, not a document: selectable labels take the pointer from the row or tree item
+        // under them, so hover, click and double-click would miss on the text.
+        s.interaction.selectable_labels = false;
 
         let sp = &mut s.spacing;
         sp.item_spacing = vec2(8.0, 6.0);

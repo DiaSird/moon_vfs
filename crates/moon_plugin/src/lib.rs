@@ -70,6 +70,8 @@ pub enum Request {
     Install(std::path::PathBuf),
     /// Open a file or directory with the system's handler.
     OpenPath(std::path::PathBuf),
+    /// Show a file or directory selected in the system's file manager.
+    Reveal(std::path::PathBuf),
     /// Select a mod in the grid.
     Select(ModId),
     /// Enable or disable plugins (`.esp`/`.esm`/`.esl`) by name.

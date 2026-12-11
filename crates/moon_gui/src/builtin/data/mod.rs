@@ -5,7 +5,9 @@
 //! beyond the visible rows: the file list is rebuilt when the session changes, the visible
 //! rows when a folder opens or the filter changes, and only the rows on screen are drawn.
 
-use std::{cmp::Ordering, path::PathBuf, sync::Arc};
+mod tree;
+
+use std::path::PathBuf;
 
 use egui::{Align, Layout, RichText, ScrollArea, Sense, Ui, UiBuilder, vec2};
 use egui_glass::{Button, Palette, Switch};
@@ -13,33 +15,10 @@ use moon_core::Session;
 use moon_plugin::{Panel, PanelCtx, Request};
 use rustc_hash::FxHashSet;
 
+use self::tree::{Item, Row, prefix};
+
 const ROW: f32 = 20.0;
 const INDENT: f32 = 14.0;
-
-/// One virtual file.
-#[derive(Debug)]
-struct Item {
-    /// Display path, `/` separated.
-    rel: Arc<str>,
-    winner: u32,
-    /// Layers that also have the file and lose it.
-    hidden: Box<[u32]>,
-}
-
-/// A visible row.
-#[derive(Debug, Clone, Copy)]
-enum Row {
-    /// Folder `comp` (component index) of `items[item].rel`.
-    Dir {
-        item: usize,
-        comp: usize,
-        open: bool,
-    },
-    File {
-        item: usize,
-        depth: usize,
-    },
-}
 
 #[derive(Debug, Default)]
 pub(super) struct DataPanel {
@@ -55,97 +34,43 @@ pub(super) struct DataPanel {
     dirty: bool,
 }
 
-/// Paths ordered as a file browser shows them: in each folder, subfolders first, then files,
-/// each by name ignoring case.
-fn tree_order(a: &str, b: &str) -> Ordering {
-    let (mut a, mut b) = (a.split('/').peekable(), b.split('/').peekable());
-    loop {
-        match (a.next(), b.next()) {
-            (Some(x), Some(y)) => {
-                let (x_dir, y_dir) = (a.peek().is_some(), b.peek().is_some());
-                let by_kind = y_dir.cmp(&x_dir);
-                let by_name = || x.to_lowercase().cmp(&y.to_lowercase());
-                match by_kind.then_with(by_name) {
-                    Ordering::Equal => {}
-                    other => return other,
-                }
-            }
-            (x, y) => return x.is_some().cmp(&y.is_some()),
-        }
-    }
+/// A folding asked from a context menu, applied after the row is drawn.
+#[derive(Debug, Clone, Copy)]
+enum Fold {
+    Toggle,
+    ExpandBelow,
+    CollapseBelow,
+    ExpandAll,
+    CollapseAll,
 }
 
-/// The case-folded path of the first `comps + 1` components of `rel`.
-fn prefix(rel: &str, comps: usize) -> String {
-    rel.split('/').take(comps + 1).collect::<Vec<_>>().join("/").to_lowercase()
+/// A context menu entry; closes the menu when clicked.
+fn menu_item(ui: &mut Ui, label: &str) -> bool {
+    let clicked = ui.add(egui_glass::MenuItem::new(label)).clicked();
+    if clicked {
+        ui.close();
+    }
+    clicked
+}
+
+/// The whole-tree entries every row's menu has (tree views fold from anywhere).
+fn tree_menu(ui: &mut Ui, fold: &mut Option<Fold>) {
+    if menu_item(ui, "Expand all") {
+        *fold = Some(Fold::ExpandAll);
+    }
+    if menu_item(ui, "Collapse all") {
+        *fold = Some(Fold::CollapseAll);
+    }
 }
 
 impl DataPanel {
-    fn rebuild_items(&mut self, session: &Session) {
-        self.items = session
-            .overlay()
-            .iter()
-            .map(|(_, slot)| Item {
-                rel: slot.rel.clone(),
-                winner: slot.winner,
-                hidden: slot.hidden.iter().copied().collect(),
-            })
-            .collect();
-        self.items.sort_unstable_by(|a, b| tree_order(&a.rel, &b.rel));
-        self.dirty = true;
-    }
-
-    fn rebuild_rows(&mut self) {
-        self.rows.clear();
-        let needle = self.filter.trim().to_lowercase();
-        let keep = |item: &Item| {
-            (!self.only_conflicts || !item.hidden.is_empty())
-                && (needle.is_empty() || item.rel.to_lowercase().contains(&needle))
-        };
-        // Searching shows the matches as a flat list: opening folders to find them is slow.
-        if !needle.is_empty() {
-            let items = self.items.iter().enumerate().filter(|(_, i)| keep(i));
-            self.rows.extend(items.map(|(item, _)| Row::File { item, depth: 0 }));
-            self.dirty = false;
-            return;
-        }
-        // Folders currently entered: (case-folded name, open and all parents open).
-        let mut stack: Vec<(String, bool)> = Vec::new();
-        for (index, item) in self.items.iter().enumerate() {
-            if !keep(item) {
-                continue;
-            }
-            let comps: Vec<&str> = item.rel.split('/').collect();
-            let dirs = &comps[..comps.len() - 1];
-            let common = stack.iter().zip(dirs).take_while(|((s, _), d)| *s == d.to_lowercase()).count();
-            stack.truncate(common);
-            for (comp, name) in dirs.iter().enumerate().skip(common) {
-                let parent_open = stack.last().is_none_or(|(_, open)| *open);
-                let open = parent_open && self.open.contains(&prefix(&item.rel, comp));
-                if parent_open {
-                    self.rows.push(Row::Dir { item: index, comp, open });
-                }
-                stack.push((name.to_lowercase(), open));
-            }
-            if stack.last().is_none_or(|(_, open)| *open) {
-                self.rows.push(Row::File { item: index, depth: dirs.len() });
-            }
-        }
-        self.dirty = false;
-    }
-
     fn toolbar(&mut self, ui: &mut Ui, session: &Session) {
         ui.horizontal(|ui| {
             if ui.add(Button::new("Expand all").small().ghost()).clicked() {
-                for item in &self.items {
-                    let depth = item.rel.matches('/').count();
-                    self.open.extend((0..depth).map(|c| prefix(&item.rel, c)));
-                }
-                self.dirty = true;
+                self.expand_below("");
             }
             if ui.add(Button::new("Collapse all").small().ghost()).clicked() {
-                self.open.clear();
-                self.dirty = true;
+                self.collapse_below("");
             }
             self.dirty |= ui.add(Switch::new(&mut self.only_conflicts, "Only conflicts")).changed();
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -160,11 +85,16 @@ impl DataPanel {
 
     /// The real file behind a virtual path: in the winning mod or the overwrite directory.
     fn source(session: &Session, item: &Item) -> PathBuf {
-        let dir = match session.mod_of_layer(item.winner).and_then(|id| session.mods().get(id)) {
+        Self::source_of(session, item.winner, &item.rel)
+    }
+
+    /// `rel` in the directory of `layer` (a mod or the overwrite directory).
+    fn source_of(session: &Session, layer: u32, rel: &str) -> PathBuf {
+        let dir = match session.mod_of_layer(layer).and_then(|id| session.mods().get(id)) {
             Some(entry) => session.mod_dir(&entry.dir_name()),
             None => session.instance.overwrite_dir(),
         };
-        moon_overlay::path::join(&dir, &item.rel)
+        moon_overlay::path::join(&dir, rel)
     }
 
     fn row(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>, row: Row, p: &Palette) {
@@ -183,12 +113,51 @@ impl DataPanel {
                 let name = self.items[item].rel.split('/').nth(comp).unwrap_or_default();
                 let arrow = if open { "⏷" } else { "⏵" };
                 child.label(RichText::new(format!("{arrow} {name}")).color(p.text));
+                let key = prefix(&self.items[item].rel, comp);
                 if response.clicked() {
-                    let key = prefix(&self.items[item].rel, comp);
                     if !self.open.remove(&key) {
-                        self.open.insert(key);
+                        self.open.insert(key.clone());
                     }
                     self.dirty = true;
+                }
+                // The folder as it is in the mod that wins its first file.
+                let it = &self.items[item];
+                let rel: Vec<&str> = it.rel.split('/').take(comp + 1).collect();
+                let path = Self::source_of(session, it.winner, &rel.join("/"));
+                let mut fold = None;
+                response.context_menu(|ui| {
+                    let label = if open { "Collapse" } else { "Expand" };
+                    if menu_item(ui, label) {
+                        fold = Some(Fold::Toggle);
+                    }
+                    if menu_item(ui, "Expand all below") {
+                        fold = Some(Fold::ExpandBelow);
+                    }
+                    if menu_item(ui, "Collapse all below") {
+                        fold = Some(Fold::CollapseBelow);
+                    }
+                    ui.separator();
+                    tree_menu(ui, &mut fold);
+                    ui.separator();
+                    if menu_item(ui, "Open folder") {
+                        ctx.requests.push(Request::OpenPath(path.clone()));
+                    }
+                    if menu_item(ui, "Reveal in file manager") {
+                        ctx.requests.push(Request::Reveal(path));
+                    }
+                });
+                match fold {
+                    Some(Fold::Toggle) => {
+                        if !self.open.remove(&key) {
+                            self.open.insert(key);
+                        }
+                        self.dirty = true;
+                    }
+                    Some(Fold::ExpandBelow) => self.expand_below(&key),
+                    Some(Fold::CollapseBelow) => self.collapse_below(&key),
+                    Some(Fold::ExpandAll) => self.expand_below(""),
+                    Some(Fold::CollapseAll) => self.collapse_below(""),
+                    None => {}
                 }
             }
             Row::File { item, depth } => {
@@ -208,21 +177,29 @@ impl DataPanel {
                 });
                 let path = Self::source(session, it);
                 let origin = session.mod_of_layer(it.winner);
+                let mut fold = None;
                 response.context_menu(|ui| {
-                    let mut push = |ui: &mut Ui, label: &str, request: Request| {
-                        if ui.add(egui_glass::MenuItem::new(label)).clicked() {
-                            ctx.requests.push(request);
-                            ui.close();
-                        }
-                    };
-                    push(ui, "Open", Request::OpenPath(path.clone()));
-                    if let Some(dir) = path.parent() {
-                        push(ui, "Reveal in Explorer", Request::OpenPath(dir.to_path_buf()));
+                    if menu_item(ui, "Open") {
+                        ctx.requests.push(Request::OpenPath(path.clone()));
                     }
-                    if let Some(origin) = origin {
-                        push(ui, "Select origin mod", Request::Select(origin));
+                    if menu_item(ui, "Reveal in file manager") {
+                        ctx.requests.push(Request::Reveal(path.clone()));
+                    }
+                    if let Some(origin) = origin
+                        && menu_item(ui, "Select origin mod")
+                    {
+                        ctx.requests.push(Request::Select(origin));
+                    }
+                    if self.filter.trim().is_empty() {
+                        ui.separator();
+                        tree_menu(ui, &mut fold);
                     }
                 });
+                match fold {
+                    Some(Fold::ExpandAll) => self.expand_below(""),
+                    Some(Fold::CollapseAll) => self.collapse_below(""),
+                    _ => {}
+                }
                 if response.double_clicked() {
                     ctx.requests.push(Request::OpenPath(path));
                 }
@@ -265,22 +242,5 @@ impl Panel for DataPanel {
         if !self.dirty {
             self.rows = rows;
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn folders_come_before_files_at_every_level() {
-        let mut paths = vec!["b.txt", "A/z.txt", "a/B/c.txt", "c.esp", "a/a.txt"];
-        paths.sort_by(|a, b| tree_order(a, b));
-        assert_eq!(paths, ["a/B/c.txt", "a/a.txt", "A/z.txt", "b.txt", "c.esp"]);
-    }
-
-    #[test]
-    fn prefix_is_case_folded() {
-        assert_eq!(prefix("Meshes/Armor/x.nif", 1), "meshes/armor");
     }
 }

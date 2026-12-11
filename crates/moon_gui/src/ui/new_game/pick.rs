@@ -7,7 +7,9 @@ use moon_steam::{AppInstall, Steam};
 
 use super::Next;
 
-const ROW_H: f32 = 40.0;
+/// The height of a `nav_item` with a subtitle: `show_rows` must know the real row height, or
+/// the scroll range changes while scrolling and the list shakes.
+const ROW_H: f32 = 38.0;
 
 #[derive(Debug)]
 pub(super) struct Pick {

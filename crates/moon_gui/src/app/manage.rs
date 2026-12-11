@@ -25,6 +25,8 @@ pub(crate) enum Manage {
     /// Enable or disable every visible regular mod (MO2's "enable all visible").
     SetAllVisible(bool),
     OpenPath(PathBuf),
+    /// Show a file selected in the file manager.
+    Reveal(PathBuf),
     CreateProfile(String),
     CopyProfile(String, String),
     RenameProfile(String, String),
@@ -51,14 +53,23 @@ pub(crate) enum SendTo {
 
 impl App {
     pub(super) fn manage(&mut self, request: Manage) {
-        if let Manage::OpenPath(path) = &request {
-            if let Err(e) = open::that_detached(path) {
-                self.error(format!("{}: {e}", path.display()));
+        match &request {
+            Manage::OpenPath(path) => {
+                if let Err(e) = open::that_detached(path) {
+                    self.error(format!("{}: {e}", path.display()));
+                }
+                return;
             }
-            return;
+            Manage::Reveal(path) => {
+                if let Err(e) = super::reveal::reveal(path) {
+                    self.error(format!("{}: {e}", path.display()));
+                }
+                return;
+            }
+            _ => {}
         }
         let result = match request {
-            Manage::OpenPath(_) => Ok(String::new()),
+            Manage::OpenPath(_) | Manage::Reveal(_) => Ok(String::new()),
             Manage::SendTo(ids, to) => self.with_session(|s| {
                 s.edit(|list| match to {
                     SendTo::Top => list.move_to(&ids, 0),
@@ -195,6 +206,7 @@ impl App {
         match request {
             moon_plugin::Request::Install(archive) => self.ask_install(archive),
             moon_plugin::Request::OpenPath(path) => self.manage(Manage::OpenPath(path)),
+            moon_plugin::Request::Reveal(path) => self.manage(Manage::Reveal(path)),
             moon_plugin::Request::Select(id) => self.selection.click(id, false, false, &[]),
             moon_plugin::Request::SetPluginsEnabled(names, enabled) => {
                 self.edit_plugins(|list| list.set_enabled(&names, enabled));

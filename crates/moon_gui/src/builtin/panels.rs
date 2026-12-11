@@ -75,12 +75,21 @@ impl Panel for FilesPanel {
         let layer = ctx.selection.first().and_then(|id| session.layer_of(*id));
         let overlay = session.overlay();
         let all = files.as_slice();
+        ui.spacing_mut().item_spacing.y = 0.0;
         ScrollArea::vertical().auto_shrink(false).show_rows(ui, ROW, all.len(), |ui, range| {
             for file in &all[range] {
                 // Lost = active, and the winner of the file is another layer.
                 let lost = layer.is_some_and(|l| overlay.winner(&file.key).is_some_and(|w| w != l));
                 let color = if lost { p.text3 } else { p.text };
-                ui.label(RichText::new(&*file.rel).color(color).size(12.0));
+                // Exactly `ROW` high: `show_rows` computes the scroll range from it.
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), ROW), egui::Sense::hover());
+                ui.painter().text(
+                    rect.left_center(),
+                    egui::Align2::LEFT_CENTER,
+                    &*file.rel,
+                    egui::FontId::proportional(12.0),
+                    color,
+                );
             }
         });
     }

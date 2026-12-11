@@ -8,6 +8,7 @@
 mod actions;
 mod display;
 mod manage;
+pub(crate) mod reveal;
 pub(crate) mod shortcut;
 
 use std::time::{Duration, Instant};
