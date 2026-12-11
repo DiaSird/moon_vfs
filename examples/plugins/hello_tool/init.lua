@@ -1,4 +1,6 @@
--- A Tools menu entry with settings: shows what a plugin sees of the open instance.
+-- A Tools menu entry with settings, translated (locales/en.json, ja.json): shows what a
+-- plugin sees of the open instance.
+
 ---The settings below, as `ctx.settings` holds them.
 ---@class hello_tool.Settings
 ---@field greeting string
@@ -7,25 +9,30 @@
 ---@type moon.Plugin<hello_tool.Settings>
 return {
   id = "hello_tool",
-  name = "Hello tool",
+  name = "@name",
   version = "1.0.0",
   author = "moon_vfs",
-  description = "Tools menu › Hello: counts the mods of the profile. Try its settings.",
+  description = "@description",
   license = "MIT OR Apache-2.0",
 
   settings = {
-    { id = "greeting", kind = "text", label = "Greeting", default = "Hello" },
-    { id = "only_enabled", kind = "bool", label = "Count only enabled mods", default = true },
+    { id = "greeting", kind = "text", label = "@settings.greeting", default = "Hello" },
+    { id = "only_enabled", kind = "bool", label = "@settings.only_enabled", default = true },
   },
 
   tool = {
-    title = "Hello",
+    title = "@tool",
     run = function(ctx)
       local count = 0
       for _, mod in ipairs(ctx.mods.list()) do
         if mod.enabled or not ctx.settings.only_enabled then count = count + 1 end
       end
-      ctx.ui.notify(("%s! %s / %s: %d mods"):format(ctx.settings.greeting, ctx.game.name, ctx.profile.name, count))
+      ctx.ui.notify(ctx.tr("counted", {
+        greeting = ctx.settings.greeting,
+        game = ctx.game.name,
+        profile = ctx.profile.name,
+        count = count,
+      }))
     end,
   },
 

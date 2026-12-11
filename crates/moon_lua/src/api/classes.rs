@@ -271,6 +271,7 @@ pub(super) const ALL: &[Class] = &[
                 "The dialogs' answers in order: a form's values, `true` for OK, a choice's index; `false` cancels.",
             ),
             p("game_files", "string[]?", "What `ctx.game.glob` sees in the data folder."),
+            p("lang", "string?", "The UI language for `ctx.tr` and `@key` labels. Default: `en`."),
         ],
     },
 ];

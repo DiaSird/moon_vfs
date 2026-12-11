@@ -58,6 +58,14 @@ impl App {
         self.lua = Some(LuaPlugins { host, plugins: Vec::new(), stored, opened: None, asks: Default::default() });
     }
 
+    /// The UI language code (`system` resolved): what plugins translate into.
+    pub(crate) fn ui_lang(&self) -> String {
+        match self.settings.language.as_str() {
+            "system" => moon_i18n::system_language(),
+            code => code.to_owned(),
+        }
+    }
+
     pub(crate) fn plugins_dir(&self) -> std::path::PathBuf {
         self.home.root().join("plugins")
     }
@@ -110,14 +118,14 @@ impl App {
 
     pub(crate) fn run_lua_tool(&mut self, id: String) {
         let (Some(lua), Some(session)) = (&self.lua, &self.session) else { return };
-        lua.host.run_tool(id, snapshot_of(session));
+        lua.host.run_tool(id, snapshot_of(session, &self.ui_lang()));
     }
 
     /// Tell the plugins about `event` (nothing when none is loaded).
     pub(super) fn lua_event(&mut self, event: Event) {
         let (Some(lua), Some(session)) = (&self.lua, &self.session) else { return };
         if lua.plugins.iter().any(|p| p.info.is_some()) {
-            lua.host.event(event, snapshot_of(session));
+            lua.host.event(event, snapshot_of(session, &self.ui_lang()));
         }
     }
 
@@ -137,7 +145,7 @@ impl App {
     /// The plugin thread and a snapshot for a launch's `before_run`, when a plugin is loaded.
     pub(super) fn lua_call(&self) -> Option<(Host, Snapshot)> {
         let (lua, session) = (self.lua.as_ref()?, self.session.as_ref()?);
-        lua.plugins.iter().any(|p| p.info.is_some()).then(|| (lua.host.clone(), snapshot_of(session)))
+        lua.plugins.iter().any(|p| p.info.is_some()).then(|| (lua.host.clone(), snapshot_of(session, &self.ui_lang())))
     }
 }
 
@@ -146,7 +154,7 @@ fn path(p: impl AsRef<std::path::Path>) -> String {
 }
 
 /// What a plugin call sees of the session.
-pub(crate) fn snapshot_of(session: &Session) -> Snapshot {
+pub(crate) fn snapshot_of(session: &Session, lang: &str) -> Snapshot {
     let instance = &session.instance;
     let profile = &session.profile;
     let settings = instance.profile_settings(&profile.name).unwrap_or_default();
@@ -195,5 +203,6 @@ pub(crate) fn snapshot_of(session: &Session) -> Snapshot {
         },
         mods,
         game_files: None,
+        lang: lang.to_owned(),
     }
 }

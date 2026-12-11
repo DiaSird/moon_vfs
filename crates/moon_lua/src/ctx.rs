@@ -100,6 +100,7 @@ pub(crate) fn build(lua: &Lua, snap: &Snapshot, settings: &Values) -> mlua::Resu
         Ok(())
     })?;
     crate::dialog::add(lua, &ui)?;
+    crate::locale::add(lua, &ctx)?;
     ctx.set("ui", ui)?;
     Ok(ctx)
 }

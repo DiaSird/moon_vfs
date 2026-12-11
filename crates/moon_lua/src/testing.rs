@@ -20,6 +20,7 @@ use crate::{
     api::bind,
     ctx::{self, Effects},
     dialog::Asker,
+    locale::{Locales, Tr},
     manifest::{Info, Value, Values},
     sandbox,
     snapshot::{Game, Instance, Mod, Profile, Snapshot},
@@ -117,7 +118,8 @@ fn run_file(dir: &Path, folder: &str, file: &Path) -> mlua::Result<Vec<(String, 
     let plugin: Table = sandbox::timed(&lua, || lua.load(init).set_name(format!("@{folder}/init.lua")).eval())?;
     let info = Rc::new(Info::from_table(&plugin, folder)?);
     let cases = lua.create_table()?;
-    let t = module(&lua, &cases, &info)?;
+    let locales = Rc::new(Locales::load(dir).map_err(mlua::Error::runtime)?);
+    let t = module(&lua, &cases, &info, &locales)?;
     // `require("moon.test")` beside the plugin's own modules.
     let wrap: Function = lua
         .load("local t, inner = ...; return function(name) if name == 'moon.test' then return t end return inner(name) end")
@@ -136,13 +138,14 @@ fn run_file(dir: &Path, folder: &str, file: &Path) -> mlua::Result<Vec<(String, 
         let result = sandbox::timed(&lua, || f.call::<()>(()));
         lua.remove_app_data::<Recorder>();
         lua.remove_app_data::<Asker>();
+        lua.remove_app_data::<Tr>();
         out.push((title, result.err().map(|e| e.to_string())));
     }
     Ok(out)
 }
 
 /// The `moon.test` module.
-pub(crate) fn module(lua: &Lua, cases: &Table, info: &Rc<Info>) -> mlua::Result<Table> {
+pub(crate) fn module(lua: &Lua, cases: &Table, info: &Rc<Info>, locales: &Rc<Locales>) -> mlua::Result<Table> {
     const CLASS: &str = "moon.Test";
     let t = lua.create_table()?;
     let list = cases.clone();
@@ -163,8 +166,8 @@ pub(crate) fn module(lua: &Lua, cases: &Table, info: &Rc<Info>) -> mlua::Result<
             Ok(())
         }
     })?;
-    let info = Rc::clone(info);
-    bind::function(lua, &t, CLASS, "ctx", move |lua, spec: Option<Table>| fake_ctx(lua, &info, spec))?;
+    let (info, locales) = (Rc::clone(info), Rc::clone(locales));
+    bind::function(lua, &t, CLASS, "ctx", move |lua, spec: Option<Table>| fake_ctx(lua, &info, &locales, spec))?;
     bind::function(lua, &t, CLASS, "tree", |_, files: Vec<String>| Ok(Tree::new(&files)))?;
     bind::function(lua, &t, CLASS, "run", |lua, spec: Option<Table>| {
         let run = ctx::run_table(lua, &crate::Run { program: "game.exe".into(), ..crate::Run::default() })?;
@@ -180,7 +183,7 @@ pub(crate) fn module(lua: &Lua, cases: &Table, info: &Rc<Info>) -> mlua::Result<
 }
 
 /// `t.ctx(spec)`: a `ctx` over the instance `spec` describes, recording what it asks for.
-fn fake_ctx(lua: &Lua, info: &Info, spec: Option<Table>) -> mlua::Result<Table> {
+fn fake_ctx(lua: &Lua, info: &Info, locales: &Rc<Locales>, spec: Option<Table>) -> mlua::Result<Table> {
     let spec = match spec {
         Some(s) => s,
         None => lua.create_table()?,
@@ -234,7 +237,9 @@ fn fake_ctx(lua: &Lua, info: &Info, spec: Option<Table>) -> mlua::Result<Table> 
         },
         mods,
         game_files: Some(spec.get::<Option<Vec<String>>>("game_files")?.unwrap_or_default()),
+        lang: spec.get::<Option<String>>("lang")?.unwrap_or_else(|| "en".to_owned()),
     };
+    lua.set_app_data(Tr { lang: snap.lang.clone(), locales: Rc::clone(locales) });
     let mut given = Values::new();
     if let Some(settings) = spec.get::<Option<Table>>("settings")? {
         for pair in settings.pairs::<String, LuaValue>() {

@@ -53,6 +53,8 @@ pub struct Snapshot {
     /// What `ctx.game.glob` lists instead of the data folder on disk (paths with `/`): set
     /// by plugin tests, `None` in the app.
     pub game_files: Option<Vec<String>>,
+    /// The UI language (`ja`, `en`): what `ctx.tr` and `@key` labels of dialogs use.
+    pub lang: String,
 }
 
 /// A program about to start (the `before_run` and `after_run` events). `before_run` may

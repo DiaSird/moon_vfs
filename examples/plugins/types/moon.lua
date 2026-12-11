@@ -78,6 +78,21 @@ function require(name) end
 ---@field settings S The plugin's settings, by id: `S` of `moon.Plugin<S>`, a class the plugin declares.
 ---@field log moon.Log Lines for the log window.
 ---@field ui moon.Ui Messages and dialogs.
+local Ctx = {}
+
+---The text of `key` in the UI language, from the plugin's `locales/<lang>.json`; else English, else the key. `{name}` in it is replaced by `args.name`.
+---
+---# Note
+---Labels of the manifest, the settings and the dialogs that start with `@` are keys too: `label = "@settings.prefix"`.
+---
+---# Example
+---```lua
+---ctx.ui.notify(ctx.tr("renamed", { count = 3 })) -- "{count} mods renamed"
+---```
+---@param key string Nested objects of the JSON are joined with `.`.
+---@param args table<string, string|number>?
+---@return string
+function Ctx.tr(key, args) end
 
 ---The game of the open instance.
 ---@class moon.Game
@@ -537,3 +552,4 @@ function Test.run(spec) end
 ---@field settings table<string, string|boolean|number>? Over the defaults of the plugin's settings.
 ---@field answers (table<string, string|boolean|number>|boolean|integer)[]? The dialogs' answers in order: a form's values, `true` for OK, a choice's index; `false` cancels.
 ---@field game_files string[]? What `ctx.game.glob` sees in the data folder.
+---@field lang string? The UI language for `ctx.tr` and `@key` labels. Default: `en`.

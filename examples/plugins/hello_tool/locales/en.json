@@ -1,0 +1,10 @@
+{
+  "name": "Hello tool",
+  "description": "Tools menu › Hello: counts the mods of the profile. Try its settings.",
+  "tool": "Hello",
+  "counted": "{greeting}! {game} / {profile}: {count} mods",
+  "settings": {
+    "greeting": "Greeting",
+    "only_enabled": "Count only enabled mods"
+  }
+}

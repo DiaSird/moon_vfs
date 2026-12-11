@@ -2746,6 +2746,7 @@ dependencies = [
  "crossbeam-channel",
  "mlua",
  "serde",
+ "serde_json",
  "tempfile",
 ]
 

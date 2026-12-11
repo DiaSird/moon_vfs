@@ -56,6 +56,9 @@ fn every_function_in_ctx_went_through_bind() {
     let records = records();
     for pair in ctx.pairs::<String, Value>() {
         let (key, value) = pair.unwrap();
+        if value.is_function() {
+            assert!(records.iter().any(|r| r.class == "moon.Ctx" && r.name == key), "ctx.{key}: use api::bind");
+        }
         let Value::Table(t) = value else { continue };
         for inner in t.pairs::<String, Value>() {
             let (name, value) = inner.unwrap();

@@ -10,6 +10,7 @@ mod ctx;
 mod dialog;
 mod game_files;
 mod host;
+mod locale;
 mod manifest;
 mod sandbox;
 pub mod snapshot;
@@ -29,6 +30,7 @@ pub use self::{
     ctx::{Effect, Level},
     dialog::{Answer, Ask, AskKind},
     host::Event,
+    locale::Locales,
     manifest::{Field, FieldKind, Info, Value, Values},
     snapshot::{Run, Snapshot},
 };
@@ -44,6 +46,8 @@ pub struct Plugin {
     pub info: Option<Info>,
     /// Why it failed to load.
     pub error: Option<String>,
+    /// Its translations (empty while it is off): for `@key` labels.
+    pub locales: Locales,
 }
 
 /// What one call asked for, or why it failed.

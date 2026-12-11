@@ -16,6 +16,7 @@ use crate::{
     InstallPlan, Message, Outcome, Plugin,
     ctx::{self, Effects},
     dialog::Asker,
+    locale::{Locales, Tr},
     manifest::{Info, Values},
     sandbox,
     snapshot::{Run, Snapshot},
@@ -58,6 +59,7 @@ struct Loaded {
     lua: Lua,
     table: Table,
     info: Info,
+    locales: Rc<Locales>,
 }
 
 struct State {
@@ -111,6 +113,7 @@ impl State {
                 match load(&dir, &folder) {
                     Ok(loaded) => {
                         plugin.info = Some(loaded.info.clone());
+                        plugin.locales = (*loaded.locales).clone();
                         self.loaded.push(loaded);
                     }
                     Err(e) => plugin.error = Some(e.to_string()),
@@ -128,11 +131,13 @@ impl State {
         let lua = &plugin.lua;
         lua.set_app_data(Effects::default());
         lua.set_app_data(Asker { plugin: plugin.info.id.clone(), notify: Rc::clone(&self.notify) });
+        lua.set_app_data(Tr { lang: snap.lang.clone(), locales: Rc::clone(&plugin.locales) });
         let empty = Values::new();
         let stored = self.settings.get(&plugin.info.id).unwrap_or(&empty);
         let settings = plugin.info.settings_with(stored);
         let result = ctx::build(lua, snap, &settings).and_then(|ctx| sandbox::timed(lua, || f(lua, ctx)));
         lua.remove_app_data::<Asker>();
+        lua.remove_app_data::<Tr>();
         let effects = lua.remove_app_data::<Effects>().map(|e| e.0.into_inner()).unwrap_or_default();
         let (value, error) = match result {
             Ok(value) => (Some(value), None),
@@ -251,5 +256,6 @@ fn load(dir: &Path, folder: &str) -> mlua::Result<Loaded> {
         std::fs::read_to_string(&file).map_err(|e| mlua::Error::runtime(format!("{}: {e}", file.display())))?;
     let table: Table = sandbox::timed(&lua, || lua.load(source).set_name(format!("@{folder}/init.lua")).eval())?;
     let info = Info::from_table(&table, folder)?;
-    Ok(Loaded { lua, table, info })
+    let locales = Rc::new(Locales::load(dir).map_err(mlua::Error::runtime)?);
+    Ok(Loaded { lua, table, info, locales })
 }

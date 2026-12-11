@@ -144,12 +144,13 @@ impl App {
             .map(|tool| (tool.id(), tool.title().to_owned()))
             .collect();
         // Lua plugins' tools, for this game.
+        let lang = self.ui_lang();
         let lua_tools: Vec<(String, String)> = self.lua.as_ref().map_or_else(Vec::new, |lua| {
             lua.plugins
                 .iter()
-                .filter_map(|p| p.info.as_ref())
-                .filter(|i| i.applies_to(&session.instance.game.id))
-                .filter_map(|i| Some((i.id.clone(), i.tool.clone()?)))
+                .filter_map(|p| Some((p.info.as_ref()?, &p.locales)))
+                .filter(|(i, _)| i.applies_to(&session.instance.game.id))
+                .filter_map(|(i, locales)| Some((i.id.clone(), locales.label(&lang, i.tool.as_deref()?))))
                 .collect()
         });
         if tools.is_empty() && lua_tools.is_empty() {

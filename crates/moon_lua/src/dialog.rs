@@ -64,7 +64,20 @@ pub(crate) struct Asker {
 }
 
 /// Send the dialog and wait for the answer, with the budget paused.
-fn ask(lua: &Lua, title: String, kind: AskKind) -> Option<Answer> {
+fn ask(lua: &Lua, title: &str, kind: AskKind) -> Option<Answer> {
+    // `@key` texts in the UI language. A choose answer is an index, so its choices can be
+    // shown translated; a form's choice values are what the plugin gets back, so they stay.
+    let tr = |s: &str| crate::locale::label(lua, s);
+    let title = tr(title);
+    let kind = match kind {
+        AskKind::Fields(fields) => {
+            AskKind::Fields(fields.into_iter().map(|f| Field { label: tr(&f.label), ..f }).collect())
+        }
+        AskKind::Confirm(text) => AskKind::Confirm(tr(&text)),
+        AskKind::Choose { text, choices } => {
+            AskKind::Choose { text: tr(&text), choices: choices.iter().map(|c| tr(c)).collect() }
+        }
+    };
     let (reply, answer) = crossbeam_channel::bounded(1);
     {
         let asker = lua.app_data_ref::<Asker>()?;
@@ -92,7 +105,7 @@ pub(crate) fn add(lua: &Lua, ui: &Table) -> mlua::Result<()> {
     bind::function(lua, ui, "moon.Ui", "ask", |lua, t: Table| {
         let fields = manifest::fields(t.get("fields")?)?;
         let defaults: Values = fields.iter().map(|f| (f.id.clone(), f.default.clone())).collect();
-        let Some(Answer::Values(mut values)) = ask(lua, text(&t, "title")?, AskKind::Fields(fields)) else {
+        let Some(Answer::Values(mut values)) = ask(lua, &text(&t, "title")?, AskKind::Fields(fields)) else {
             return Ok(None);
         };
         let out = lua.create_table()?;
@@ -105,7 +118,7 @@ pub(crate) fn add(lua: &Lua, ui: &Table) -> mlua::Result<()> {
     })?;
     bind::function(lua, ui, "moon.Ui", "confirm", |lua, arg: LuaValue| {
         let (title, text) = title_and_text(&arg)?;
-        Ok(matches!(ask(lua, title, AskKind::Confirm(text)), Some(Answer::Yes)))
+        Ok(matches!(ask(lua, &title, AskKind::Confirm(text)), Some(Answer::Yes)))
     })?;
     bind::function(lua, ui, "moon.Ui", "choose", |lua, t: Table| {
         let choices: Vec<String> = t.get::<Option<Vec<String>>>("choices")?.unwrap_or_default();
@@ -113,7 +126,7 @@ pub(crate) fn add(lua: &Lua, ui: &Table) -> mlua::Result<()> {
             return Err(mlua::Error::runtime("choose: no choices"));
         }
         let kind = AskKind::Choose { text: text(&t, "text")?, choices: choices.clone() };
-        match ask(lua, text(&t, "title")?, kind) {
+        match ask(lua, &text(&t, "title")?, kind) {
             // Lua counts from 1; the text comes along so the plugin need not look it up.
             Some(Answer::Choice(i)) if i < choices.len() => Ok((Some(i + 1), Some(choices[i].clone()))),
             _ => Ok((None, None)),

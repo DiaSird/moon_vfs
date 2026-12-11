@@ -1,0 +1,10 @@
+{
+  "name": "Hello ツール",
+  "description": "ツール › Hello: プロファイルの mod を数える。設定も試せる。",
+  "tool": "Hello",
+  "counted": "{greeting}! {game} / {profile}: mod {count} 個",
+  "settings": {
+    "greeting": "挨拶",
+    "only_enabled": "有効な mod だけ数える"
+  }
+}

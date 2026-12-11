@@ -27,6 +27,20 @@ const PATH_ERROR: &str = "When a path leaves the mod (`..`, a drive, an absolute
 
 pub(super) const ALL: &[Func] = &[
     Func {
+        class: "moon.Ctx",
+        name: "tr",
+        summary: "The text of `key` in the UI language, from the plugin's `locales/<lang>.json`; else English, \
+                  else the key. `{name}` in it is replaced by `args.name`.",
+        note: "Labels of the manifest, the settings and the dialogs that start with `@` are keys too: \
+               `label = \"@settings.prefix\"`.",
+        example: "ctx.ui.notify(ctx.tr(\"renamed\", { count = 3 })) -- \"{count} mods renamed\"",
+        params: &[
+            a("key", "Nested objects of the JSON are joined with `.`."),
+            shaped("args", "table<string, string|number>?", ""),
+        ],
+        ..Func::EMPTY
+    },
+    Func {
         name: "case",
         summary: "A test: `f` runs with the time budget; an error in it fails the test.",
         example: "t.case(\"adds the arguments\", function() t.ok(true) end)",

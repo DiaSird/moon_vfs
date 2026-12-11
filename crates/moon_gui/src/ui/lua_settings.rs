@@ -35,10 +35,13 @@ impl App {
             return;
         }
         let mut reload = false;
+        let lang = self.ui_lang();
+        let Some(lua) = &mut self.lua else { return };
         for plugin in &lua.plugins {
+            let tr = |s: &str| plugin.locales.label(&lang, s);
             widgets::card(ui, |ui| {
                 let mut on = plugin.enabled;
-                let name = plugin.info.as_ref().map_or(plugin.folder.as_str(), |i| i.name.as_str());
+                let name = plugin.info.as_ref().map_or_else(|| plugin.folder.clone(), |i| tr(&i.name));
                 ui.horizontal(|ui| {
                     if ui.add(Switch::new(&mut on, RichText::new(name).strong())).changed() {
                         if on {
@@ -58,7 +61,7 @@ impl App {
                     }
                 });
                 if let Some(info) = plugin.info.as_ref().filter(|i| !i.description.is_empty()) {
-                    ui.label(RichText::new(&info.description).small());
+                    ui.label(RichText::new(tr(&info.description)).small());
                 }
                 if let Some(error) = &plugin.error {
                     ui.colored_label(p.danger, error);
@@ -70,7 +73,8 @@ impl App {
                 let values = lua.stored.settings.entry(info.id.clone()).or_default();
                 let mut changed = false;
                 for field in &info.settings {
-                    changed |= field_ui(ui, field, values);
+                    let field = moon_lua::Field { label: tr(&field.label), ..field.clone() };
+                    changed |= field_ui(ui, &field, values);
                 }
                 if changed {
                     lua.host.set_settings(info.id.clone(), values.clone());

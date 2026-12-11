@@ -175,7 +175,7 @@ pub(crate) fn record() -> Vec<Record> {
         lua.globals().set("tree", crate::tree::userdata(&lua, &tree)?)?;
         lua.load("tree:find('a')").exec()?;
         let cases = lua.create_table()?;
-        crate::testing::module(&lua, &cases, &std::rc::Rc::new(crate::Info::default())).map(drop)
+        crate::testing::module(&lua, &cases, &std::rc::Rc::default(), &std::rc::Rc::default()).map(drop)
     })();
     let records = RECORDS.with_borrow_mut(Option::take).unwrap_or_default();
     built.map(|()| records).unwrap_or_default()

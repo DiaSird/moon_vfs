@@ -12,3 +12,9 @@ t.case("counts every mod when told", function()
   plugin.tool.run(ctx)
   t.eq(ctx.calls[1][2], "Hello! Test game / Default: 2 mods")
 end)
+
+t.case("speaks the UI language", function()
+  local ctx = t.ctx { lang = "ja", mods = { "A" } }
+  plugin.tool.run(ctx)
+  t.eq(ctx.calls[1][2], "Hello! Test game / Default: mod 1 個")
+end)

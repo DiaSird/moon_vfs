@@ -322,11 +322,14 @@ checks types. In this repository `.vscode/settings.json` points LuaLS at
 
 ### Translations
 
-A plugin may ship `locales/<lang>.json` (the format of moon_vfs's own locales: flat keys to
-text, `{name}` placeholders). `ctx.tr(key, args)` returns the text in the UI language, else
-English, else the key. Labels in the manifest and in `settings` that start with `@` are keys
-(`label = "@settings.prefix"`), so Settings › Plugins shows them translated. A plugin without
-locales just writes plain text. MO2 needs Qt `.qm` files per plugin for the same thing.
+A plugin may ship `locales/<lang>.json` in the format of moon_vfs's own locales (keys to
+text; nested objects are joined with `.`; `{name}` placeholders). `ctx.tr(key, args)`
+returns the text in the UI language (`ja-JP` also tries `ja`), else English, else the key.
+Texts of the manifest (`name`, `description`, the tool's `title`), of `settings` labels and
+of dialogs (titles, labels, texts, the choices of `choose`) that start with `@` are keys:
+`label = "@settings.prefix"`. A form's `choice` values are not translated: they are what the
+plugin gets back. A plugin without locales writes plain text. In tests, `t.ctx { lang = "ja" }`.
+`examples/plugins/hello_tool` is translated. (MO2 needs Qt `.qm` files per plugin for this.)
 
 ### Unsafe APIs
 
