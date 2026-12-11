@@ -125,6 +125,14 @@ fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &[String]) {
         }
     });
     ui.add(Slider::new(&mut s.glass_opacity, 0.0..=2.0).text("Glass opacity"));
+    ui.horizontal(|ui| {
+        ui.label("Size");
+        let titles = crate::settings::UI_SCALES.map(|(name, _)| name);
+        let mut at = crate::settings::UI_SCALES.iter().position(|(_, v)| (*v - s.ui_scale).abs() < 0.01).unwrap_or(1);
+        if widgets::segmented(ui, "ui_scale", &mut at, &titles, false).changed() {
+            s.ui_scale = crate::settings::UI_SCALES[at].1;
+        }
+    });
 }
 
 fn general(ui: &mut Ui, s: &mut GuiSettings) {

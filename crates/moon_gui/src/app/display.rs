@@ -15,6 +15,11 @@ pub(super) struct Applied {
 
 impl App {
     pub(super) fn apply_display(&mut self, frame: &eframe::Frame) {
+        // A zoom scales text, rows and buttons alike, so a layout made at 1.0 stays balanced.
+        let scale = self.settings.ui_scale.clamp(0.75, 2.0);
+        if self.ctx.zoom_factor() != scale {
+            self.ctx.set_zoom_factor(scale);
+        }
         let opacity = self.settings.glass_opacity.to_bits();
         // Compare by reference: no per-frame clone of the theme name.
         let changed = self.applied.theme.as_ref().is_none_or(|(t, o)| *t != self.settings.theme || *o != opacity);

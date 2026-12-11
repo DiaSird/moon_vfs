@@ -21,6 +21,9 @@ pub(crate) enum BackendChoice {
     Link,
 }
 
+/// The sizes offered in Settings: compact is the layout the widgets are designed at.
+pub(crate) const UI_SCALES: [(&str, f32); 3] = [("Compact", 1.0), ("Normal", 1.15), ("Large", 1.3)];
+
 /// Where the main window was: restored at the next start.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub(crate) struct WindowGeometry {
@@ -42,6 +45,8 @@ pub(crate) struct GuiSettings {
     /// Draw our own title bar instead of the OS one. Takes a restart.
     pub custom_title_bar: bool,
     pub window_controls: WindowControls,
+    /// Size of everything (text, rows, buttons): 1.0 is the compact layout.
+    pub ui_scale: f32,
     /// Multiplies the glass alpha (0 = clear, 1 = theme, 2 = twice as opaque).
     pub glass_opacity: f32,
     pub view: ViewState,
@@ -66,6 +71,7 @@ impl Default for GuiSettings {
             custom_title_bar: true,
             window_controls: if cfg!(target_os = "macos") { WindowControls::Mac } else { WindowControls::Windows },
             glass_opacity: 1.0,
+            ui_scale: UI_SCALES[1].1,
             view: ViewState::new(),
             last_instance: None,
             side_tab: String::new(),
