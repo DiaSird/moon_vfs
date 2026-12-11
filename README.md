@@ -73,10 +73,10 @@ cargo xtask dist
 # The release build (LTO), as tags get it: target/dist/moon_vfs-<version>-<os>-<arch>.zip.
 cargo xtask dist --release
 
-# Set the workspace version, test, commit, tag 0.1.0 and pack; pushing stays manual.
+# Set the workspace version, test, commit, tag v0.1.0 and pack; pushing stays manual.
 cargo xtask release 0.1.0
 # Pushing the tag builds Windows, Linux and macOS packages and publishes the release.
-git push origin main 0.1.0
+git push origin main v0.1.0
 ```
 
 CI checks formatting, clippy, the tests (nextest) and the packages on every platform.

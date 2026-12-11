@@ -30,7 +30,7 @@ Tasks:
                              development build (profile release-no-lto, `-dev` in the name).
                              The usvfs files come from the pinned vfs release, or from <dir>.
   release <version>          Set the workspace version (e.g. 0.1.0), run the tests, commit,
-                             tag <version>, then run dist. Nothing is pushed.
+                             tag v<version>, then run dist. Nothing is pushed.
   lua-types                  Write the plugin API's LuaLS definitions into examples/plugins.
   test-plugin <dir>          Run a Lua plugin's tests/*.lua.";
 

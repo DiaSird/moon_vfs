@@ -1,10 +1,10 @@
 name: Release
 
-# `cargo xtask release <version>` tags locally; pushing the tag (`0.1.0`, bare like the crate
-# version) builds every platform and publishes the packages.
+# `cargo xtask release <version>` tags locally; pushing the tag (`v0.1.0`) builds every
+# platform and publishes the packages.
 on:
   push:
-    tags: ["[0-9]+.[0-9]+.[0-9]+*"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
   workflow_dispatch:
     inputs:
       tag:
@@ -61,5 +61,5 @@ jobs:
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" dist/*.zip --clobber
           else
-            gh release create "$TAG" dist/*.zip --title "moon_vfs $TAG" --generate-notes --target "${{ github.sha }}"
+            gh release create "$TAG" dist/*.zip --title "Moon VFS $TAG" --generate-notes --target "${{ github.sha }}"
           fi

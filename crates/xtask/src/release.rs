@@ -1,5 +1,6 @@
-//! `cargo xtask release <version>`: version, tests, commit, tag, package. The tag is the bare
-//! version (`0.1.0`), as in the vfs releases.
+//! `cargo xtask release <version>`: version, tests, commit, tag, package. The tag is the
+//! version with a `v` (`v0.1.0`), as most GitHub projects tag: `git tag -l 'v*'` lists the
+//! releases apart from any other tag.
 //!
 //! Pushing and publishing stay manual: they are seen by everyone and hard to take back, so the
 //! task stops at a local tag and a zip and prints the commands.
@@ -7,14 +8,17 @@
 use crate::{Result, output, root, run as cmd, target_dir};
 
 pub(crate) fn run(version: &str) -> Result<()> {
+    // `v0.1.0` given for `0.1.0`: the tag's spelling, accepted as the version.
+    let version = version.strip_prefix('v').unwrap_or(version);
+    let tag = format!("v{version}");
     if !is_version(version) {
         return Err(format!("`{version}` is not a version like 0.1.0 or 1.0.0-beta.1"));
     }
     if !output("git", &["status", "--porcelain", "--untracked-files=no"])?.trim().is_empty() {
         return Err("commit or stash the changes first: the release commit holds only the version".into());
     }
-    if !output("git", &["tag", "--list", version])?.trim().is_empty() {
-        return Err(format!("tag {version} exists already"));
+    if !output("git", &["tag", "--list", &tag])?.trim().is_empty() {
+        return Err(format!("tag {tag} exists already"));
     }
 
     let path = root().join("Cargo.toml");
@@ -31,13 +35,16 @@ pub(crate) fn run(version: &str) -> Result<()> {
         cmd("git", &["add", "Cargo.toml", "Cargo.lock"])?;
         cmd("git", &["commit", "-q", "-m", &format!("Release {version}")])?;
     }
-    cmd("git", &["tag", "-a", version, "-m", &format!("moon_vfs {version}")])?;
+    cmd("git", &["tag", "-a", &tag, "-m", &format!("Moon VFS {version}")])?;
     crate::dist::run(&crate::dist::Options { release: true, usvfs_dir: None })?;
 
     let dist = target_dir().join("dist");
-    println!("\nTagged {version}. To publish:");
-    println!("  git push origin HEAD {version}");
-    println!("  gh release create {version} --title {version} --generate-notes \"{}\"", dist.join("*.zip").display());
+    println!("\nTagged {tag}. To publish (the Release workflow builds every platform):");
+    println!("  git push origin HEAD {tag}");
+    println!(
+        "  or by hand: gh release create {tag} --title {tag} --generate-notes \"{}\"",
+        dist.join("*.zip").display()
+    );
     Ok(())
 }
 
