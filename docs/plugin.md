@@ -224,18 +224,52 @@ plugins/
   types/moon.lua       ---@meta definitions of ctx, the manifest and the settings
 ```
 
-```lua
+Doc comments follow rustdoc: a summary line, then the sections that apply, in this order:
+`# Errors` (what raises and why), `# Note` (pitfalls, cost, permissions) and `# Example`.
+LuaLS renders them as Markdown in hover and completion.
+
+````lua
 ---@meta
+
+---A mod of the open profile.
 ---@class moon.Mod
----@field name string
----@field enabled boolean
----@field priority integer
+---@field name string Folder name of the mod.
+---@field enabled boolean Checked in the open profile.
+---@field priority integer 0 is the lowest; higher wins a file conflict.
 
 ---@class moon.Mods
 local Mods = {}
+
+---Every mod of the open profile, lowest priority first.
+---
+---# Note
+---A snapshot taken for this call: changes made by `set_enabled` show in the next call.
+---
+---# Example
+---```lua
+---for _, mod in ipairs(ctx.mods.list()) do
+---  if mod.enabled then ctx.log.info(mod.name) end
+---end
+---```
 ---@return moon.Mod[]
 function Mods.list() end
-```
+
+---Check or uncheck mods; saved like a click in the mod list.
+---
+---# Errors
+---When a name is not a mod of the open profile (nothing changes then).
+---
+---# Example
+---```lua
+---ctx.mods.set_enabled({ "SkyUI", "SKSE" }, true)
+---```
+---@param names string[] Mod folder names.
+---@param enabled boolean
+function Mods.set_enabled(names, enabled) end
+````
+
+The Rust table holds the same sections as fields (`summary`, `errors`, `note`, `example`),
+so a test can also require an `# Example` for every function, and run it (see Testing).
 
 Opening the plugins folder in VS Code (or any editor with LuaLS) then completes `ctx.` and
 checks types. Since the bindings and the definitions come from the same table, they cannot
@@ -265,6 +299,40 @@ permissions = { "process" }   -- ctx.unsafe.process: affinity, priority, of prog
 - Each permission is narrow (`process` covers only processes moon_vfs started, not any pid).
 - Common needs become built-in instead: CPU affinity and priority per program belong in the
   program editor, with no plugin at all. `ctx.unsafe` is for the rest.
+
+### Testing
+
+`moon_vfs --test-plugin <dir>` (and `cargo xtask test-plugin <dir>` while developing moon_vfs)
+runs a plugin's `tests/*.lua` without the GUI and without a game:
+
+```lua
+-- tests/installer_test.lua
+local t = require("moon.test")
+
+t.case("detects a pak mod", function()
+  local ctx = t.ctx({ files = { "Mod/Content/Paks/~mods/a.pak" } })
+  local plan = plugin.installer.detect(ctx, ctx.archive)
+  t.eq(plan.moves[1].to, "Content/Paks/~mods/a.pak")
+end)
+
+t.case("pins the game to two cores", function()
+  local ctx = t.ctx({ permissions = { "process" } })
+  plugin.events.on_launch(ctx, { pid = 42 })
+  -- Recorded, not done: no process is touched in a test.
+  t.eq(ctx.unsafe.process.calls[1], { "set_affinity", 42, 0x3 })
+end)
+```
+
+- `t.ctx(spec)` is a fake `ctx` built from a table: game, mods, files, settings,
+  permissions. Its effects (`ctx.fs` writes, `set_enabled`, `ctx.run`, every `ctx.unsafe`
+  call) are recorded in `calls` lists instead of being done. That makes the unsafe APIs
+  testable at all: a test asserts what the plugin asked for.
+- The same sandbox and time budget as a real run, so a test that passes behaves the same in
+  the app.
+- Every `# Example` of the type definitions runs as a test of moon_vfs itself (like Rust doc
+  tests), against `t.ctx`, so the examples in hover never go stale.
+- Results print as `ok` / `FAILED` lines with the Lua trace and exit non-zero on failure, for
+  a plugin's CI.
 
 ## Settings
 
