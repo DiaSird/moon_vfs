@@ -1,0 +1,202 @@
+//! What a plugin says about itself: the table its `init.lua` returns.
+//!
+//! Only the descriptive part is read here; the functions (`installer.install`, `tool.run`,
+//! `on.*`) stay in the plugin's Lua state and are looked up when called.
+
+use std::collections::BTreeMap;
+
+use mlua::{Table, Value as LuaValue};
+use serde::{Deserialize, Serialize};
+
+/// A setting's (or a dialog field's) value.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Value {
+    Bool(bool),
+    Number(f64),
+    Text(String),
+}
+
+impl Value {
+    pub(crate) fn from_lua(value: &LuaValue) -> Option<Self> {
+        match value {
+            LuaValue::Boolean(b) => Some(Self::Bool(*b)),
+            LuaValue::Integer(n) => Some(Self::Number(*n as f64)),
+            LuaValue::Number(n) => Some(Self::Number(*n)),
+            LuaValue::String(s) => Some(Self::Text(s.to_string_lossy())),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn to_lua(&self, lua: &mlua::Lua) -> mlua::Result<LuaValue> {
+        Ok(match self {
+            Self::Bool(b) => LuaValue::Boolean(*b),
+            Self::Number(n) => LuaValue::Number(*n),
+            Self::Text(s) => LuaValue::String(lua.create_string(s)?),
+        })
+    }
+}
+
+/// Values by setting (or field) id.
+pub type Values = BTreeMap<String, Value>;
+
+/// The kind of a setting or a dialog field: what control edits it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FieldKind {
+    Bool,
+    Text,
+    Number { min: Option<f64>, max: Option<f64> },
+    Choice(Vec<String>),
+}
+
+/// A typed field: a declared setting, or a field of a tool's dialog. The front end draws it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Field {
+    pub id: String,
+    pub label: String,
+    pub kind: FieldKind,
+    pub default: Value,
+}
+
+impl Field {
+    /// Read `{ id = "x", kind = "bool", label = "...", default = ... }`.
+    pub(crate) fn from_table(t: &Table) -> mlua::Result<Self> {
+        let id: String = t.get("id")?;
+        let label = t.get::<Option<String>>("label")?.unwrap_or_else(|| id.clone());
+        let default = Value::from_lua(&t.get::<LuaValue>("default")?);
+        let kind = match t.get::<Option<String>>("kind")?.as_deref().unwrap_or("text") {
+            "bool" => FieldKind::Bool,
+            "number" => FieldKind::Number { min: t.get("min")?, max: t.get("max")? },
+            "choice" => FieldKind::Choice(t.get::<Option<Vec<String>>>("choices")?.unwrap_or_default()),
+            "text" => FieldKind::Text,
+            other => return Err(mlua::Error::runtime(format!("field `{id}`: unknown kind `{other}`"))),
+        };
+        // A missing or mistyped default gets the kind's empty value: the control needs one.
+        let default = match (&kind, default) {
+            (FieldKind::Bool, Some(v @ Value::Bool(_)))
+            | (FieldKind::Number { .. }, Some(v @ Value::Number(_)))
+            | (FieldKind::Text | FieldKind::Choice(_), Some(v @ Value::Text(_))) => v,
+            (FieldKind::Bool, _) => Value::Bool(false),
+            (FieldKind::Number { min, .. }, _) => Value::Number(min.unwrap_or(0.0)),
+            (FieldKind::Choice(c), _) => Value::Text(c.first().cloned().unwrap_or_default()),
+            (FieldKind::Text, _) => Value::Text(String::new()),
+        };
+        Ok(Self { id, label, kind, default })
+    }
+}
+
+/// Read a list of field tables.
+pub(crate) fn fields(t: Option<Table>) -> mlua::Result<Vec<Field>> {
+    let Some(t) = t else { return Ok(Vec::new()) };
+    t.sequence_values::<Table>().map(|f| Field::from_table(&f?)).collect()
+}
+
+/// A plugin as the front end lists it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Info {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub author: String,
+    pub description: String,
+    /// Game ids it is for; empty: every game.
+    pub games: Vec<String>,
+    pub settings: Vec<Field>,
+    /// The installer's priority, when the plugin has one.
+    pub installer: Option<i64>,
+    /// The Tools menu entry, when the plugin has a tool.
+    pub tool: Option<String>,
+    /// Names of the events it handles.
+    pub events: Vec<String>,
+}
+
+impl Info {
+    /// Read the table `init.lua` returned; `folder` is the plugin's folder name, the id when
+    /// the table has none.
+    pub(crate) fn from_table(t: &Table, folder: &str) -> mlua::Result<Self> {
+        let text = |key: &str| t.get::<Option<String>>(key).map(Option::unwrap_or_default);
+        let id = t.get::<Option<String>>("id")?.unwrap_or_else(|| folder.to_owned());
+        let installer = match t.get::<Option<Table>>("installer")? {
+            Some(i) => Some(i.get::<Option<i64>>("priority")?.unwrap_or(50)),
+            None => None,
+        };
+        let tool = match t.get::<Option<Table>>("tool")? {
+            Some(tool) => Some(tool.get::<Option<String>>("title")?.unwrap_or_else(|| id.clone())),
+            None => None,
+        };
+        let mut events = Vec::new();
+        if let Some(on) = t.get::<Option<Table>>("on")? {
+            for pair in on.pairs::<String, LuaValue>() {
+                let (name, f) = pair?;
+                if f.is_function() {
+                    events.push(name);
+                }
+            }
+            events.sort();
+        }
+        Ok(Self {
+            name: t.get::<Option<String>>("name")?.unwrap_or_else(|| id.clone()),
+            id,
+            version: text("version")?,
+            author: text("author")?,
+            description: text("description")?,
+            games: t.get::<Option<Vec<String>>>("games")?.unwrap_or_default(),
+            settings: fields(t.get("settings")?)?,
+            installer,
+            tool,
+            events,
+        })
+    }
+
+    /// Whether the plugin is for game `id`.
+    pub fn applies_to(&self, game: &str) -> bool {
+        self.games.is_empty() || self.games.iter().any(|g| g.eq_ignore_ascii_case(game))
+    }
+
+    /// The declared settings' defaults overlaid with the stored `values`.
+    pub fn settings_with(&self, values: &Values) -> Values {
+        self.settings
+            .iter()
+            .map(|f| (f.id.clone(), values.get(&f.id).cloned().unwrap_or_else(|| f.default.clone())))
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn info(src: &str) -> Info {
+        let lua = mlua::Lua::new();
+        let t: Table = lua.load(src).eval().unwrap();
+        Info::from_table(&t, "folder").unwrap()
+    }
+
+    #[test]
+    fn reads_the_plugin_table() {
+        let i = info(
+            r#"return {
+                name = "Wilds", version = "1.0", games = { "monsterhunterwilds" },
+                settings = {
+                    { id = "on", kind = "bool", label = "On", default = true },
+                    { id = "mode", kind = "choice", choices = { "a", "b" } },
+                    { id = "n", kind = "number", min = 2 },
+                },
+                installer = { install = function() end },
+                tool = { title = "Rename", run = function() end },
+                on = { before_run = function() end, note = "not a function" },
+            }"#,
+        );
+        assert_eq!(
+            (i.id.as_str(), i.name.as_str(), i.installer, i.tool.as_deref()),
+            ("folder", "Wilds", Some(50), Some("Rename"))
+        );
+        assert_eq!(i.events, ["before_run"]);
+        let defaults: Vec<_> = i.settings.iter().map(|f| f.default.clone()).collect();
+        assert_eq!(defaults, [Value::Bool(true), Value::Text("a".into()), Value::Number(2.0)]);
+        assert!(i.applies_to("MonsterHunterWilds") && !i.applies_to("skyrimse"));
+        let stored = Values::from([("n".to_owned(), Value::Number(5.0)), ("gone".to_owned(), Value::Bool(true))]);
+        assert_eq!(i.settings_with(&stored).len(), 3);
+        assert_eq!(i.settings_with(&stored)["n"], Value::Number(5.0));
+    }
+}

@@ -1,0 +1,208 @@
+//! The plugin thread: owns every plugin's Lua state and runs the calls the GUI sends, one at
+//! a time. The GUI never runs Lua, so a slow plugin cannot freeze the window; answers come
+//! back through the callback given at start.
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, PoisonError},
+};
+
+use crossbeam_channel::{Receiver, Sender};
+use mlua::{Function, Lua, Table, Value as LuaValue};
+
+use crate::{
+    Message, Outcome, Plugin,
+    ctx::{self, Effects},
+    manifest::{Info, Values},
+    sandbox,
+    snapshot::{Run, Snapshot},
+};
+
+/// The extra arguments of an event, after `ctx`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Event {
+    InstanceOpened,
+    ProfileChanged { old: String, new: String },
+    Installed { name: String },
+    ModToggled { names: Vec<String>, enabled: bool },
+    AfterRun { run: Run, exit_code: Option<i32> },
+}
+
+impl Event {
+    const fn name(&self) -> &'static str {
+        match self {
+            Self::InstanceOpened => "instance_opened",
+            Self::ProfileChanged { .. } => "profile_changed",
+            Self::Installed { .. } => "installed",
+            Self::ModToggled { .. } => "mod_toggled",
+            Self::AfterRun { .. } => "after_run",
+        }
+    }
+}
+
+pub(crate) enum Job {
+    Reload { enabled: BTreeSet<String>, settings: BTreeMap<String, Values> },
+    Settings { id: String, values: Values },
+    Tool { id: String, snap: Box<Snapshot> },
+    Event { event: Event, snap: Box<Snapshot> },
+    BeforeRun { run: Run, snap: Box<Snapshot>, reply: Sender<Option<Run>> },
+}
+
+/// A plugin that is on and loaded.
+struct Loaded {
+    lua: Lua,
+    table: Table,
+    info: Info,
+}
+
+struct State {
+    dir: PathBuf,
+    loaded: Vec<Loaded>,
+    settings: BTreeMap<String, Values>,
+    list: Arc<Mutex<Vec<Plugin>>>,
+    notify: Box<dyn Fn(Message) + Send>,
+}
+
+pub(crate) fn run(
+    dir: PathBuf,
+    jobs: &Receiver<Job>,
+    list: Arc<Mutex<Vec<Plugin>>>,
+    notify: Box<dyn Fn(Message) + Send>,
+) {
+    let mut state = State { dir, loaded: Vec::new(), settings: BTreeMap::new(), list, notify };
+    for job in jobs {
+        match job {
+            Job::Reload { enabled, settings } => {
+                state.settings = settings;
+                state.reload(&enabled);
+                (state.notify)(Message::Loaded);
+            }
+            Job::Settings { id, values } => {
+                state.settings.insert(id, values);
+            }
+            Job::Tool { id, snap } => state.tool(&id, &snap),
+            Job::Event { event, snap } => state.event(&event, &snap),
+            Job::BeforeRun { run, snap, reply } => {
+                let _ = reply.send(state.before_run(run, &snap));
+            }
+        }
+    }
+}
+
+impl State {
+    /// Load the plugins that are on; the others are listed by folder only. Their code does
+    /// not run until the user turns them on: plugins are code from strangers.
+    fn reload(&mut self, enabled: &BTreeSet<String>) {
+        self.loaded.clear();
+        let mut list = Vec::new();
+        for (folder, dir) in folders(&self.dir) {
+            let mut plugin = Plugin { folder: folder.clone(), dir: dir.clone(), ..Plugin::default() };
+            if enabled.contains(&folder) {
+                match load(&dir, &folder) {
+                    Ok(loaded) => {
+                        plugin.info = Some(loaded.info.clone());
+                        self.loaded.push(loaded);
+                    }
+                    Err(e) => plugin.error = Some(e.to_string()),
+                }
+            }
+            plugin.enabled = enabled.contains(&folder);
+            list.push(plugin);
+        }
+        *self.list.lock().unwrap_or_else(PoisonError::into_inner) = list;
+    }
+
+    /// Call `f` of plugin `at` with a fresh `ctx` and the budget; report what it asked for.
+    fn call<R>(&self, at: usize, snap: &Snapshot, f: impl FnOnce(&Lua, Table) -> mlua::Result<R>) -> Option<R> {
+        let plugin = &self.loaded[at];
+        let lua = &plugin.lua;
+        lua.set_app_data(Effects::default());
+        let empty = Values::new();
+        let stored = self.settings.get(&plugin.info.id).unwrap_or(&empty);
+        let settings = plugin.info.settings_with(stored);
+        let result = ctx::build(lua, snap, &settings).and_then(|ctx| sandbox::timed(lua, || f(lua, ctx)));
+        let effects = lua.remove_app_data::<Effects>().map(|e| e.0.into_inner()).unwrap_or_default();
+        let (value, error) = match result {
+            Ok(value) => (Some(value), None),
+            Err(e) => (None, Some(e.to_string())),
+        };
+        if !effects.is_empty() || error.is_some() {
+            (self.notify)(Message::Done(Outcome { plugin: plugin.info.id.clone(), effects, error }));
+        }
+        value
+    }
+
+    /// The plugins on for the snapshot's game.
+    fn for_game<'a>(&'a self, snap: &'a Snapshot) -> impl Iterator<Item = usize> + 'a {
+        (0..self.loaded.len()).filter(|&i| self.loaded[i].info.applies_to(&snap.game.id))
+    }
+
+    fn tool(&self, id: &str, snap: &Snapshot) {
+        let Some(at) = self.loaded.iter().position(|p| p.info.id == id) else { return };
+        self.call(at, snap, |_, ctx| {
+            let tool: Table = self.loaded[at].table.get("tool")?;
+            tool.get::<Function>("run")?.call::<()>(ctx)
+        });
+    }
+
+    fn event(&self, event: &Event, snap: &Snapshot) {
+        for at in self.for_game(snap).collect::<Vec<_>>() {
+            let Some(f) = handler(&self.loaded[at].table, event.name()) else { continue };
+            self.call(at, snap, |lua, ctx| match event {
+                Event::InstanceOpened => f.call::<()>(ctx),
+                Event::ProfileChanged { old, new } => f.call::<()>((ctx, old.as_str(), new.as_str())),
+                Event::Installed { name } => f.call::<()>((ctx, name.as_str())),
+                Event::ModToggled { names, enabled } => f.call::<()>((ctx, names.clone(), *enabled)),
+                Event::AfterRun { run, exit_code } => f.call::<()>((ctx, ctx::run_table(lua, run)?, *exit_code)),
+            });
+        }
+    }
+
+    /// Every `before_run` in turn; `None` when one returned `false` (the launch is cancelled).
+    fn before_run(&self, mut run: Run, snap: &Snapshot) -> Option<Run> {
+        for at in self.for_game(snap).collect::<Vec<_>>() {
+            let Some(f) = handler(&self.loaded[at].table, "before_run") else { continue };
+            let changed = self.call(at, snap, |lua, ctx| {
+                let t = ctx::run_table(lua, &run)?;
+                let keep = !matches!(f.call::<LuaValue>((ctx, &t))?, LuaValue::Boolean(false));
+                Ok(keep.then(|| ctx::read_run(&t, &run)).transpose()?)
+            });
+            match changed {
+                Some(Some(next)) => run = next,
+                Some(None) => return None,
+                // A broken plugin does not stop the game: its error is reported.
+                None => {}
+            }
+        }
+        Some(run)
+    }
+}
+
+fn handler(table: &Table, name: &str) -> Option<Function> {
+    table.get::<Option<Table>>("on").ok()??.get::<Option<Function>>(name).ok()?
+}
+
+/// The plugin folders (those with an `init.lua`), by name.
+fn folders(dir: &Path) -> Vec<(String, PathBuf)> {
+    let mut out: Vec<(String, PathBuf)> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.join("init.lua").is_file())
+        .filter_map(|p| Some((p.file_name()?.to_string_lossy().into_owned(), p)))
+        .collect();
+    out.sort_by_cached_key(|(name, _)| name.to_lowercase());
+    out
+}
+
+fn load(dir: &Path, folder: &str) -> mlua::Result<Loaded> {
+    let lua = sandbox::new_state(dir)?;
+    let file = dir.join("init.lua");
+    let source =
+        std::fs::read_to_string(&file).map_err(|e| mlua::Error::runtime(format!("{}: {e}", file.display())))?;
+    let table: Table = sandbox::timed(&lua, || lua.load(source).set_name(format!("@{folder}/init.lua")).eval())?;
+    let info = Info::from_table(&table, folder)?;
+    Ok(Loaded { lua, table, info })
+}
