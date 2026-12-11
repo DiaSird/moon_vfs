@@ -1,0 +1,78 @@
+//! MO2's overwrite row under the mod list: what games and tools wrote, with the commands to
+//! keep it (as a new mod, or in an existing one) or throw it away.
+
+use egui::{Align2, Sense, Ui, vec2};
+use egui_glass::{MenuItem, Palette};
+use moon_core::{ModKind, Session};
+use moon_i18n::{k, t, tf};
+
+use crate::{
+    app::{Action, Manage},
+    ui::dialogs::{Dialog, Then},
+};
+
+pub(crate) const ROW_H: f32 = 26.0;
+
+/// Mods listed in "Move content to mod" before it scrolls.
+const MENU_H: f32 = 360.0;
+
+pub(crate) fn overwrite_row(ui: &mut Ui, session: &Session, out: &mut Vec<Action>) {
+    let p = Palette::get(ui.ctx());
+    let files = session.overwrite_files().len();
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
+    // Red when files wait there, as MO2 marks it: they apply to every game start but belong
+    // to no mod, so a profile switch or a clean-up would lose them.
+    let (fill, text) = if files > 0 { (p.danger.gamma_multiply(0.18), p.text) } else { (p.fill, p.text3) };
+    let fill = if response.hovered() { fill.gamma_multiply(1.6) } else { fill };
+    ui.painter().rect_filled(rect.shrink2(vec2(2.0, 1.0)), 4.0, fill);
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    ui.painter().text(rect.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, t(k::mods::OVERWRITE), font, text);
+    let small = egui::TextStyle::Small.resolve(ui.style());
+    let count = tf(k::mods::OVERWRITE_FILES, &[("n", &files.to_string())]);
+    ui.painter().text(rect.right_center() - vec2(12.0, 0.0), Align2::RIGHT_CENTER, count, small, p.text3);
+
+    let dir = session.instance.overwrite_dir();
+    if response.double_clicked() {
+        out.push(Action::Manage(Manage::OpenPath(dir.clone())));
+    }
+    let response = response.on_hover_text(dir.display().to_string());
+    response.context_menu(|ui| menu(ui, session, files, out));
+}
+
+fn menu(ui: &mut Ui, session: &Session, files: usize, out: &mut Vec<Action>) {
+    let dir = session.instance.overwrite_dir();
+    act(ui, out, t(k::mods::OPEN_IN_EXPLORER), true, Action::Manage(Manage::OpenPath(dir)));
+    ui.separator();
+    let prompt = Dialog::Prompt {
+        title: t(k::mods::CREATE_MOD_FROM_OVERWRITE),
+        text: String::new(),
+        then: Then::ModFromOverwrite,
+    };
+    act(ui, out, t(k::mods::CREATE_MOD_FROM_OVERWRITE_MENU), files > 0, Action::Open(prompt));
+    ui.add_enabled_ui(files > 0, |ui| {
+        ui.menu_button(t(k::mods::MOVE_OVERWRITE_TO_MOD), |ui| {
+            egui::ScrollArea::vertical().max_height(MENU_H).show(ui, |ui| {
+                for entry in session.mods().entries().iter().filter(|e| e.kind == ModKind::Regular) {
+                    if ui.add(MenuItem::new(&entry.name)).clicked() {
+                        out.push(Action::Manage(Manage::MoveOverwrite(entry.id)));
+                        ui.close();
+                    }
+                }
+            });
+        });
+    });
+    ui.separator();
+    let confirm = Dialog::Confirm {
+        title: t(k::mods::CLEAR_OVERWRITE),
+        message: tf(k::mods::CLEAR_OVERWRITE_Q, &[("n", &files.to_string())]),
+        then: Manage::ClearOverwrite,
+    };
+    act(ui, out, t(k::mods::CLEAR_OVERWRITE_MENU), files > 0, Action::Open(confirm));
+}
+
+fn act(ui: &mut Ui, out: &mut Vec<Action>, label: &str, enabled: bool, action: Action) {
+    if ui.add_enabled(enabled, MenuItem::new(label)).clicked() {
+        out.push(action);
+        ui.close();
+    }
+}

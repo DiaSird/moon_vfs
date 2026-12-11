@@ -10,6 +10,7 @@ mod conflicts;
 mod export;
 mod hidden;
 mod manage;
+mod overwrite;
 mod plugins;
 
 pub use self::{

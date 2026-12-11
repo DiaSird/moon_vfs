@@ -37,6 +37,8 @@ pub(crate) enum Then {
     RenameProfile(String),
     /// Move mods to the priority typed in.
     Priority(Vec<ModId>),
+    /// A new mod from the overwrite directory's content.
+    ModFromOverwrite,
 }
 
 impl Then {
@@ -45,6 +47,7 @@ impl Then {
             Self::NewMod(near) => Manage::CreateMod { name, near, separator: false },
             Self::NewSeparator(near) => Manage::CreateMod { name, near, separator: true },
             Self::Rename(id) => Manage::Rename(id, name),
+            Self::ModFromOverwrite => Manage::ModFromOverwrite(name),
             Self::NewProfile => Manage::CreateProfile(name),
             Self::CopyProfile(from) => Manage::CopyProfile(from, name),
             Self::RenameProfile(from) => Manage::RenameProfile(from, name),

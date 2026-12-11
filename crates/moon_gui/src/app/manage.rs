@@ -45,6 +45,10 @@ pub(crate) enum Manage {
     Backup(BackupKind),
     RestoreBackup(BackupKind, String),
     RemoveBackup(BackupKind, String),
+    /// MO2's overwrite row: make a mod of its content, move it into a mod, or clear it.
+    ModFromOverwrite(String),
+    MoveOverwrite(ModId),
+    ClearOverwrite,
 }
 
 /// Where "Send to" moves mods.
@@ -143,7 +147,7 @@ impl App {
             }
             Manage::CreateMod { name, near, separator } => self.with_session(|s| {
                 let id = if separator { s.create_separator(&name, near) } else { s.create_mod(&name, near) };
-                id.map(|_| format!("Created {name}"))
+                id.map(|_| tf(k::status::CREATED, &[("name", &name)]))
             }),
             Manage::Rename(id, name) => {
                 self.with_session(|s| s.rename_mod(id, &name).map(|()| tf(k::status::RENAMED_TO, &[("name", &name)])))
@@ -157,6 +161,16 @@ impl App {
                 }
                 result
             }
+            Manage::ModFromOverwrite(name) => self.with_session(|s| {
+                s.create_mod_from_overwrite(&name).map(|_| tf(k::status::CREATED, &[("name", &name)]))
+            }),
+            Manage::MoveOverwrite(id) => self.with_session(|s| {
+                let name = s.mods().get(id).map(|e| e.name.clone()).unwrap_or_default();
+                s.move_overwrite_to(id).map(|()| tf(k::status::OVERWRITE_MOVED, &[("name", &name)]))
+            }),
+            Manage::ClearOverwrite => self.with_session(|s| {
+                s.clear_overwrite().map(|n| tf(k::status::MOVED_FILES_TO_BIN, &[("n", &n.to_string())]))
+            }),
             Manage::SetMeta(id, meta) => {
                 self.with_session(|s| s.set_meta(id, *meta).map(|()| t(k::status::SAVED).to_owned()))
             }

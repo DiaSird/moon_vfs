@@ -15,6 +15,7 @@ mod mod_menu;
 mod mod_pane;
 pub(crate) mod new_game;
 mod nexus_tab;
+mod overwrite_row;
 pub(crate) mod paths_form;
 mod profiles_dialog;
 pub(crate) mod settings_window;

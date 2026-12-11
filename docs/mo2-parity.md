@@ -37,7 +37,7 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
       overwrite, home folders
 - [x] Mod list backup: save, restore (choose backup), delete
 - [x] Active mod counter
-- [ ] Overwrite pseudo-row at the bottom (open, clear, move content to a mod)
+- [x] Overwrite row at the bottom (open, create mod, move content to a mod, clear)
 - [ ] Category filters panel (tree, And/Or, separators filter, clear, edit categories)
 - [ ] Group combo (none, by category, by Nexus id)
 - [x] Filter text box
@@ -62,8 +62,8 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [x] Reinstall mod
 - [x] Create backup (`<mod>_backup1`, placed after the mod)
 - [x] Restore hidden files
-- [ ] Move content to mod (overwrite)
-- [ ] Clear overwrite
+- [x] Move content to mod (overwrite)
+- [x] Clear overwrite
 - [ ] Change categories, primary category
 - [x] Open in Explorer
 - [x] Export to CSV
