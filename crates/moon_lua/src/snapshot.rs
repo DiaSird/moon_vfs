@@ -50,6 +50,9 @@ pub struct Snapshot {
     pub instance: Instance,
     pub profile: Profile,
     pub mods: Vec<Mod>,
+    /// What `ctx.game.glob` lists instead of the data folder on disk (paths with `/`): set
+    /// by plugin tests, `None` in the app.
+    pub game_files: Option<Vec<String>>,
 }
 
 /// A program about to start (the `before_run` and `after_run` events). `before_run` may

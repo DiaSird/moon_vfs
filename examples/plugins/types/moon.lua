@@ -1,6 +1,16 @@
 ---@meta
 -- moon_vfs 0.1.0: written by moon_vfs, changes are overwritten.
 
+---Load a module of the plugin's folder: `name.lua`, `lib/name.lua` or `name/init.lua` (dots are
+---folders), run once and kept. `require("init")` is the plugin's table; `require("moon.test")`
+---the test module, in tests.
+---
+---# Errors
+---When no such file is in the plugin's folder, or the name leaves it.
+---@param name string
+---@return any
+function require(name) end
+
 ---What `init.lua` returns: the plugin's description and its functions.
 ---
 ---Annotate the table (`---@type moon.Plugin<S>` above `return`) for completion inside it, `S` being a class of the plugin's settings (`ctx.settings`); a plugin without settings writes `---@type moon.Plugin`.
@@ -77,6 +87,23 @@
 ---@field data_dir string Where mods go (`Data` of Bethesda games; else the game folder).
 ---@field documents_dir string Its folder in Documents (INIs); may be empty.
 ---@field saves_dir string May be empty.
+local Game = {}
+
+---Paths in the game's data folder (files and folders, with `/`) that match: `*` and `?` match inside one folder name; every folder level is named, there is no `**`.
+---
+---# Errors
+---When the pattern leaves the folder, or has `**`.
+---
+---# Note
+---At most 1000 paths. Read only. In a plugin test, `t.ctx { game_files = {...} }` gives the listing.
+---
+---# Example
+---```lua
+---local paks = ctx.game.glob("*/Content/Paks")[1] -- "MyGame/Content/Paks"
+---```
+---@param pattern string
+---@return string[]
+function Game.glob(pattern) end
 
 ---The open instance.
 ---@class moon.Instance
@@ -425,3 +452,88 @@ function Entry:rename(name) end
 ---entry:remove()
 ---```
 function Entry:remove() end
+
+---`require("moon.test")` in a plugin's `tests/*.lua`; run them with `moon_vfs --test-plugin <plugin folder>`. `require("init")` gives the plugin's table.
+---@class moon.Test
+local Test = {}
+
+---A test: `f` runs with the time budget; an error in it fails the test.
+---
+---# Example
+---```lua
+---t.case("adds the arguments", function() t.ok(true) end)
+---```
+---@param name string
+---@param f fun()
+function Test.case(name, f) end
+
+---Fail unless `actual` equals `expected`; tables are compared by content, deeply.
+---
+---# Errors
+---When they differ: the message shows both.
+---
+---# Example
+---```lua
+---t.eq(run.args, { "-skipintro" })
+---```
+---@param actual any
+---@param expected any
+---@param message string? Put before the difference.
+function Test.eq(actual, expected, message) end
+
+---Fail when `value` is `nil` or `false`.
+---
+---# Errors
+---When it is.
+---
+---# Example
+---```lua
+---t.ok(plugin.installer.supported(tree, ctx), "takes pak archives")
+---```
+---@param value any
+---@param message string?
+function Test.ok(value, message) end
+
+---A `ctx` over a made-up instance; what the plugin asks for is listed in `calls`, not done.
+---
+---# Example
+---```lua
+---local ctx = t.ctx { mods = { "A", { name = "B", enabled = false } }, answers = { true } }
+---```
+---@param spec moon.TestSpec?
+---@return moon.TestCtx
+function Test.ctx(spec) end
+
+---An installer's tree of these archive files.
+---
+---# Example
+---```lua
+---local tree = t.tree { "MyMod/a.pak", "readme.txt" }
+---```
+---@param files string[] Paths with `/`.
+---@return moon.Tree
+function Test.tree(files) end
+
+---A run table for `before_run` and `after_run`: `game.exe`, no arguments, unless `spec` says.
+---
+---# Example
+---```lua
+---local run = t.run { args = { "-windowed" } }
+---```
+---@param spec { program: string?, args: string[]?, env: table<string, string>?, cwd: string? }?
+---@return moon.Run
+function Test.run(spec) end
+
+---A `ctx` of `t.ctx`: nothing it asks for is done, it is listed in `calls`.
+---@class moon.TestCtx: moon.Ctx
+---@field calls (string|boolean|string[])[][] What the plugin asked for, in order: `{ "notify", text }`, `{ "log", level, text }`, `{ "set_enabled", names, on }`, `{ "ask", title }`.
+
+---The made-up instance of `t.ctx`; everything is optional.
+---@class moon.TestSpec
+---@field game table<string, string>? Fields of `ctx.game`; `id` defaults to the plugin's first game.
+---@field instance table<string, string>? Fields of `ctx.instance`.
+---@field profile table<string, string>? Fields of `ctx.profile`.
+---@field mods (string|{ name: string, enabled: boolean?, version: string?, nexus_id: integer? })[]? Lowest priority first; a name is an enabled mod.
+---@field settings table<string, string|boolean|number>? Over the defaults of the plugin's settings.
+---@field answers (table<string, string|boolean|number>|boolean|integer)[]? The dialogs' answers in order: a form's values, `true` for OK, a choice's index; `false` cancels.
+---@field game_files string[]? What `ctx.game.glob` sees in the data folder.

@@ -8,10 +8,12 @@
 pub mod api;
 mod ctx;
 mod dialog;
+mod game_files;
 mod host;
 mod manifest;
 mod sandbox;
 pub mod snapshot;
+pub mod testing;
 mod tree;
 
 use std::{
@@ -252,10 +254,6 @@ mod tests {
         for plugin in host.plugins() {
             assert!(plugin.error.is_none() && plugin.info.is_some(), "{}: {:?}", plugin.folder, plugin.error);
         }
-        let files = vec!["Mod/a.pak".to_owned(), "Mod/readme.txt".to_owned()];
-        let InstallPlan::Moves { moves, .. } = host.install(files, false, Snapshot::default()) else { panic!() };
-        assert_eq!(moves, [("Mod/a.pak".to_owned(), "pak_mods/a.pak".to_owned())]);
-        let _ = rx.recv_timeout(Duration::from_secs(5)); // pak_installer's log line
         host.run_tool("hello_tool".into(), Snapshot::default());
         let Message::Done(outcome) = rx.recv_timeout(Duration::from_secs(5)).unwrap() else { panic!() };
         assert!(matches!(&outcome.effects[..], [Effect::Notify(t)] if t.starts_with("Hello! ")), "{outcome:?}");
@@ -293,5 +291,14 @@ mod tests {
         drop(next()); // a dialog closed without an answer is a cancel
         let Message::Done(outcome) = rx.recv_timeout(Duration::from_secs(5)).unwrap() else { panic!() };
         assert_eq!(outcome.effects, [Effect::Notify("7.0 2 y false".into())]);
+    }
+
+    #[test]
+    fn the_example_plugins_pass_their_tests() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/plugins");
+        for (folder, path) in host::folders(&dir) {
+            let summary = testing::run(&path);
+            assert!(summary.failed == 0 && summary.passed > 0, "{folder}:\n{}", summary.report);
+        }
     }
 }

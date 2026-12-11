@@ -194,5 +194,6 @@ pub(crate) fn snapshot_of(session: &Session) -> Snapshot {
             local_saves: settings.local_saves,
         },
         mods,
+        game_files: None,
     }
 }

@@ -17,9 +17,29 @@ mod ui;
 
 use moon_core::AppHome;
 
+/// Run the tests of the plugin in `dir`; the exit code is 1 when one failed.
+fn test_plugin(dir: &std::path::Path) -> i32 {
+    // A release build has no console of its own: print to the one it was started from.
+    #[cfg(windows)]
+    // SAFETY: no arguments to uphold; failing (no parent console) only loses the output.
+    unsafe {
+        windows_sys::Win32::System::Console::AttachConsole(windows_sys::Win32::System::Console::ATTACH_PARENT_PROCESS);
+    }
+    let summary = moon_lua::testing::run(dir);
+    print!("{}", summary.report);
+    i32::from(summary.failed > 0 || summary.passed == 0)
+}
+
 const APP_TITLE: &str = concat!("moon_vfs v", env!("CARGO_PKG_VERSION"));
 
 fn main() -> eframe::Result {
+    // `moon_vfs --test-plugin <dir>`: a plugin's tests, for its author's CI; no window.
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let [flag, dir] = args.as_slice()
+        && flag == "--test-plugin"
+    {
+        std::process::exit(test_plugin(std::path::Path::new(dir)));
+    }
     // Next to the executable, or in the working directory when that is not writable
     // (installed under Program Files).
     let (home, move_error) = AppHome::locate()

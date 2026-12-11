@@ -111,7 +111,7 @@ fn join(dir: &str, rest: &str) -> String {
 
 /// A path a plugin gave, with `/`, and no leading or trailing one. A path that leaves the mod
 /// (`..`, a drive, an absolute path) is refused: a plugin places files only inside it.
-fn clean(path: &str) -> mlua::Result<String> {
+pub(crate) fn clean(path: &str) -> mlua::Result<String> {
     let path = path.replace('\\', "/");
     let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty() && *p != ".").collect();
     if path.starts_with('/') || parts.iter().any(|p| *p == ".." || p.contains(':')) {
@@ -122,7 +122,7 @@ fn clean(path: &str) -> mlua::Result<String> {
 
 /// `*` (inside a folder), `**` (across folders; `**/` also matches no folder) and `?`;
 /// letter case is ignored.
-fn glob(pattern: &str, path: &str) -> bool {
+pub(crate) fn glob(pattern: &str, path: &str) -> bool {
     fn at(p: &[char], s: &[char]) -> bool {
         match p {
             [] => s.is_empty(),

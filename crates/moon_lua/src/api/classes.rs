@@ -11,6 +11,7 @@ pub(super) const ALL: &[Class] = &[
     Class {
         generic: "S",
         inline: false,
+        extends: "",
         name: "moon.Plugin",
         summary: "What `init.lua` returns: the plugin's description and its functions.\n\n\
                   Annotate the table (`---@type moon.Plugin<S>` above `return`) for completion inside it, \
@@ -38,6 +39,7 @@ pub(super) const ALL: &[Class] = &[
     Class {
         generic: "",
         inline: false,
+        extends: "",
         name: "moon.Field",
         summary: "A setting, or a field of `ctx.ui.ask`.",
         fields: &[
@@ -53,6 +55,7 @@ pub(super) const ALL: &[Class] = &[
     Class {
         generic: "",
         inline: true,
+        extends: "",
         name: "moon.Installer",
         summary: "An installer: asked before the built-in ones, highest priority first. With a FOMOD installer in the archive only priorities above 100 are asked.\n\
                   An installer that raises an error is skipped.",
@@ -73,6 +76,7 @@ pub(super) const ALL: &[Class] = &[
     Class {
         generic: "",
         inline: true,
+        extends: "",
         name: "moon.Tool",
         summary: "An entry in the Tools menu.",
         fields: &[
@@ -83,6 +87,7 @@ pub(super) const ALL: &[Class] = &[
     Class {
         generic: "",
         inline: true,
+        extends: "",
         name: "moon.Events",
         summary: "Functions called on events, for the plugins of the open game.",
         fields: &[
@@ -105,6 +110,7 @@ pub(super) const ALL: &[Class] = &[
     Class {
         generic: "S",
         inline: false,
+        extends: "",
         name: "moon.Ctx",
         summary: "What a call sees of moon_vfs, and what it may ask for. Valid for that call only.",
         fields: &[
@@ -120,6 +126,7 @@ pub(super) const ALL: &[Class] = &[
     Class {
         generic: "",
         inline: false,
+        extends: "",
         name: "moon.Game",
         summary: "The game of the open instance.",
         fields: &[
@@ -134,6 +141,7 @@ pub(super) const ALL: &[Class] = &[
     Class {
         generic: "",
         inline: false,
+        extends: "",
         name: "moon.Instance",
         summary: "The open instance.",
         fields: &[
@@ -147,6 +155,7 @@ pub(super) const ALL: &[Class] = &[
     Class {
         generic: "",
         inline: false,
+        extends: "",
         name: "moon.Profile",
         summary: "The open profile.",
         fields: &[
@@ -159,6 +168,7 @@ pub(super) const ALL: &[Class] = &[
     Class {
         generic: "",
         inline: false,
+        extends: "",
         name: "moon.Mod",
         summary: "A mod of the open profile.",
         fields: &[
@@ -170,18 +180,27 @@ pub(super) const ALL: &[Class] = &[
             p("kind", "\"regular\"|\"separator\"|\"foreign\"", ""),
         ],
     },
-    Class { generic: "", inline: false, name: "moon.Mods", summary: "The mods of the open profile.", fields: &[] },
     Class {
         generic: "",
         inline: false,
+        extends: "",
+        name: "moon.Mods",
+        summary: "The mods of the open profile.",
+        fields: &[],
+    },
+    Class {
+        generic: "",
+        inline: false,
+        extends: "",
         name: "moon.Log",
         summary: "Lines for the log window, prefixed with the plugin id.",
         fields: &[],
     },
-    Class { generic: "", inline: false, name: "moon.Ui", summary: "Messages and dialogs.", fields: &[] },
+    Class { generic: "", inline: false, extends: "", name: "moon.Ui", summary: "Messages and dialogs.", fields: &[] },
     Class {
         generic: "",
         inline: false,
+        extends: "",
         name: "moon.Run",
         summary: "A program about to start, or that ended.",
         fields: &[
@@ -194,6 +213,7 @@ pub(super) const ALL: &[Class] = &[
     Class {
         generic: "",
         inline: false,
+        extends: "",
         name: "moon.Tree",
         summary: "An archive's files as paths (`/` between folders; letter case ignored). Moving them \
                   changes where they are installed; nothing on disk changes while the plugin runs.",
@@ -202,8 +222,55 @@ pub(super) const ALL: &[Class] = &[
     Class {
         generic: "",
         inline: false,
+        extends: "",
         name: "moon.Entry",
         summary: "A file or a folder of a [moon.Tree].",
         fields: &[],
+    },
+    Class {
+        generic: "",
+        inline: false,
+        extends: "",
+        name: "moon.Test",
+        summary: "`require(\"moon.test\")` in a plugin's `tests/*.lua`; run them with \
+                  `moon_vfs --test-plugin <plugin folder>`. `require(\"init\")` gives the plugin's table.",
+        fields: &[],
+    },
+    Class {
+        generic: "",
+        inline: false,
+        extends: "moon.Ctx",
+        name: "moon.TestCtx",
+        summary: "A `ctx` of `t.ctx`: nothing it asks for is done, it is listed in `calls`.",
+        fields: &[p(
+            "calls",
+            "(string|boolean|string[])[][]",
+            "What the plugin asked for, in order: `{ \"notify\", text }`, `{ \"log\", level, text }`, \
+             `{ \"set_enabled\", names, on }`, `{ \"ask\", title }`.",
+        )],
+    },
+    Class {
+        generic: "",
+        inline: false,
+        extends: "",
+        name: "moon.TestSpec",
+        summary: "The made-up instance of `t.ctx`; everything is optional.",
+        fields: &[
+            p("game", "table<string, string>?", "Fields of `ctx.game`; `id` defaults to the plugin's first game."),
+            p("instance", "table<string, string>?", "Fields of `ctx.instance`."),
+            p("profile", "table<string, string>?", "Fields of `ctx.profile`."),
+            p(
+                "mods",
+                "(string|{ name: string, enabled: boolean?, version: string?, nexus_id: integer? })[]?",
+                "Lowest priority first; a name is an enabled mod.",
+            ),
+            p("settings", "table<string, string|boolean|number>?", "Over the defaults of the plugin's settings."),
+            p(
+                "answers",
+                "(table<string, string|boolean|number>|boolean|integer)[]?",
+                "The dialogs' answers in order: a form's values, `true` for OK, a choice's index; `false` cancels.",
+            ),
+            p("game_files", "string[]?", "What `ctx.game.glob` sees in the data folder."),
+        ],
     },
 ];

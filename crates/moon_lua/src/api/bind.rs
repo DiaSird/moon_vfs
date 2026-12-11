@@ -34,6 +34,7 @@ lua_ty! {
     f64 => "number",
     // Shapes the Rust type does not tell: the definition gives them (see `funcs.rs`).
     Table => "table",
+    mlua::Function => "function",
     mlua::Value => "any",
 }
 
@@ -172,7 +173,9 @@ pub(crate) fn record() -> Vec<Record> {
         // The userdata types register their methods when the first value is made.
         let tree = crate::tree::Tree::new(&["a/b".to_owned()]);
         lua.globals().set("tree", crate::tree::userdata(&lua, &tree)?)?;
-        lua.load("tree:find('a')").exec()
+        lua.load("tree:find('a')").exec()?;
+        let cases = lua.create_table()?;
+        crate::testing::module(&lua, &cases, &std::rc::Rc::new(crate::Info::default())).map(drop)
     })();
     let records = RECORDS.with_borrow_mut(Option::take).unwrap_or_default();
     built.map(|()| records).unwrap_or_default()

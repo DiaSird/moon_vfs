@@ -348,36 +348,30 @@ permissions = { "process" }   -- ctx.unsafe.process: affinity, priority, of prog
 ### Testing
 
 `moon_vfs --test-plugin <dir>` (and `cargo xtask test-plugin <dir>` while developing moon_vfs)
-runs a plugin's `tests/*.lua` without the GUI and without a game:
+runs a plugin's `tests/*.lua` without the GUI and without a game, prints `ok` / `FAILED`
+lines and exits non-zero on a failure, for a plugin's CI:
 
 ```lua
 -- tests/installer_test.lua
 local t = require("moon.test")
+local plugin = require("init")   -- the plugin's table; LuaLS follows it, types included
 
-t.case("detects a pak mod", function()
-  local ctx = t.ctx({ files = { "Mod/Content/Paks/~mods/a.pak" } })
-  local plan = plugin.installer.detect(ctx, ctx.archive)
-  t.eq(plan.moves[1].to, "Content/Paks/~mods/a.pak")
-end)
-
-t.case("pins the game to two cores", function()
-  local ctx = t.ctx({ permissions = { "process" } })
-  plugin.events.on_launch(ctx, { pid = 42 })
-  -- Recorded, not done: no process is touched in a test.
-  t.eq(ctx.unsafe.process.calls[1], { "set_affinity", 42, 0x3 })
+t.case("puts paks in ~mods", function()
+  local ctx = t.ctx { game_files = { "LiesofP/Content/Paks/pakchunk0.pak" } }
+  local tree = assert(plugin.installer.install(t.tree { "MyMod/a.pak", "readme.txt" }, ctx))
+  t.eq(tree:files()[1]:path(), "LiesofP/Content/Paks/~mods/a.pak")
+  t.eq(ctx.calls, { { "log", "info", "paks placed in LiesofP/Content/Paks/~mods" } })
 end)
 ```
 
-- `t.ctx(spec)` is a fake `ctx` built from a table: game, mods, files, settings,
-  permissions. Its effects (`ctx.fs` writes, `set_enabled`, `ctx.run`, every `ctx.unsafe`
-  call) are recorded in `calls` lists instead of being done. That makes the unsafe APIs
-  testable at all: a test asserts what the plugin asked for.
+- `t.ctx(spec)` is a real `ctx` over a made-up instance (game, instance, profile, mods,
+  settings, the files `ctx.game.glob` sees, the dialogs' answers in order). What the plugin
+  asks for (`set_enabled`, `notify`, log lines, dialogs) is listed in `ctx.calls` instead of
+  being done: a test asserts what the plugin asked for.
+- `t.tree(files)`, `t.run(spec)`, `t.eq` (tables by content), `t.ok`, `t.case`.
 - The same sandbox and time budget as a real run, so a test that passes behaves the same in
   the app.
-- Every `# Example` of the type definitions runs as a test of moon_vfs itself (like Rust doc
-  tests), against `t.ctx`, so the examples in hover never go stale.
-- Results print as `ok` / `FAILED` lines with the Lua trace and exit non-zero on failure, for
-  a plugin's CI.
+- The examples in `examples/plugins` have tests; moon_vfs's own tests run them.
 
 ## Settings
 

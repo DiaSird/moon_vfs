@@ -25,7 +25,7 @@ fn every_binding_has_prose_and_the_other_way() {
         for (prop, derived) in shaped.filter(|(p, _)| !p.ty.is_empty()) {
             // A written type only where the binding cannot tell: elsewhere it would drift.
             assert!(
-                derived.contains("table") || derived.contains("any"),
+                ["table", "any", "function"].iter().any(|bare| derived.contains(bare)),
                 "{}.{}: `{}` comes from the binding ({derived}); leave its type empty",
                 r.class,
                 r.name,
@@ -86,7 +86,9 @@ fn lua_type(ty: &str) -> &'static str {
 /// The class fields of `class` match the keys and value types of `t`.
 fn same_fields(class: &str, t: &Table) {
     let class = classes().iter().find(|c| c.name == class).unwrap();
-    let mut keys: Vec<String> = t.pairs::<String, Value>().map(|p| p.unwrap().0).collect();
+    // Functions are described in funcs.rs, not as fields.
+    let mut keys: Vec<String> =
+        t.pairs::<String, Value>().map(Result::unwrap).filter(|(_, v)| !v.is_function()).map(|(k, _)| k).collect();
     keys.sort();
     let mut described: Vec<&str> = class.fields.iter().map(|f| f.name).collect();
     described.sort_unstable();

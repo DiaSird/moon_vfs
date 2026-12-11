@@ -16,14 +16,77 @@ const fn shaped(name: &'static str, ty: &'static str, doc: &'static str) -> Prop
     Prop { name, ty, doc }
 }
 
+const GAME: Func = Func { class: "moon.Game", ..Func::EMPTY };
 const MODS: Func = Func { class: "moon.Mods", ..Func::EMPTY };
 const LOG: Func = Func { class: "moon.Log", params: &[a("text", "")], ..Func::EMPTY };
 const UI: Func = Func { class: "moon.Ui", ..Func::EMPTY };
 const TREE: Func = Func { class: "moon.Tree", ..Func::EMPTY };
 const ENTRY: Func = Func { class: "moon.Entry", ..Func::EMPTY };
+const TEST: Func = Func { class: "moon.Test", ..Func::EMPTY };
 const PATH_ERROR: &str = "When a path leaves the mod (`..`, a drive, an absolute path).";
 
 pub(super) const ALL: &[Func] = &[
+    Func {
+        name: "case",
+        summary: "A test: `f` runs with the time budget; an error in it fails the test.",
+        example: "t.case(\"adds the arguments\", function() t.ok(true) end)",
+        params: &[a("name", ""), shaped("f", "fun()", "")],
+        ..TEST
+    },
+    Func {
+        name: "eq",
+        summary: "Fail unless `actual` equals `expected`; tables are compared by content, deeply.",
+        errors: "When they differ: the message shows both.",
+        example: "t.eq(run.args, { \"-skipintro\" })",
+        params: &[a("actual", ""), a("expected", ""), a("message", "Put before the difference.")],
+        ..TEST
+    },
+    Func {
+        name: "ok",
+        summary: "Fail when `value` is `nil` or `false`.",
+        errors: "When it is.",
+        example: "t.ok(plugin.installer.supported(tree, ctx), \"takes pak archives\")",
+        params: &[a("value", ""), a("message", "")],
+        ..TEST
+    },
+    Func {
+        name: "ctx",
+        summary: "A `ctx` over a made-up instance; what the plugin asks for is listed in `calls`, not done.",
+        example: "local ctx = t.ctx { mods = { \"A\", { name = \"B\", enabled = false } }, answers = { true } }",
+        params: &[shaped("spec", "moon.TestSpec?", "")],
+        returns: &[shaped("", "moon.TestCtx", "")],
+        ..TEST
+    },
+    Func {
+        name: "tree",
+        summary: "An installer's tree of these archive files.",
+        example: "local tree = t.tree { \"MyMod/a.pak\", \"readme.txt\" }",
+        params: &[a("files", "Paths with `/`.")],
+        ..TEST
+    },
+    Func {
+        name: "run",
+        summary: "A run table for `before_run` and `after_run`: `game.exe`, no arguments, unless `spec` says.",
+        example: "local run = t.run { args = { \"-windowed\" } }",
+        params: &[shaped(
+            "spec",
+            "{ program: string?, args: string[]?, env: table<string, string>?, cwd: string? }?",
+            "",
+        )],
+        returns: &[shaped("", "moon.Run", "")],
+        ..TEST
+    },
+    Func {
+        name: "glob",
+        summary: "Paths in the game's data folder (files and folders, with `/`) that match: `*` and `?` \
+                  match inside one folder name; every folder level is named, there is no `**`.",
+        errors: "When the pattern leaves the folder, or has `**`.",
+        note: "At most 1000 paths. Read only. In a plugin test, `t.ctx { game_files = {...} }` gives the \
+               listing.",
+        example: "local paks = ctx.game.glob(\"*/Content/Paks\")[1] -- \"MyGame/Content/Paks\"",
+        params: &[a("pattern", "")],
+        ..GAME
+    },
     Func {
         name: "list",
         summary: "Every mod of the open profile, lowest priority first.",

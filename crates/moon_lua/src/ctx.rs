@@ -36,6 +36,7 @@ pub enum Effect {
 pub(crate) struct Effects(pub(crate) RefCell<Vec<Effect>>);
 
 fn push(lua: &Lua, effect: Effect) {
+    crate::testing::record(lua, &effect);
     if let Some(effects) = lua.app_data_ref::<Effects>() {
         effects.0.borrow_mut().push(effect);
     }
@@ -52,17 +53,16 @@ pub(crate) fn build(lua: &Lua, snap: &Snapshot, settings: &Values) -> mlua::Resu
         Ok(t)
     };
     let g = &snap.game;
-    ctx.set(
-        "game",
-        strings(&[
-            ("id", &g.id),
-            ("name", &g.name),
-            ("dir", &g.dir),
-            ("data_dir", &g.data_dir),
-            ("documents_dir", &g.documents_dir),
-            ("saves_dir", &g.saves_dir),
-        ])?,
-    )?;
+    let game = strings(&[
+        ("id", &g.id),
+        ("name", &g.name),
+        ("dir", &g.dir),
+        ("data_dir", &g.data_dir),
+        ("documents_dir", &g.documents_dir),
+        ("saves_dir", &g.saves_dir),
+    ])?;
+    crate::game_files::add(lua, &game, g.data_dir.clone(), snap.game_files.clone())?;
+    ctx.set("game", game)?;
     let i = &snap.instance;
     ctx.set(
         "instance",

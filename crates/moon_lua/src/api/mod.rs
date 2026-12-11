@@ -28,6 +28,8 @@ pub struct Class {
     /// LuaLS (3.19) does not carry a type parameter into a generic class nested in another,
     /// so `moon.Plugin<S>` spells out `on`, `tool` and `installer` for `ctx` to get `S`.
     pub inline: bool,
+    /// The class it extends (`---@class a: b`), or empty.
+    pub extends: &'static str,
     /// `moon.Mods`: the table is named after the last part.
     pub name: &'static str,
     pub summary: &'static str,
@@ -95,7 +97,7 @@ fn section(out: &mut String, title: &str, body: &str, code: bool) {
 /// The LuaLS definition file (`types/moon.lua`).
 pub fn luals() -> String {
     let records = bind::record();
-    let mut out = format!("---@meta\n{}\n", stamp());
+    let mut out = format!("---@meta\n{}\n\n{REQUIRE}", stamp());
     for class in classes().iter().filter(|c| !c.inline) {
         out.push('\n');
         doc(&mut out, class.summary);
@@ -111,7 +113,8 @@ pub fn luals() -> String {
             }
         }
         let generic = if class.generic.is_empty() { String::new() } else { format!("<{}>", class.generic) };
-        let _ = writeln!(out, "---@class {}{generic}", class.name);
+        let extends = if class.extends.is_empty() { String::new() } else { format!(": {}", class.extends) };
+        let _ = writeln!(out, "---@class {}{generic}{extends}", class.name);
         for f in class.fields {
             let ty = inline_class(f.ty).map_or_else(|| f.ty.to_owned(), |inner| inline_type(inner, f.ty));
             let _ = writeln!(out, "{}", format!("---@field {} {ty} {}", f.name, f.doc).trim_end());
@@ -162,6 +165,22 @@ fn inline_type(class: &Class, ty: &str) -> String {
     format!("{{ {} }}{optional}", fields.join(", "))
 }
 
+/// The sandbox's `require` (Lua's own is not there: `package` is disabled in `.luarc.json`).
+const REQUIRE: &str = "\
+---Load a module of the plugin's folder: `name.lua`, `lib/name.lua` or `name/init.lua` (dots are
+---folders), run once and kept. `require(\"init\")` is the plugin's table; `require(\"moon.test\")`
+---the test module, in tests.
+---
+---# Errors
+---When no such file is in the plugin's folder, or the name leaves it.
+---@param name string
+---@return any
+function require(name) end
+";
+
+/// `types/moon/test.lua`: what LuaLS finds for `require("moon.test")`.
+pub const TEST_MODULE: &str = "---@meta\n---@type moon.Test\nlocal t\nreturn t\n";
+
 /// `.luarc.json` of the plugins folder: Lua 5.4, the definitions, and none of the libraries
 /// the sandbox leaves out (so completion does not offer `io.open`).
 pub const LUARC: &str = r#"{
@@ -185,6 +204,11 @@ pub fn write_types(dir: &Path) -> std::io::Result<()> {
     let text = luals();
     if std::fs::read_to_string(&file).ok().as_deref() != Some(text.as_str()) {
         std::fs::write(&file, text)?;
+    }
+    let module = types.join("moon");
+    std::fs::create_dir_all(&module)?;
+    if std::fs::read_to_string(module.join("test.lua")).ok().as_deref() != Some(TEST_MODULE) {
+        std::fs::write(module.join("test.lua"), TEST_MODULE)?;
     }
     let luarc = dir.join(".luarc.json");
     if !luarc.exists() {
