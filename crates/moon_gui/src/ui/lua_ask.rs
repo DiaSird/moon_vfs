@@ -78,8 +78,10 @@ impl Pending {
                 AskKind::Confirm(_) => Some(Answer::Yes),
                 AskKind::Choose { .. } => None,
             };
+            // Enter for a form (single-line fields); a confirmation waits for the click.
+            let enter = matches!(self.ask.kind, AskKind::Fields(_)) && super::submitted(ui);
             if let Some(ok) = ok
-                && ui.add(Button::new(t(k::common::OK)).primary()).clicked()
+                && (ui.add(Button::new(t(k::common::OK)).primary()).clicked() || enter)
             {
                 done = Some(Some(ok));
             }

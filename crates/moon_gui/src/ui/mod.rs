@@ -92,3 +92,13 @@ impl App {
         .show(ui);
     }
 }
+
+/// Enter or Ctrl+Enter this frame: OK of a dialog whose fields are single lines. Read from
+/// the input, not from a text field losing focus: that shows a frame late, when the key is
+/// no longer down, and a field that keeps its focus never loses it.
+pub(crate) fn submitted(ui: &Ui) -> bool {
+    ui.input(|i| {
+        i.key_pressed(egui::Key::Enter)
+            && (i.modifiers.is_none() || i.modifiers.matches_exact(egui::Modifiers::COMMAND))
+    })
+}

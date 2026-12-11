@@ -138,12 +138,7 @@ impl App {
 fn prompt(ui: &mut Ui, text: &mut String) -> Outcome {
     let edit = ui.add(egui::TextEdit::singleline(text).desired_width(320.0));
     edit.request_focus();
-    let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-    let mut outcome = buttons(ui, !text.trim().is_empty(), "OK");
-    if enter && !text.trim().is_empty() {
-        outcome = Outcome::Ok;
-    }
-    outcome
+    buttons(ui, !text.trim().is_empty(), "OK", true)
 }
 
 fn install(
@@ -182,20 +177,23 @@ fn install(
         ui.label(RichText::new(t(k::dialog::RENAME_HINT)).small().color(p.text3));
     }
     let ok = !name.is_empty();
-    buttons(ui, ok, t(k::common::INSTALL))
+    buttons(ui, ok, t(k::common::INSTALL), true)
 }
 
 fn confirm(ui: &mut Ui, message: &str) -> Outcome {
     ui.label(message);
     ui.add_space(6.0);
-    buttons(ui, true, t(k::dialog::YES))
+    // Not on Enter: a confirmation often removes something.
+    buttons(ui, true, t(k::dialog::YES), false)
 }
 
-fn buttons(ui: &mut Ui, can_ok: bool, ok_label: &str) -> Outcome {
+/// OK and Cancel; `enter`: Enter or Ctrl+Enter presses OK too (see [`super::submitted`]).
+fn buttons(ui: &mut Ui, can_ok: bool, ok_label: &str, enter: bool) -> Outcome {
     let mut outcome = Outcome::Stay;
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        if ui.add_enabled(can_ok, Button::new(ok_label).primary()).clicked() {
+        let ok = ui.add_enabled(can_ok, Button::new(ok_label).primary()).clicked();
+        if ok || (can_ok && enter && super::submitted(ui)) {
             outcome = Outcome::Ok;
         }
         if ui.add(Button::new(t(k::common::CANCEL)).ghost()).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
