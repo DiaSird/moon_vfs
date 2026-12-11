@@ -60,6 +60,10 @@ pub(crate) enum SendTo {
     Priority(usize),
     /// The end of a separator's group.
     Separator(ModId),
+    /// Before the lowest priority mod the selection shares a file with.
+    FirstConflict,
+    /// After the highest priority mod the selection shares a file with.
+    LastConflict,
 }
 
 impl App {
@@ -90,7 +94,12 @@ impl App {
                 None => Ok(String::new()),
             },
             Manage::SendTo(ids, to) => self.with_session(|s| {
+                let bounds = s.conflict_bounds(&ids);
                 s.edit(|list| match to {
+                    SendTo::FirstConflict => {
+                        bounds.is_some_and(|(first, _)| list.move_relative(&ids, first, Side::Before))
+                    }
+                    SendTo::LastConflict => bounds.is_some_and(|(_, last)| list.move_relative(&ids, last, Side::After)),
                     SendTo::Top => list.move_to(&ids, 0),
                     SendTo::Bottom | SendTo::Priority(usize::MAX) => list.move_to(&ids, usize::MAX),
                     SendTo::Priority(n) => list.move_to(&ids, n),

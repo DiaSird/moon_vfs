@@ -51,12 +51,12 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [x] Create empty mod inside (a separator)
 - [x] Install mod above
 - [x] Install mod inside (a separator)
-- [ ] Install mod below
+- [x] Install mod below
 - [x] Rename (in every profile, as MO2), remove (mods and separators), select / reset color
 - [x] Enable / disable selected, enable / disable all (visible)
 - [ ] Enable / disable all matching mods (filter)
 - [x] Send to: top, bottom, priority…, separator…
-- [ ] Send to: first / last conflict
+- [x] Send to: first / last conflict
 - [x] Expand all, collapse all
 - [x] Collapse others
 - [~] Information… (mod info dialog: conflicts with open / reveal / go to winner, general meta)

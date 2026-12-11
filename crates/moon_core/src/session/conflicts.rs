@@ -39,3 +39,55 @@ impl Session {
         out
     }
 }
+
+impl Session {
+    /// The lowest and the highest priority mods that `ids` conflict with (either way), the
+    /// selection itself left out: where MO2's "Send to › first / last conflict" go. `None`
+    /// when nothing conflicts (the overwrite directory does not count: it cannot be moved
+    /// around).
+    pub fn conflict_bounds(&self, ids: &[ModId]) -> Option<(ModId, ModId)> {
+        // Every mod with one of the files, not only the winners and losers next to each
+        // mod: a mod hidden by a third one still shares the file.
+        let (mut low, mut high) = (u32::MAX, None);
+        for &id in ids.iter().filter(|&&id| self.layer_of(id).is_some()) {
+            for file in self.files(id).into_iter().flat_map(|f| f.iter()) {
+                let Some(slot) = self.overlay().get(&file.key) else { continue };
+                for layer in slot.hidden.iter().copied().chain([slot.winner]) {
+                    if self.mod_of_layer(layer).is_some_and(|m| !ids.contains(&m)) {
+                        low = low.min(layer);
+                        high = high.max(Some(layer));
+                    }
+                }
+            }
+        }
+        // Layers ascend with priority, so the lowest and highest layer are the bounds.
+        Some((self.mod_of_layer(low)?, self.mod_of_layer(high?)?))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use crate::{AppHome, GameRegistry, Instance, InstanceConfig, Session};
+
+    #[test]
+    fn bounds_are_the_lowest_and_highest_conflicting_mods() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = AppHome::open(tmp.path().join(".moon_vfs")).unwrap();
+        let config = InstanceConfig::new("skyrimse", tmp.path().join("game"));
+        let instance = Instance::create(&home, &GameRegistry::default(), "I", config).unwrap();
+        for (name, file) in [("A", "x.txt"), ("B", "y.txt"), ("C", "x.txt"), ("D", "x.txt"), ("E", "z.txt")] {
+            let path = instance.mods_dir().join(name).join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, name).unwrap();
+        }
+        let mut s = Session::open(instance, "Default").unwrap();
+        let ids: Vec<_> = s.mods().entries().iter().map(|e| e.id).collect();
+        s.edit(|l| l.set_enabled(&ids, true));
+        let id = |n: &str| s.mods().find(n).unwrap().id;
+        assert_eq!(s.conflict_bounds(&[id("C")]), Some((id("A"), id("D"))));
+        assert_eq!(s.conflict_bounds(&[id("A"), id("D")]), Some((id("C"), id("C"))));
+        assert_eq!(s.conflict_bounds(&[id("E")]), None);
+    }
+}

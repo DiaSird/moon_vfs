@@ -64,6 +64,14 @@ pub(crate) fn all_mods(ui: &mut Ui, session: &Session, near: Option<ModId>, out:
             }));
         }
     }
+    if let Some(id) = near
+        && ui.add(MenuItem::new(t(k::mods::INSTALL_MOD_BELOW))).clicked()
+    {
+        ui.close();
+        if let Some(file) = pick_archive(session) {
+            out.push(Action::ModTool(ModTool::InstallNear(file, id, Side::After)));
+        }
+    }
     let place = near.map(|id| (id, Side::Before));
     let (mod_label, sep_label) = if near.is_some() {
         (t(k::mods::CREATE_EMPTY_MOD_ABOVE), t(k::mods::CREATE_SEPARATOR_ABOVE))
@@ -205,6 +213,11 @@ fn send_to(ui: &mut Ui, session: &Session, ids: &[ModId], out: &mut Vec<Action>)
         let send = |to| Action::Manage(Manage::SendTo(ids.to_vec(), to));
         act(ui, out, t(k::common::TOP), send(SendTo::Top));
         act(ui, out, t(k::common::BOTTOM), send(SendTo::Bottom));
+        // Offered only when there is a conflict to go to.
+        if session.conflict_bounds(ids).is_some() {
+            act(ui, out, t(k::mods::FIRST_CONFLICT), send(SendTo::FirstConflict));
+            act(ui, out, t(k::mods::LAST_CONFLICT), send(SendTo::LastConflict));
+        }
         let ask =
             Dialog::Prompt { title: t(k::mods::SET_PRIORITY), text: String::new(), then: Then::Priority(ids.to_vec()) };
         act(ui, out, t(k::mods::PRIORITY), Action::Open(ask));
