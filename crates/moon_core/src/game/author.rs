@@ -22,10 +22,11 @@ const PROGRAM_DEPTH: usize = 3;
 impl GameDef {
     /// A definition with guessed values for a game installed at `game_dir`.
     pub fn guess(name: &str, steam_app_id: Option<u32>, game_dir: &Path) -> Self {
-        let executables = find_programs(game_dir)
-            .into_iter()
-            .map(|binary| ExecutableDef { title: title_of(&binary), binary })
-            .collect();
+        let mut programs = find_programs(game_dir);
+        // The one named like the game first: it becomes the instance's Run default and icon.
+        programs.sort_by_key(|p| !super::named_like(p, name));
+        let executables =
+            programs.into_iter().map(|binary| ExecutableDef { title: title_of(&binary), binary }).collect();
         Self {
             id: slug(name),
             name: name.to_owned(),
@@ -102,7 +103,7 @@ pub fn find_programs(game_dir: &Path) -> Vec<String> {
 fn is_program(name: &str) -> bool {
     let lower = name.to_lowercase();
     // Installers and crash reporters are never what the user wants to start.
-    let noise = ["unins", "crash", "redist", "vc_", "dxsetup", "setup"].iter().any(|n| lower.contains(n));
+    let noise = ["unins", "installer", "crash", "redist", "vc_", "dxsetup", "setup"].iter().any(|n| lower.contains(n));
     !noise && PROGRAM_SUFFIXES.iter().any(|s| lower.ends_with(s))
 }
 
@@ -127,7 +128,7 @@ mod tests {
         let game = dir.path().join("game");
         std::fs::create_dir_all(game.join("Data")).unwrap();
         std::fs::create_dir_all(game.join("bin/x64")).unwrap();
-        for f in ["bin/x64/My Game.exe", "unins000.exe", "readme.txt"] {
+        for f in ["bin/x64/My Game.exe", "unins000.exe", "InstallerMessage.exe", "readme.txt"] {
             std::fs::write(game.join(f), "").unwrap();
         }
 

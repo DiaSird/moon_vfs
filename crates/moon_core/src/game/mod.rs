@@ -176,10 +176,27 @@ impl From<&moon_game_db::Game> for GameDef {
 }
 
 impl GameDef {
-    /// The game's own program (the first one it ships with), in `game_dir`.
+    /// The game's own program in `game_dir`: the executable named like the game
+    /// (`MonsterHunterWilds.exe` for "Monster Hunter Wilds"), else the first. A guessed
+    /// definition may list an installer or a tool first.
     pub fn program(&self, game_dir: &Path) -> Option<std::path::PathBuf> {
-        self.executables.first().map(|e| game_dir.join(&e.binary))
+        let named = self.executables.iter().find(|e| named_like(&e.binary, &self.name));
+        named.or(self.executables.first()).map(|e| game_dir.join(&e.binary))
     }
+}
+
+/// Letters and digits only, lowercase: "Monster Hunter: Wilds" and `MonsterHunterWilds`
+/// compare equal.
+fn squash(s: &str) -> String {
+    s.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_ascii_lowercase()
+}
+
+/// Whether the program at `binary` (a relative path) is named like the game `name`.
+pub fn named_like(binary: &str, name: &str) -> bool {
+    let file = binary.rsplit(['/', '\\']).next().unwrap_or(binary);
+    let stem = squash(file.rsplit_once('.').map_or(file, |(stem, _)| stem));
+    let game = squash(name);
+    !stem.is_empty() && !game.is_empty() && (game.contains(&stem) || stem.contains(&game))
 }
 
 /// All known games: built-in ones, then user files (a user definition with a built-in id
@@ -263,6 +280,19 @@ impl GameRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_program_is_the_one_named_like_the_game() {
+        let exe = |binary: &str| ExecutableDef { title: String::new(), binary: binary.into() };
+        let game = GameDef {
+            name: "Monster Hunter: Wilds".into(),
+            executables: vec![exe("InstallerMessage.exe"), exe("MonsterHunterWilds.exe")],
+            ..GameDef::default()
+        };
+        assert_eq!(game.program(Path::new("g")), Some(Path::new("g").join("MonsterHunterWilds.exe")));
+        let tool_only = GameDef { executables: vec![exe("Tool.exe")], ..game };
+        assert_eq!(tool_only.program(Path::new("g")), Some(Path::new("g").join("Tool.exe")));
+    }
 
     #[test]
     fn generated_games_and_the_hand_table() {

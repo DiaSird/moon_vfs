@@ -60,14 +60,8 @@ pub(crate) fn mo2_program(games: &GameRegistry, found: &FoundInstance) -> Option
 /// The program in `dir` named like the game (`MonsterHunterWilds.exe` for "Monster Hunter
 /// Wilds"), else the shallowest one: a folder often holds tools and launchers too.
 fn guess_program(dir: &Path, game: &str) -> Option<PathBuf> {
-    let squash = |s: &str| s.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_ascii_lowercase();
-    let game = squash(game);
     let programs = moon_core::game::author::find_programs(dir);
-    let named = programs.iter().find(|rel| {
-        let file = rel.rsplit('/').next().unwrap_or(rel);
-        let stem = squash(file.rsplit_once('.').map_or(file, |(stem, _)| stem));
-        !stem.is_empty() && (game.contains(&stem) || stem.contains(&game))
-    });
+    let named = programs.iter().find(|rel| moon_core::game::named_like(rel, game));
     named.or(programs.first()).map(|rel| dir.join(rel))
 }
 
