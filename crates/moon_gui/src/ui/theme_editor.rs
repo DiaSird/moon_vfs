@@ -149,7 +149,9 @@ fn editor_ui(ui: &mut Ui, ed: &mut ThemeEditor, dir: &Path) -> Option<String> {
             let mut sel = ed.selected;
             egui::ComboBox::from_id_salt("theme_editor_preset")
                 .width(160.0)
-                .selected_text(ed.names.get(sel).map_or("", |(n, _)| n.as_str()))
+                .selected_text(
+                    ed.names.get(sel).map_or_else(String::new, |(n, _)| crate::ui::theme_list::label(&ed.names, n)),
+                )
                 .show_ui(ui, |ui| {
                     let current = ed.names.get(sel).map_or("", |(n, _)| n.as_str()).to_owned();
                     if let Some(name) = crate::ui::theme_list::entries(ui, &ed.names, &current) {

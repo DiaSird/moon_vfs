@@ -158,7 +158,8 @@ fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &crate::ui::theme_list::Themes
     widgets::section_label(ui, t(k::settings::APPEARANCE));
     let mut edit = false;
     ui.horizontal(|ui| {
-        ComboBox::from_label(t(k::settings::THEME)).selected_text(s.theme.as_str()).show_ui(ui, |ui| {
+        let shown = crate::ui::theme_list::label(themes, &s.theme);
+        ComboBox::from_label(t(k::settings::THEME)).selected_text(shown).show_ui(ui, |ui| {
             if let Some(name) = crate::ui::theme_list::entries(ui, themes, &s.theme) {
                 s.theme = name;
             }

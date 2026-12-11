@@ -1,9 +1,10 @@
-//! The theme pickers' list: built-in and user themes, grouped under "Light" and "Dark" (a
-//! name alone does not say which).
+//! The theme pickers' list: built-in and user themes, each labelled light or dark from the
+//! theme's own `dark` flag (a name alone does not say which; names stay as they are, so saved
+//! settings and theme files keep working).
 
 use std::path::Path;
 
-use egui::{RichText, Ui};
+use egui::Ui;
 use egui_glass::{PRESETS, palette};
 use moon_i18n::{k, t};
 
@@ -24,27 +25,25 @@ pub(crate) fn list(dir: &Path) -> Themes {
         .collect()
 }
 
+/// How a picker shows theme `name`: with its tone, read from the theme itself
+/// (`sardonyx (Dark)`); `system` and unreadable files as they are.
+pub(crate) fn label(themes: &Themes, name: &str) -> String {
+    match themes.iter().find(|(n, _)| n == name).and_then(|(_, d)| *d) {
+        Some(true) => format!("{name} ({})", t(k::settings::DARK_THEMES)),
+        Some(false) => format!("{name} ({})", t(k::settings::LIGHT_THEMES)),
+        None => name.to_owned(),
+    }
+}
+
 /// The entries of a picker's popup: themes without a tone first (`system`), then the light
-/// and the dark ones under their headings. Returns the name clicked.
+/// ones, then the dark ones, each labelled. Returns the name clicked.
 pub(crate) fn entries(ui: &mut Ui, themes: &Themes, current: &str) -> Option<String> {
     let mut picked = None;
-    let mut item = |ui: &mut Ui, name: &str| {
-        if ui.selectable_label(current == name, name).clicked() {
-            picked = Some(name.to_owned());
-        }
-    };
-    for (name, _) in themes.iter().filter(|(_, d)| d.is_none()) {
-        item(ui, name);
-    }
-    for (title, dark) in [(t(k::settings::LIGHT_THEMES), false), (t(k::settings::DARK_THEMES), true)] {
-        let mut group = themes.iter().filter(|(_, d)| *d == Some(dark)).peekable();
-        if group.peek().is_none() {
-            continue;
-        }
-        ui.separator();
-        ui.label(RichText::new(title).small().weak());
-        for (name, _) in group {
-            item(ui, name);
+    for tone in [None, Some(false), Some(true)] {
+        for (name, _) in themes.iter().filter(|(_, d)| *d == tone) {
+            if ui.selectable_label(current == name, label(themes, name)).clicked() {
+                picked = Some(name.clone());
+            }
         }
     }
     picked
