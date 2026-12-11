@@ -91,7 +91,7 @@ impl GlassWindow {
             .pivot(Align2::CENTER_CENTER)
             .default_pos(ctx.content_rect().center())
             .resizable(true)
-            .min_size(vec2(280.0, 80.0));
+            .min_size(vec2(280.0_f32.min(size.x), 80.0));
         let fixed = size.y > 0.0;
         let window = if fixed { window.default_size(size) } else { window.default_width(size.x) };
         let mut close = false;

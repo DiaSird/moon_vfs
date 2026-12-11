@@ -65,6 +65,9 @@ impl Then {
     }
 }
 
+/// Width of the colour dialog and its picker: a colour needs little room.
+const COLOR_WIDTH: f32 = 220.0;
+
 /// What the dialog asks for after this frame.
 pub(super) enum Outcome {
     Stay,
@@ -92,6 +95,7 @@ impl App {
         let (width, height) = match &dialog {
             Dialog::Profiles { .. } => (600.0, 380.0),
             Dialog::Backups { .. } => (440.0, 360.0),
+            Dialog::Color { .. } => (COLOR_WIDTH, 0.0),
             _ => (440.0, 0.0),
         };
         egui_glass::GlassWindow::new("dialog", title).size(width, height).show(&self.ctx, &mut open, |ui| {
@@ -108,9 +112,8 @@ impl App {
                 }
                 Dialog::Install { archive, guess, mods_dir, on } => install(ui, archive, guess, mods_dir, on),
                 Dialog::Color { id, color } => {
-                    // The width `color_edit_button_srgba` gives its picker (the theme editor's):
-                    // egui's default is a cramped one.
-                    ui.spacing_mut().slider_width = 275.0;
+                    // The picker fills the narrow dialog: egui's default width is a cramped one.
+                    ui.spacing_mut().slider_width = COLOR_WIDTH;
                     egui::color_picker::color_picker_color32(ui, color, egui::color_picker::Alpha::Opaque);
                     super::mod_menu::preview_color(ui.ctx(), *id, *color);
                     buttons(ui, true, "OK", true)
