@@ -8,6 +8,7 @@ mod data;
 mod downloads;
 mod panels;
 mod plugins;
+mod saves;
 
 use moon_plugin::{Column, Panel, Plugin};
 
@@ -36,6 +37,7 @@ impl Plugin for Builtin {
         vec![
             Box::new(plugins::PluginsPanel::default()),
             Box::new(data::DataPanel::default()),
+            Box::new(saves::SavesPanel::default()),
             Box::new(downloads::DownloadsPanel::default()),
             Box::new(panels::ConflictsPanel),
             Box::new(panels::FilesPanel),

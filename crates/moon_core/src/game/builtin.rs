@@ -38,8 +38,33 @@ pub(super) fn games() -> Vec<GameDef> {
             mo2_names: mo2.iter().map(|&n| n.into()).collect(),
             executables: vec![ExecutableDef { title: name.into(), binary: exe.into() }],
             plugins: plugin_rules(id),
+            documents_dir: my_games(id).map_or_else(String::new, |d| format!("%DOCUMENTS%/My Games/{d}")),
+            saves_dir: saves_dir(id).into(),
+            save_ext: if id.starts_with("fallout") { "fos" } else { "ess" }.into(),
         })
         .collect()
+}
+
+/// The folder below `Documents/My Games` of a Bethesda game.
+fn my_games(id: &str) -> Option<&'static str> {
+    Some(match id {
+        "skyrimse" => "Skyrim Special Edition",
+        "skyrimvr" => "Skyrim VR",
+        "skyrim" => "Skyrim",
+        "enderalse" => "Enderal Special Edition",
+        "oblivion" => "Oblivion",
+        "fallout3" => "Fallout3",
+        "falloutnv" => "FalloutNV",
+        "fallout4" => "Fallout4",
+        "fallout4vr" => "Fallout4VR",
+        "starfield" => "Starfield",
+        _ => return None,
+    })
+}
+
+/// Morrowind keeps its saves in the game folder; the others in their documents folder.
+fn saves_dir(id: &str) -> &'static str {
+    if id == "morrowind" { "%GAME_PATH%/Saves" } else { "%GAME_DOCUMENTS%/Saves" }
 }
 
 /// Plugin rules of the built-in games (the same data MO2's game plugins hard-code).

@@ -95,6 +95,22 @@ pub fn parse_python(text: &str) -> Vec<GameDef> {
             let Some(next) = lines.next() else { break };
             rest.push_str(next.trim());
         }
+        // A parenthesized string, possibly split over lines: `X = (\n "a"\n "b"\n)`.
+        if rest == "(" {
+            let mut joined = String::new();
+            for next in lines.by_ref() {
+                let next = next.trim();
+                if next.starts_with(')') {
+                    break;
+                }
+                match literal(next) {
+                    Some(Value::Str(part)) => joined.push_str(&part),
+                    _ => break,
+                }
+            }
+            attrs.push((name.to_owned(), Value::Str(joined)));
+            continue;
+        }
         if let Some(value) = literal(&rest) {
             attrs.push((name.to_owned(), value));
         }
@@ -105,7 +121,17 @@ pub fn parse_python(text: &str) -> Vec<GameDef> {
 /// A game definition from an INI file in the `BasicIniGame` format.
 pub fn parse_ini(text: &str) -> Option<GameDef> {
     let ini = Ini::parse(text);
-    let keys = ["GameName", "GameShortName", "GameSteamId", "GameBinary", "GameLauncher", "GameDataPath"];
+    let keys = [
+        "GameName",
+        "GameShortName",
+        "GameSteamId",
+        "GameBinary",
+        "GameLauncher",
+        "GameDataPath",
+        "GameDocumentsDirectory",
+        "GameSavesDirectory",
+        "GameSaveExtension",
+    ];
     let attrs: Attrs = keys
         .iter()
         .filter_map(|&key| {
@@ -170,7 +196,19 @@ fn to_game(attrs: &Attrs) -> Option<GameDef> {
     if let Some(short) = text("GameShortName").filter(|s| !s.eq_ignore_ascii_case(name)) {
         mo2_names.push(short.to_owned());
     }
-    Some(GameDef { id, name: name.to_owned(), steam_ids, data_dir, mo2_names, executables, plugins: None })
+    let path = |key: &str| text(key).map(|p| p.replace('\\', "/")).unwrap_or_default();
+    Some(GameDef {
+        id,
+        name: name.to_owned(),
+        steam_ids,
+        data_dir,
+        mo2_names,
+        executables,
+        documents_dir: path("GameDocumentsDirectory"),
+        saves_dir: path("GameSavesDirectory"),
+        save_ext: text("GameSaveExtension").unwrap_or_default().to_owned(),
+        ..GameDef::default()
+    })
 }
 
 /// MO2's data path as ours: relative to the game directory, `/` separated. Other
@@ -204,6 +242,11 @@ class MyGame(BasicGame):
     ]
     GameBinary = r"bin\x64\game.exe"
     GameDataPath = "%GAME_PATH%/Content/Paks/~mods"
+    GameSavesDirectory = (
+        r"%USERPROFILE%\AppData\LocalLow\"
+        "My Game/Saves"
+    )
+    GameSaveExtension = "sav"
 "#;
         let games = parse_python(py);
         assert_eq!(games.len(), 1);
@@ -213,6 +256,8 @@ class MyGame(BasicGame):
         assert_eq!(g.data_dir, "Content/Paks/~mods");
         assert_eq!(g.executables[0].binary, "bin/x64/game.exe");
         assert_eq!(g.mo2_names, ["My Game", "MyGame"]);
+        assert_eq!(g.saves_dir, "%USERPROFILE%/AppData/LocalLow/My Game/Saves");
+        assert_eq!(g.save_ext, "sav");
     }
 
     #[test]

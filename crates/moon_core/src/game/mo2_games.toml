@@ -7,6 +7,7 @@ name = "Assetto Corsa"
 steam_ids = [244210]
 data_dir = ""
 mo2_names = ["Assetto Corsa", "ac"]
+documents_dir = "%DOCUMENTS%/Assetto Corsa"
 
 [[game.executables]]
 title = "Assetto Corsa"
@@ -18,6 +19,9 @@ name = "Baldur's Gate 3"
 steam_ids = [1086940]
 data_dir = ""
 mo2_names = ["Baldur's Gate 3", "baldursgate3"]
+documents_dir = "%USERPROFILE%/AppData/Local/Larian Studios/Baldur's Gate 3"
+saves_dir = "%GAME_DOCUMENTS%/PlayerProfiles/Public/Savegames/Story"
+save_ext = "lsv"
 
 [[game.executables]]
 title = "Baldur's Gate 3"
@@ -33,6 +37,8 @@ name = "Batman: Arkham City"
 steam_ids = [200260]
 data_dir = "BmGame"
 mo2_names = ["Batman: Arkham City", "batmanarkhamcity"]
+documents_dir = "%DOCUMENTS%/WB Games/Batman Arkham City GOTY/BmGame/Config"
+save_ext = "sgd"
 
 [[game.executables]]
 title = "Batman: Arkham City"
@@ -48,6 +54,9 @@ name = "Blade & Sorcery"
 steam_ids = [629730]
 data_dir = "BladeAndSorcery_Data//StreamingAssets//Mods"
 mo2_names = ["Blade & Sorcery", "bladeandsorcery"]
+documents_dir = "%DOCUMENTS%/My Games/BladeAndSorcery"
+saves_dir = "%GAME_DOCUMENTS%/Saves/Default"
+save_ext = "chr"
 
 [[game.executables]]
 title = "Blade & Sorcery"
@@ -59,6 +68,9 @@ name = "Borderlands"
 steam_ids = [8980]
 data_dir = "."
 mo2_names = ["Borderlands"]
+documents_dir = "%DOCUMENTS%/My Games/Borderlands/"
+saves_dir = "%GAME_DOCUMENTS%/savedata"
+save_ext = "sav"
 
 [[game.executables]]
 title = "Borderlands"
@@ -70,6 +82,8 @@ name = "Black & White 2 Battle of the Gods"
 steam_ids = []
 data_dir = ""
 mo2_names = ["Black & White 2 Battle of the Gods", "BOTG"]
+documents_dir = "%DOCUMENTS%/Black & White 2 - Battle of the Gods"
+saves_dir = "%GAME_DOCUMENTS%/Profiles"
 
 [[game.executables]]
 title = "Black & White 2 Battle of the Gods"
@@ -81,6 +95,8 @@ name = "Black & White 2"
 steam_ids = []
 data_dir = ""
 mo2_names = ["Black & White 2", "BW2"]
+documents_dir = "%DOCUMENTS%/Black & White 2"
+saves_dir = "%GAME_DOCUMENTS%/Profiles"
 
 [[game.executables]]
 title = "Black & White 2"
@@ -103,6 +119,9 @@ name = "Cyberpunk 2077"
 steam_ids = [1091500]
 data_dir = ""
 mo2_names = ["Cyberpunk 2077", "cyberpunk2077"]
+documents_dir = "%USERPROFILE%/AppData/Local/CD Projekt Red/Cyberpunk 2077"
+saves_dir = "%USERPROFILE%/Saved Games/CD Projekt Red/Cyberpunk 2077"
+save_ext = "dat"
 
 [[game.executables]]
 title = "Cyberpunk 2077"
@@ -133,6 +152,8 @@ name = "Darkest Dungeon"
 steam_ids = [262060]
 data_dir = ""
 mo2_names = ["Darkest Dungeon", "darkestdungeon"]
+documents_dir = "%DOCUMENTS%/Darkest"
+saves_dir = "%GAME_DOCUMENTS%"
 
 [[game.executables]]
 title = "Darkest Dungeon"
@@ -144,6 +165,9 @@ name = "Dark Messiah of Might & Magic"
 steam_ids = [2100]
 data_dir = "mm"
 mo2_names = ["Dark Messiah of Might & Magic", "darkmessiahofmightandmagic"]
+documents_dir = "%GAME_PATH%/mm"
+saves_dir = "%GAME_PATH%/mm/SAVE"
+save_ext = "sav"
 
 [[game.executables]]
 title = "Dark Messiah of Might & Magic"
@@ -155,6 +179,9 @@ name = "Dark Souls"
 steam_ids = [211420]
 data_dir = "DATA"
 mo2_names = ["Dark Souls", "darksouls"]
+documents_dir = "%DOCUMENTS%/NBGI/DarkSouls"
+saves_dir = "%DOCUMENTS%/NBGI/DarkSouls"
+save_ext = "sl2"
 
 [[game.executables]]
 title = "Dark Souls"
@@ -166,6 +193,9 @@ name = "Dark Souls II: Scholar of the First Sin"
 steam_ids = [335300]
 data_dir = "Game"
 mo2_names = ["Dark Souls II: Scholar of the First Sin", "darksouls2sotfs"]
+documents_dir = "%USERPROFILE%/AppData/Roaming/DarkSoulsII"
+saves_dir = "%USERPROFILE%/AppData/Roaming/DarkSoulsII"
+save_ext = "sl2"
 
 [[game.executables]]
 title = "Dark Souls II: Scholar of the First Sin"
@@ -188,6 +218,9 @@ name = "Divinity: Original Sin (Classic)"
 steam_ids = [230230]
 data_dir = "Data"
 mo2_names = ["Divinity: Original Sin (Classic)", "divinityoriginalsin"]
+documents_dir = "%USERPROFILE%/Documents/Larian Studios/Divinity Original Sin"
+saves_dir = "%USERPROFILE%/Documents/Larian Studios/Divinity Original Sin/PlayerProfiles"
+save_ext = "lsv"
 
 [[game.executables]]
 title = "Divinity: Original Sin (Classic)"
@@ -199,6 +232,9 @@ name = "Divinity: Original Sin (Enhanced Edition)"
 steam_ids = [373420]
 data_dir = "Data"
 mo2_names = ["Divinity: Original Sin (Enhanced Edition)", "divinityoriginalsinenhancededition"]
+documents_dir = "%USERPROFILE%/Documents/Larian Studios/Divinity Original Sin Enhanced Edition"
+saves_dir = "%USERPROFILE%/Documents/Larian Studios/Divinity Original Sin Enhanced Edition/PlayerProfiles"
+save_ext = "lsv"
 
 [[game.executables]]
 title = "Divinity: Original Sin (Enhanced Edition)"
@@ -210,6 +246,8 @@ name = "Dragon Age: Origins"
 steam_ids = [17450, 47810]
 data_dir = "%DOCUMENTS%/BioWare/Dragon Age/packages/core/override"
 mo2_names = ["Dragon Age: Origins", "dragonage"]
+saves_dir = "%DOCUMENTS%/BioWare/Dragon Age/Characters"
+save_ext = "das"
 
 [[game.executables]]
 title = "Dragon Age: Origins"
@@ -221,6 +259,8 @@ name = "Dragon Age 2"
 steam_ids = [1238040]
 data_dir = "%DOCUMENTS%/BioWare/Dragon Age 2/packages/core/override"
 mo2_names = ["Dragon Age 2", "dragonage2"]
+saves_dir = "%DOCUMENTS%/BioWare/Dragon Age 2/Characters"
+save_ext = "das"
 
 [[game.executables]]
 title = "Dragon Age 2"
@@ -243,6 +283,9 @@ name = "Dungeon Siege I"
 steam_ids = [39190]
 data_dir = ""
 mo2_names = ["Dungeon Siege I", "dungeonsiege1"]
+documents_dir = "%DOCUMENTS%/Dungeon Siege"
+saves_dir = "%GAME_DOCUMENTS%/Save"
+save_ext = "dssave"
 
 [[game.executables]]
 title = "Dungeon Siege I"
@@ -254,6 +297,9 @@ name = "Dungeon Siege II"
 steam_ids = [39200]
 data_dir = ""
 mo2_names = ["Dungeon Siege II", "dungeonsiegeii"]
+documents_dir = "%DOCUMENTS%/My Games/Dungeon Siege 2"
+saves_dir = "%GAME_DOCUMENTS%/Save"
+save_ext = "ds2party"
 
 [[game.executables]]
 title = "Dungeon Siege II"
@@ -287,6 +333,9 @@ name = "GTA III - Definitive Edition"
 steam_ids = []
 data_dir = "Gameface/Content/Paks/~mods"
 mo2_names = ["GTA III - Definitive Edition", "grandtheftautothetrilogy"]
+documents_dir = "%USERPROFILE%/Documents/Rockstar Games/GTA III Definitive Edition/Config/WindowsNoEditor"
+saves_dir = "%GAME_DOCUMENTS%/../../SaveGames"
+save_ext = "sav"
 
 [[game.executables]]
 title = "GTA III - Definitive Edition"
@@ -298,6 +347,7 @@ name = "Hollow Knight: Silksong"
 steam_ids = [1030300]
 data_dir = ""
 mo2_names = ["Hollow Knight: Silksong", "hollowknightsilksong"]
+saves_dir = "%USERPROFILE%/AppData/LocalLow/Team Cherry/Hollow Knight Silksong"
 
 [[game.executables]]
 title = "Hollow Knight: Silksong"
@@ -309,6 +359,8 @@ name = "Kerbal Space Program"
 steam_ids = [220200, 283740, 982970]
 data_dir = "GameData"
 mo2_names = ["Kerbal Space Program", "kerbalspaceprogram"]
+saves_dir = "%GAME_PATH%/saves"
+save_ext = "sfs"
 
 [[game.executables]]
 title = "Kerbal Space Program"
@@ -320,6 +372,9 @@ name = "Kingdom Come: Deliverance"
 steam_ids = [379430]
 data_dir = "mods"
 mo2_names = ["Kingdom Come: Deliverance", "kingdomcomedeliverance"]
+documents_dir = "%GAME_PATH%"
+saves_dir = "%USERPROFILE%/Saved Games/kingdomcome/saves"
+save_ext = "whs"
 
 [[game.executables]]
 title = "Kingdom Come: Deliverance"
@@ -331,6 +386,9 @@ name = "Kingdom Come: Deliverance II"
 steam_ids = [1771300]
 data_dir = "Mods"
 mo2_names = ["Kingdom Come: Deliverance II", "kingdomcomedeliverance2"]
+documents_dir = "%GAME_PATH%"
+saves_dir = "%USERPROFILE%/Saved Games/kingdomcome2/saves"
+save_ext = "whs"
 
 [[game.executables]]
 title = "Kingdom Come: Deliverance II"
@@ -342,6 +400,8 @@ name = "Mass Effect: Legendary Edition"
 steam_ids = [1328670]
 data_dir = ""
 mo2_names = ["Mass Effect: Legendary Edition", "masseffectlegendaryedition"]
+documents_dir = "%USERPROFILE%/Documents/BioWare/Mass Effect Legendary Edition/Save"
+save_ext = "pcsav"
 
 [[game.executables]]
 title = "Mass Effect: Legendary Edition"
@@ -409,6 +469,7 @@ name = "Monster Hunter: Rise"
 steam_ids = [1446780]
 data_dir = ""
 mo2_names = ["Monster Hunter: Rise", "monsterhunterrise"]
+save_ext = "bin"
 
 [[game.executables]]
 title = "Monster Hunter: Rise"
@@ -420,6 +481,7 @@ name = "Monster Hunter: World"
 steam_ids = [582010]
 data_dir = ""
 mo2_names = ["Monster Hunter: World", "monsterhunterworld"]
+save_ext = "dat"
 
 [[game.executables]]
 title = "Monster Hunter: World"
@@ -435,6 +497,8 @@ name = "Mount & Blade II: Bannerlord"
 steam_ids = [261550]
 data_dir = "Modules"
 mo2_names = ["Mount & Blade II: Bannerlord", "mountandblade2bannerlord"]
+documents_dir = "%DOCUMENTS%/Mount and Blade II Bannerlord/Configs"
+saves_dir = "%DOCUMENTS%/Mount and Blade II Bannerlord/Game Saves"
 
 [[game.executables]]
 title = "Mount & Blade II: Bannerlord"
@@ -479,6 +543,8 @@ name = "No Man's Sky"
 steam_ids = [275850]
 data_dir = "GAMEDATA/MODS"
 mo2_names = ["No Man's Sky", "nomanssky"]
+saves_dir = "%USERPROFILE%/AppData/Roaming/HelloGames/NMS"
+save_ext = "hg"
 
 [[game.executables]]
 title = "No Man's Sky"
@@ -490,6 +556,8 @@ name = "Oblivion Remastered"
 steam_ids = [2623190]
 data_dir = "OblivionRemastered/Content/Dev/ObvData/Data"
 mo2_names = ["Oblivion Remastered", "oblivionremastered"]
+documents_dir = "%GAME_PATH%/OblivionRemastered/Content/Dev/ObvData"
+save_ext = "sav"
 
 [[game.executables]]
 title = "Oblivion Remastered"
@@ -512,6 +580,9 @@ name = "Ready or Not"
 steam_ids = [1144200]
 data_dir = "ReadyOrNot/Content/Paks"
 mo2_names = ["Ready or Not", "readyornot"]
+documents_dir = "%USERPROFILE%/AppData/Local/ReadyOrNot"
+saves_dir = "%USERPROFILE%/AppData/Local/ReadyOrNot/Saved/SaveGames"
+save_ext = "sav"
 
 [[game.executables]]
 title = "Ready or Not"
@@ -527,6 +598,7 @@ name = "Schedule I"
 steam_ids = [3164500]
 data_dir = ""
 mo2_names = ["Schedule I", "scheduleI"]
+saves_dir = "%USERPROFILE%/AppData/LocalLow/TVGS/Schedule I/Saves"
 
 [[game.executables]]
 title = "Schedule I"
@@ -538,6 +610,7 @@ name = "Sekiro: Shadows Die Twice"
 steam_ids = [814380]
 data_dir = "mods"
 mo2_names = ["Sekiro: Shadows Die Twice", "sekiro"]
+save_ext = "sl2"
 
 [[game.executables]]
 title = "Sekiro: Shadows Die Twice"
@@ -564,6 +637,7 @@ name = "Slay the Spire 2"
 steam_ids = [2868840]
 data_dir = "mods"
 mo2_names = ["Slay the Spire 2", "slaythespire2"]
+documents_dir = "%USERPROFILE%/AppData/Roaming/SlayTheSpire2"
 
 [[game.executables]]
 title = "Slay the Spire 2"
@@ -575,6 +649,9 @@ name = "STALKER Anomaly"
 steam_ids = []
 data_dir = ""
 mo2_names = ["STALKER Anomaly", "stalkeranomaly"]
+documents_dir = "%GAME_PATH%/appdata"
+saves_dir = "%GAME_DOCUMENTS%/savedgames"
+save_ext = "scop"
 
 [[game.executables]]
 title = "STALKER Anomaly"
@@ -586,6 +663,8 @@ name = "Stardew Valley"
 steam_ids = [413150]
 data_dir = "mods"
 mo2_names = ["Stardew Valley", "stardewvalley"]
+documents_dir = "%DOCUMENTS%/StardewValley"
+saves_dir = "%GAME_DOCUMENTS%/Saves"
 
 [[game.executables]]
 title = "Stardew Valley"
@@ -597,6 +676,7 @@ name = "Starsector"
 steam_ids = []
 data_dir = "mods"
 mo2_names = ["Starsector"]
+saves_dir = "%GAME_PATH%/saves"
 
 [[game.executables]]
 title = "Starsector"
@@ -652,6 +732,7 @@ name = "The Binding of Isaac: Rebirth"
 steam_ids = [250900]
 data_dir = "%DOCUMENTS%/My Games/Binding of Isaac Afterbirth+ Mods"
 mo2_names = ["The Binding of Isaac: Rebirth", "thebindingofisaacrebirth"]
+documents_dir = "%DOCUMENTS%/My Games/Binding of Isaac Afterbirth+"
 
 [[game.executables]]
 title = "The Binding of Isaac: Rebirth"
@@ -729,6 +810,7 @@ name = "Valheim"
 steam_ids = [892970, 896660, 1223920]
 data_dir = ""
 mo2_names = ["Valheim"]
+saves_dir = "%USERPROFILE%/AppData/LocalLow/IronGate/Valheim"
 
 [[game.executables]]
 title = "Valheim"
@@ -740,6 +822,9 @@ name = "Vampire - The Masquerade: Bloodlines"
 steam_ids = [2600]
 data_dir = "vampire"
 mo2_names = ["Vampire - The Masquerade: Bloodlines", "vampirebloodlines"]
+documents_dir = "%GAME_PATH%/vampire/cfg"
+saves_dir = "%GAME_PATH%/vampire/SAVE"
+save_ext = "sav"
 
 [[game.executables]]
 title = "Vampire - The Masquerade: Bloodlines"
@@ -751,6 +836,7 @@ name = "Valkyria Chronicles"
 steam_ids = [294860]
 data_dir = ""
 mo2_names = ["Valkyria Chronicles", "vc1"]
+saves_dir = "%GAME_PATH%/savedata"
 
 [[game.executables]]
 title = "Valkyria Chronicles"
@@ -766,6 +852,9 @@ name = "The Witcher: Enhanced Edition"
 steam_ids = [20900]
 data_dir = "Data"
 mo2_names = ["The Witcher: Enhanced Edition", "witcher"]
+documents_dir = "%DOCUMENTS%/The Witcher"
+saves_dir = "%GAME_DOCUMENTS%/saves"
+save_ext = "TheWitcherSave"
 
 [[game.executables]]
 title = "The Witcher: Enhanced Edition"
@@ -777,6 +866,9 @@ name = "The Witcher 2: Assassins of Kings"
 steam_ids = [20920]
 data_dir = "CookedPC"
 mo2_names = ["The Witcher 2: Assassins of Kings", "witcher2"]
+documents_dir = "%DOCUMENTS%/witcher 2/Config"
+saves_dir = "%GAME_DOCUMENTS%/../gamesaves"
+save_ext = "sav"
 
 [[game.executables]]
 title = "The Witcher 2: Assassins of Kings"
@@ -792,6 +884,9 @@ name = "The Witcher 3: Wild Hunt"
 steam_ids = [499450, 292030]
 data_dir = "Mods"
 mo2_names = ["The Witcher 3: Wild Hunt", "witcher3"]
+documents_dir = "%DOCUMENTS%/The Witcher 3"
+saves_dir = "%GAME_DOCUMENTS%/gamesaves"
+save_ext = "sav"
 
 [[game.executables]]
 title = "The Witcher 3: Wild Hunt"
@@ -803,6 +898,7 @@ name = "X4: Foundations"
 steam_ids = [392160]
 data_dir = "extensions"
 mo2_names = ["X4: Foundations", "x4foundations"]
+documents_dir = "%DOCUMENTS%/Egosoft/X4"
 
 [[game.executables]]
 title = "X4: Foundations"
@@ -825,6 +921,9 @@ name = "Zeus and Poseidon"
 steam_ids = [566050]
 data_dir = "Adventures"
 mo2_names = ["Zeus and Poseidon", "zeusandposeidon"]
+documents_dir = "%GAME_PATH%"
+saves_dir = "%GAME_PATH%/Save"
+save_ext = "sav"
 
 [[game.executables]]
 title = "Zeus and Poseidon"

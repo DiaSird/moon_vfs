@@ -38,7 +38,7 @@ pub struct ExecutableDef {
 }
 
 /// Everything the manager needs to know about a game.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GameDef {
     /// Short stable id stored in instance files (`skyrimse`).
     pub id: String,
@@ -58,6 +58,16 @@ pub struct GameDef {
     /// How the game loads plugins (Bethesda games); `None`: no plugins tab.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plugins: Option<PluginRules>,
+    /// The game's folder of INIs and saves (MO2's `GameDocumentsDirectory`), a path template:
+    /// `%DOCUMENTS%`, `%USERPROFILE%`, `%GAME_PATH%`. Empty: none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub documents_dir: String,
+    /// Where saves are (`GameSavesDirectory`); may also use `%GAME_DOCUMENTS%`. Empty: none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub saves_dir: String,
+    /// File extension of a save, without the dot (`ess`). Empty: any file.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub save_ext: String,
 }
 
 /// The plugin rules of a Bethesda game.

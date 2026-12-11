@@ -1,0 +1,12 @@
+[package]
+name = "bethesda_save"
+description = "Read the header of Bethesda save files (character, level, location, screenshot)"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true

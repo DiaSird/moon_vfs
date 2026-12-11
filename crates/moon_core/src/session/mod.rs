@@ -10,7 +10,7 @@ mod manage;
 mod plugins;
 
 pub use self::{
-    backup::{BackupKind, backup_label},
+    backup::{BackupKind, backup_label, utc_label},
     conflicts::FileConflicts,
     manage::validate_name,
 };

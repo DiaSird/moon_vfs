@@ -59,5 +59,15 @@
     "collapse_all": "Collapse all",
     "select_origin": "Select origin mod",
     "copy_path": "Copy path"
+  },
+  "saves": {
+    "title": "Saves",
+    "level": "Level",
+    "delete": "Move to recycle bin",
+    "refresh": "Refresh",
+    "filter": "Filter saves",
+    "count": "{n} saves",
+    "none": "No saves in {dir}",
+    "unknown_dir": "The save folder of this game is not known (documents folder missing?)."
   }
 }

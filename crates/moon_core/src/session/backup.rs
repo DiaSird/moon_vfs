@@ -104,6 +104,11 @@ impl Session {
 /// A backup key as a readable UTC time: `2026-12-11 09:30:05`.
 pub fn backup_label(key: &str) -> String {
     let Some(secs) = key.split('.').next().and_then(|s| s.parse::<u64>().ok()) else { return key.to_owned() };
+    utc_label(secs)
+}
+
+/// Seconds since the Unix epoch as a readable UTC time: `2026-12-11 09:30:05 UTC`.
+pub fn utc_label(secs: u64) -> String {
     let (days, rest) = (secs / 86_400, secs % 86_400);
     let (y, m, d) = civil_from_days(days.cast_signed());
     format!("{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02} UTC", rest / 3600, rest % 3600 / 60, rest % 60)

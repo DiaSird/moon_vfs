@@ -207,6 +207,10 @@ impl App {
             moon_plugin::Request::Install(archive) => self.ask_install(archive),
             moon_plugin::Request::OpenPath(path) => self.manage(Manage::OpenPath(path)),
             moon_plugin::Request::Reveal(path) => self.manage(Manage::Reveal(path)),
+            moon_plugin::Request::Trash(paths) => match trash::delete_all(&paths) {
+                Ok(()) => self.info(format!("Moved {} file(s) to the recycle bin", paths.len())),
+                Err(e) => self.error(e.to_string()),
+            },
             moon_plugin::Request::Select(id) => self.selection.click(id, false, false, &[]),
             moon_plugin::Request::SetPluginsEnabled(names, enabled) => {
                 self.edit_plugins(|list| list.set_enabled(&names, enabled));

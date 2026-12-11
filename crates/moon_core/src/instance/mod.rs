@@ -4,6 +4,7 @@
 //! directories keep MO2's layout (`mods/<name>/`, `overwrite/`), so MO2 and this manager can
 //! work on the same mods (see `mo2`).
 
+mod game_paths;
 mod auto;
 pub mod config;
 mod profile;

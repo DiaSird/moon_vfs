@@ -72,6 +72,8 @@ pub enum Request {
     OpenPath(std::path::PathBuf),
     /// Show a file or directory selected in the system's file manager.
     Reveal(std::path::PathBuf),
+    /// Move files to the recycle bin (saves, downloads).
+    Trash(Vec<std::path::PathBuf>),
     /// Select a mod in the grid.
     Select(ModId),
     /// Enable or disable plugins (`.esp`/`.esm`/`.esl`) by name.

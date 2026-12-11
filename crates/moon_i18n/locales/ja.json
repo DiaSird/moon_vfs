@@ -58,5 +58,15 @@
     "collapse_all": "すべて折りたたむ",
     "select_origin": "元の Mod を選択",
     "copy_path": "パスをコピー"
+  },
+  "saves": {
+    "title": "セーブ",
+    "level": "Lv",
+    "delete": "ごみ箱へ移動",
+    "refresh": "再読み込み",
+    "filter": "セーブを絞り込む",
+    "count": "{n} 件",
+    "none": "{dir} にセーブなし",
+    "unknown_dir": "このゲームのセーブフォルダが不明 (ドキュメントフォルダがない?)"
   }
 }
