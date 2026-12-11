@@ -10,10 +10,7 @@ use egui::{RichText, Ui};
 use egui_glass::{Button, Palette, widgets};
 use moon_core::{AppHome, GameRegistry, InstanceConfig, game::ExecutableDef, instance::Executable, mo2};
 
-use super::{
-    Next,
-    configure::{Configure, Mo2Source},
-};
+use super::configure::{Configure, Mo2Source};
 use crate::ui::paths_form::PathsForm;
 
 #[derive(Debug)]
@@ -71,9 +68,13 @@ impl Paths {
         }
     }
 
-    pub(super) fn ui(&mut self, ui: &mut Ui, home: &AppHome, games: &GameRegistry) -> Next {
+    /// Whether "Create instance" may be pressed.
+    pub(super) fn ready(&self) -> bool {
+        !self.instance_name.trim().is_empty() && !self.form.game_dir.trim().is_empty()
+    }
+
+    pub(super) fn ui(&mut self, ui: &mut Ui, home: &AppHome, games: &GameRegistry) {
         let p = Palette::get(ui.ctx());
-        let mut next = Next::Stay;
 
         widgets::section_label(ui, "SOURCE");
         ui.horizontal(|ui| {
@@ -83,10 +84,13 @@ impl Paths {
                 self.form = PathsForm::new(&InstanceConfig::new("", self.configure.game_dir()));
             }
             if ui.add(Button::new("Existing MO2 instance…").small().selected(mo2)).clicked()
-                && let Some(dir) =
-                    rfd::FileDialog::new().set_title("MO2 instance (folder with ModOrganizer.ini)").pick_folder()
+                && let Some(dir) = rfd::FileDialog::new().set_title("MO2 instance or its data folder").pick_folder()
             {
-                self.use_mo2(games, dir);
+                // The data folder of a global instance has no INI: find the instance using it.
+                match mo2::instances::find(&dir) {
+                    Some(found) => self.use_mo2(games, found.dir),
+                    None => self.error = Some(format!("No MO2 instance uses {}", dir.display())),
+                }
             }
         });
         let note = match &self.configure.mo2 {
@@ -110,18 +114,6 @@ impl Paths {
         widgets::section_label(ui, "PATHS");
         let name = self.instance_name.trim();
         self.form.ui(ui, &home.instance_dir(if name.is_empty() { "_" } else { name }));
-
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            if ui.add(Button::new("‹ Back").ghost()).clicked() {
-                next = Next::Back;
-            }
-            let ready = !self.instance_name.trim().is_empty() && !self.form.game_dir.trim().is_empty();
-            if ui.add_enabled(ready, Button::new("Create instance").primary()).clicked() {
-                next = Next::Create;
-            }
-        });
-        next
     }
 }
 

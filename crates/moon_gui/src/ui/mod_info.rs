@@ -70,13 +70,11 @@ impl App {
         let mut open = true;
         let mut go: Option<ModId> = None;
         let mut save = false;
-        egui::Window::new(format!("{} · information", entry.name))
-            .id(egui::Id::unique("mod_info"))
-            .collapsible(false)
-            .resizable(true)
-            .default_size([640.0, 520.0])
-            .open(&mut open)
-            .show(&self.ctx, |ui| {
+        egui_glass::GlassWindow::new("mod_info", entry.name.as_str())
+            .subtitle("Mod information")
+            .size(660.0, 500.0)
+            .resizable()
+            .show(&self.ctx, &mut open, |ui| {
                 widgets::segmented(ui, "mod_info_tab", &mut info.tab, &["Conflicts", "General"], false);
                 ui.add_space(6.0);
                 if info.tab == 0 {

@@ -3,7 +3,8 @@
 
 mod button;
 mod controls;
+mod glass_window;
 mod menu_item;
 mod misc;
 
-pub use self::{button::*, controls::*, menu_item::*, misc::*};
+pub use self::{button::*, controls::*, glass_window::*, menu_item::*, misc::*};

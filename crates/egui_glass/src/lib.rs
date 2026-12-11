@@ -17,5 +17,5 @@ pub mod widgets;
 pub use self::{
     chrome::{Backdrop, WindowControls},
     palette::{PRESETS, Palette},
-    widgets::{Button, MenuItem, Switch},
+    widgets::{Button, GlassWindow, MenuItem, Switch},
 };

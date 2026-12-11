@@ -42,8 +42,7 @@ impl App {
         let mut apply_paths = false;
         // A handle of its own: the tabs borrow `self` mutably.
         let ctx = self.ctx.clone();
-        egui::Window::new("Settings").collapsible(false).resizable(false).open(&mut open).show(&ctx, |ui| {
-            ui.set_min_width(560.0);
+        egui_glass::GlassWindow::new("settings", "Settings").size(600.0, 480.0).show(&ctx, &mut open, |ui| {
             widgets::segmented(ui, "settings_tab", &mut self.settings_tab, &tab::TITLES, false);
             ui.add_space(8.0);
             match self.settings_tab {

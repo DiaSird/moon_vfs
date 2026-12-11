@@ -9,8 +9,6 @@ use moon_core::{
     game::{ExecutableDef, author},
 };
 
-use super::Next;
-
 #[derive(Debug)]
 pub(super) struct Configure {
     original: GameDef,
@@ -78,13 +76,17 @@ impl Configure {
         GameDef { name: self.name.clone(), data_dir: self.data.join("/"), executables, ..self.original.clone() }
     }
 
+    /// Whether "Next" may be pressed.
+    pub(super) fn can_continue(&self) -> bool {
+        !self.name.trim().is_empty()
+    }
+
     pub(super) fn is_unchanged_known(&self) -> bool {
         self.known && self.definition() == self.original
     }
 
-    pub(super) fn ui(&mut self, ui: &mut Ui) -> Next {
+    pub(super) fn ui(&mut self, ui: &mut Ui) {
         let p = Palette::get(ui.ctx());
-        let mut next = Next::Stay;
         ui.label(RichText::new(self.game_dir.display().to_string()).size(11.5).color(p.text3));
         ui.horizontal(|ui| {
             ui.label("Game name");
@@ -127,16 +129,5 @@ impl Configure {
                 ui.add(Switch::new(on, program.as_str()));
             }
         });
-
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            if ui.add(Button::new("‹ Back").ghost()).clicked() {
-                next = Next::Back;
-            }
-            if ui.add_enabled(!self.name.trim().is_empty(), Button::new("Next ›").primary()).clicked() {
-                next = Next::Paths;
-            }
-        });
-        next
     }
 }

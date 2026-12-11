@@ -42,7 +42,10 @@ impl App {
         let mut open = true;
         let (mut save, mut cancel) = (false, false);
         let instance = &session.instance;
-        egui::Window::new("Executables").collapsible(false).resizable(false).open(&mut open).show(&self.ctx, |ui| {
+        let window = egui_glass::GlassWindow::new("executables", "Executables")
+            .subtitle("Programs started through the virtual file system")
+            .size(720.0, 500.0);
+        window.show(&self.ctx, &mut open, |ui| {
             let expand = |t: &str| instance.expand(t);
             let mut env = editor::Env {
                 ctx: &self.ctx,

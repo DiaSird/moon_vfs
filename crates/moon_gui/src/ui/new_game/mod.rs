@@ -46,8 +46,8 @@ pub(super) enum Next {
     Stay,
     /// Go on with a game at this directory: (definition, is it a known game unchanged).
     Configure(Box<GameDef>, PathBuf, bool),
-    /// Choose an MO2 instance folder to import.
-    Mo2,
+    /// Show a message on the current step.
+    Error(String),
     /// Import the MO2 instance in this folder.
     Mo2Dir(PathBuf),
     /// Use the MO2 instance in this folder as it is (named `.1`), skipping the steps; an
@@ -71,15 +71,6 @@ impl NewGame {
     }
 }
 
-/// Ask for an MO2 instance folder and build the next step for it.
-fn mo2_step(games: &GameRegistry) -> Result<Option<Step>, String> {
-    let Some(dir) = rfd::FileDialog::new().set_title("MO2 instance (folder with ModOrganizer.ini)").pick_folder()
-    else {
-        return Ok(None);
-    };
-    mo2_dir_step(games, dir).map(Some)
-}
-
 /// The step for importing the MO2 instance in `dir`: the paths step for a known game; for a
 /// game known only to the user's MO2 plugins, the configure step with a guessed definition,
 /// so the directory to virtualize can be checked first.
@@ -95,27 +86,96 @@ fn mo2_dir_step(games: &GameRegistry, dir: PathBuf) -> Result<Step, String> {
     Ok(if known { Step::Paths(Box::new(Paths::new(configure))) } else { Step::Configure(configure) })
 }
 
+/// The wizard's size, the same for every step.
+const WINDOW: [f32; 2] = [680.0, 540.0];
+/// Height kept for the buttons at the bottom.
+const FOOTER: f32 = 44.0;
+
+/// "1 Game › 2 Folders › 3 Paths", the current step highlighted.
+fn steps_header(ui: &mut egui::Ui, step: &Step, p: &Palette) {
+    let at = match step {
+        Step::Pick(_) | Step::Moving => 0,
+        Step::Configure(_) => 1,
+        Step::Paths(_) => 2,
+    };
+    ui.horizontal(|ui| {
+        for (i, title) in ["Game", "Folders", "Paths"].into_iter().enumerate() {
+            if i > 0 {
+                ui.label(egui::RichText::new("›").color(p.text3));
+            }
+            let (fill, text) = if i == at { (p.accent, p.on_accent()) } else { (p.fill2, p.text3) };
+            let badge = egui::RichText::new(format!(" {} ", i + 1)).color(text).background_color(fill).strong();
+            ui.label(badge);
+            ui.label(egui::RichText::new(title).color(if i == at { p.text } else { p.text3 }));
+        }
+    });
+    ui.add_space(6.0);
+}
+
+/// The step's buttons, pinned to the bottom right.
+fn footer(ui: &mut egui::Ui, step: &Step) -> Option<Next> {
+    use egui_glass::Button;
+    let mut next = None;
+    ui.separator();
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| match step {
+        Step::Configure(c) => {
+            if ui.add_enabled(c.can_continue(), Button::new("Next ›").primary()).clicked() {
+                next = Some(Next::Paths);
+            }
+            if ui.add(Button::new("‹ Back").ghost()).clicked() {
+                next = Some(Next::Back);
+            }
+        }
+        Step::Paths(paths) => {
+            if ui.add_enabled(paths.ready(), Button::new("Create instance").primary()).clicked() {
+                next = Some(Next::Create);
+            }
+            if ui.add(Button::new("‹ Back").ghost()).clicked() {
+                next = Some(Next::Back);
+            }
+        }
+        Step::Pick(_) | Step::Moving => {
+            let hint = "Click an MO2 instance to use it as it is; ⚙ reviews its paths first.";
+            ui.label(egui::RichText::new(hint).small());
+        }
+    });
+    next
+}
+
 impl App {
     pub(super) fn new_game_window(&mut self) {
         let Some(mut wizard) = self.new_game.take() else { return };
         let p = Palette::get(&self.ctx);
         let mut open = true;
         let mut next = Next::Stay;
-        egui::Window::new("Add a game")
-            .collapsible(false)
-            .resizable(true)
-            .default_size([560.0, 480.0])
-            .open(&mut open)
-            .show(&self.ctx, |ui| {
+        // A fixed size: the window must not jump while moving between steps or as lists fill.
+        egui_glass::GlassWindow::new("new_game", "Add a game")
+            .subtitle("A Steam game, any folder, or an MO2 instance")
+            .size(WINDOW[0], WINDOW[1])
+            .show(&self.ctx, &mut open, |ui| {
+                steps_header(ui, &wizard.step, &p);
                 if let Some(error) = &wizard.error {
                     ui.colored_label(p.danger, error);
                 }
-                next = match &mut wizard.step {
-                    Step::Pick(pick) => pick.ui(ui, &self.games, &self.instances),
-                    Step::Configure(config) => config.ui(ui),
-                    Step::Paths(paths) => paths.ui(ui, &self.home, &self.games),
-                    Step::Moving => Next::Stay,
-                };
+                let body = egui::vec2(ui.available_width(), ui.available_height() - FOOTER);
+                ui.allocate_ui_with_layout(body, egui::Layout::top_down(egui::Align::Min), |ui| {
+                    ui.set_min_size(body);
+                    match &mut wizard.step {
+                        Step::Pick(pick) => next = pick.ui(ui, &self.games, &self.instances),
+                        Step::Configure(config) => {
+                            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| config.ui(ui));
+                        }
+                        Step::Paths(paths) => {
+                            egui::ScrollArea::vertical()
+                                .auto_shrink(false)
+                                .show(ui, |ui| paths.ui(ui, &self.home, &self.games));
+                        }
+                        Step::Moving => {}
+                    }
+                });
+                if let Some(pressed) = footer(ui, &wizard.step) {
+                    next = pressed;
+                }
             });
         match next {
             Next::Stay => {}
@@ -123,11 +183,7 @@ impl App {
                 wizard.step = Step::Configure(Box::new(Configure::new(*def, dir, known, None)));
                 wizard.error = None;
             }
-            Next::Mo2 => match mo2_step(&self.games) {
-                Ok(Some(step)) => (wizard.step, wizard.error) = (step, None),
-                Ok(None) => {}
-                Err(e) => wizard.error = Some(e),
-            },
+            Next::Error(e) => wizard.error = Some(e),
             Next::Mo2Dir(dir) => match mo2_dir_step(&self.games, dir) {
                 Ok(step) => (wizard.step, wizard.error) = (step, None),
                 Err(e) => wizard.error = Some(e),

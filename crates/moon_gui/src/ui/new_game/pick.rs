@@ -88,8 +88,19 @@ impl Pick {
         let mut next = Next::Stay;
         ui.horizontal(|ui| {
             widgets::search_field(ui, &mut self.filter, "Filter MO2 instances", 260.0);
-            if ui.add(Button::new("Other MO2 folder…")).on_hover_text("A portable MO2 instance").clicked() {
-                next = Next::Mo2;
+            let hover = "A portable MO2 instance, or the data folder of an instance (mods, profiles…): \
+                         the instance using it is found and opened as it is";
+            if ui.add(Button::new("Other MO2 folder…")).on_hover_text(hover).clicked()
+                && let Some(dir) = rfd::FileDialog::new().set_title("MO2 instance or its data folder").pick_folder()
+            {
+                next = match moon_core::mo2::instances::find(&dir) {
+                    Some(found) => Next::Mo2Open(found.dir, found.name),
+                    None => Next::Error(format!(
+                        "No MO2 instance uses {}: pick the folder with ModOrganizer.ini or the instance's \
+                         base directory",
+                        dir.display()
+                    )),
+                };
             }
         });
         if self.mo2.is_empty() {
@@ -113,18 +124,17 @@ impl Pick {
                 let imported =
                     if existing.iter().any(|e| e.eq_ignore_ascii_case(&found.name)) { " · imported" } else { "" };
                 let sub = format!("{}{known}{imported} · {}", found.game, found.base.display());
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let open = if imported.is_empty() { "Use as is" } else { "Open" };
-                    let hover = "Open this MO2 instance directly: its mods, downloads and overwrite are \
-                                 used in place, its profiles copied. Paths can be changed later in Settings.";
-                    if ui.add(Button::new(open).primary()).on_hover_text(hover).clicked() {
-                        next = Next::Mo2Open(found.dir.clone(), found.name.clone());
-                    }
-                    if widgets::nav_item(ui, false, &found.name, &sub, None)
-                        .on_hover_text("Review the paths first")
-                        .clicked()
-                    {
+                // Exactly one row high: a bare right-to-left layout would take the whole height.
+                let row = egui::vec2(ui.available_width(), ROW_H);
+                ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let review = Button::new("⚙").ghost().min_size(egui::vec2(30.0, 30.0));
+                    if ui.add(review).on_hover_text("Review the paths before creating the instance").clicked() {
                         next = Next::Mo2Dir(found.dir.clone());
+                    }
+                    let hover = "Use this MO2 instance as it is: mods, downloads and overwrite are used in \
+                                 place (no copy), profiles are imported. Paths can be changed later in Settings.";
+                    if widgets::nav_item(ui, false, &found.name, &sub, None).on_hover_text(hover).clicked() {
+                        next = Next::Mo2Open(found.dir.clone(), found.name.clone());
                     }
                 });
             }

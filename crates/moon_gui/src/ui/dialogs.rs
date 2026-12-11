@@ -90,29 +90,27 @@ impl App {
             Dialog::Backups { .. } => "Load order backups",
         };
         let mut outcome = Outcome::Stay;
-        egui::Window::new(title)
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .open(&mut open)
-            .show(&self.ctx, |ui| {
-                outcome = match &mut dialog {
-                    Dialog::Prompt { text, .. } => prompt(ui, text),
-                    Dialog::Confirm { message, .. } => confirm(ui, message),
-                    Dialog::Profiles { selected } => profiles(ui, &self.profiles, selected),
-                    Dialog::Install { archive, guess, exists, replace } => {
-                        install(ui, archive, guess, *exists, replace)
+        // Lists get a fixed height; prompts and confirmations fit their text.
+        let height = match &dialog {
+            Dialog::Profiles { .. } | Dialog::Backups { .. } => 360.0,
+            _ => 0.0,
+        };
+        egui_glass::GlassWindow::new("dialog", title).size(440.0, height).show(&self.ctx, &mut open, |ui| {
+            outcome = match &mut dialog {
+                Dialog::Prompt { text, .. } => prompt(ui, text),
+                Dialog::Confirm { message, .. } => confirm(ui, message),
+                Dialog::Profiles { selected } => profiles(ui, &self.profiles, selected),
+                Dialog::Install { archive, guess, exists, replace } => install(ui, archive, guess, *exists, replace),
+                Dialog::Backups { kind, keys, selected } => match super::backups::ui(ui, *kind, keys, selected) {
+                    super::backups::Picked::None => Outcome::Stay,
+                    super::backups::Picked::Close => Outcome::Close,
+                    super::backups::Picked::Run(request) => {
+                        self.actions.push(Action::Manage(request));
+                        Outcome::Close
                     }
-                    Dialog::Backups { kind, keys, selected } => match super::backups::ui(ui, *kind, keys, selected) {
-                        super::backups::Picked::None => Outcome::Stay,
-                        super::backups::Picked::Close => Outcome::Close,
-                        super::backups::Picked::Run(request) => {
-                            self.actions.push(Action::Manage(request));
-                            Outcome::Close
-                        }
-                    },
-                };
-            });
+                },
+            };
+        });
         match outcome {
             Outcome::Stay if open => self.dialog = Some(dialog),
             Outcome::Stay | Outcome::Close => {}

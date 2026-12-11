@@ -42,6 +42,35 @@ pub fn instances_in(dir: &Path) -> Vec<FoundInstance> {
     found
 }
 
+/// The MO2 instance a folder belongs to, as a user picks it: the instance folder itself
+/// (with `ModOrganizer.ini`, portable or global), or the data folder of a global instance
+/// (its `base_directory`, which has no INI) or any folder inside that (`mods`, `profiles`).
+pub fn find(dir: &Path) -> Option<FoundInstance> {
+    find_in(dir, &global_instances())
+}
+
+fn find_in(dir: &Path, globals: &[FoundInstance]) -> Option<FoundInstance> {
+    if let Some(found) = read(dir) {
+        return Some(found);
+    }
+    let picked = normalize(dir);
+    // The deepest base containing the folder: a base inside another base wins.
+    globals
+        .iter()
+        .filter(|f| {
+            let base = normalize(&f.base);
+            picked == base || picked.starts_with(&format!("{base}/"))
+        })
+        .max_by_key(|f| f.base.as_os_str().len())
+        .cloned()
+}
+
+/// A path for comparing: `/` separated, no trailing `/`, case-folded (MO2 runs on Windows,
+/// where paths ignore case).
+fn normalize(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_lowercase()
+}
+
 fn read(dir: &Path) -> Option<FoundInstance> {
     let text = std::fs::read_to_string(dir.join(INI_FILE)).ok()?;
     let ini = Ini::parse(&text);
@@ -73,5 +102,12 @@ mod tests {
         assert_eq!(found[0].name, "SkyrimSE");
         assert_eq!(found[0].game, "Skyrim Special Edition");
         assert_eq!(found[0].base, PathBuf::from("D:/GAME/MO SSE"));
+
+        // The data folder (no INI) and folders inside it lead to the instance.
+        for picked in ["D:\\GAME\\MO SSE", "d:/game/mo sse/mods/", "D:/GAME/MO SSE/profiles/Default"] {
+            assert_eq!(find_in(Path::new(picked), &found).map(|f| f.name), Some("SkyrimSE".into()), "{picked}");
+        }
+        assert_eq!(find_in(Path::new("D:/GAME/MO SSE2"), &found), None);
+        assert_eq!(find_in(&sse, &[]).map(|f| f.name), Some("SkyrimSE".into()));
     }
 }

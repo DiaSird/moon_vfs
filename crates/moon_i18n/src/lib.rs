@@ -179,8 +179,8 @@ mod tests {
 
     #[test]
     fn nested_keys_are_flattened() {
-        let c = Catalog::parse(r#"{ "menu": { "file": "Fichier", "tools": { "paths": "Chemins" } }, "_n": 1 }"#)
-            .unwrap();
+        let c =
+            Catalog::parse(r#"{ "menu": { "file": "Fichier", "tools": { "paths": "Chemins" } }, "_n": 1 }"#).unwrap();
         assert_eq!(c.get("menu.file"), Some("Fichier"));
         assert_eq!(c.get("menu.tools.paths"), Some("Chemins"));
         assert_eq!(c.get("_n"), None);
