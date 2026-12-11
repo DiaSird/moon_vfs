@@ -1,6 +1,6 @@
 //! A dialog window in the style of macOS sheets: the title at the top left with an optional
 //! subtitle, a round close button, roomy margins, and a size that does not change while the
-//! content does. Replaces egui's window title bar (a centered title over a rule), which looks
+//! content does (only when the user drags its border). Replaces egui's window title bar (a centered title over a rule), which looks
 //! like a debug panel next to the glass widgets.
 
 use egui::{Align, Align2, Context, Id, Layout, RichText, Sense, Stroke, Ui, Vec2, vec2};
@@ -16,7 +16,6 @@ pub struct GlassWindow {
     size: Vec2,
     /// Share of the screen height to use instead of `size.y`.
     tall: Option<f32>,
-    resizable: bool,
     scroll: bool,
 }
 
@@ -33,7 +32,6 @@ impl GlassWindow {
             subtitle: None,
             size: vec2(520.0, 0.0),
             tall: None,
-            resizable: false,
             scroll: false,
         }
     }
@@ -43,8 +41,9 @@ impl GlassWindow {
         self
     }
 
-    /// The size of the content area. A height of 0 sizes to the content (small prompts);
-    /// otherwise the window keeps this size whatever the content.
+    /// The initial size of the content area. A height of 0 sizes to the content (small
+    /// prompts); otherwise the window keeps this size whatever the content. Every window can
+    /// be resized by the user: a fixed size never fits every screen, font and translation.
     pub const fn size(mut self, width: f32, height: f32) -> Self {
         self.size = vec2(width, height);
         self
@@ -63,12 +62,6 @@ impl GlassWindow {
         self
     }
 
-    /// Let the user resize the window (the size is then the initial one).
-    pub const fn resizable(mut self) -> Self {
-        self.resizable = true;
-        self
-    }
-
     /// Show the window; `open` is cleared by the close button and by Escape.
     pub fn show<R>(self, ctx: &Context, open: &mut bool, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
         if !*open {
@@ -81,20 +74,17 @@ impl GlassWindow {
             size.y = (ctx.content_rect().height() * share - 36.0).max(240.0);
         }
         let frame = egui::Frame::window(&ctx.global_style()).inner_margin(18).corner_radius(14);
-        let mut window = egui::Window::new(&self.title)
+        let window = egui::Window::new(&self.title)
             .id(self.id)
             .title_bar(false)
             .collapsible(false)
             .frame(frame)
             .pivot(Align2::CENTER_CENTER)
             .default_pos(ctx.content_rect().center())
-            .resizable(self.resizable);
+            .resizable(true)
+            .min_size(vec2(280.0, 80.0));
         let fixed = size.y > 0.0;
-        window = match (fixed, self.resizable) {
-            (true, false) => window.fixed_size(size),
-            (true, true) => window.default_size(size).min_size(vec2(320.0, 200.0)),
-            (false, _) => window.min_width(size.x).max_width(size.x),
-        };
+        let window = if fixed { window.default_size(size) } else { window.default_width(size.x) };
         let mut close = false;
         let out = window.show(ctx, |ui| {
             ui.horizontal(|ui| {
@@ -112,13 +102,23 @@ impl GlassWindow {
             }
             // The body takes exactly the room left: a short tab does not shrink the window
             // and a long one does not grow it (it scrolls or clips).
-            let body = vec2(if self.resizable { ui.available_width() } else { size.x }, ui.available_height().max(0.0));
-            ui.allocate_ui_with_layout(body, Layout::top_down(Align::Min), |ui| {
-                ui.set_min_size(body);
-                ui.set_max_size(body);
-                if self.scroll { egui::ScrollArea::vertical().auto_shrink(false).show(ui, add).inner } else { add(ui) }
-            })
-            .inner
+            // Only the body's rect is allocated, whatever the content takes: a resizable window
+            // grows to its content, and content sized from the room left would grow it again
+            // every frame.
+            // egui's first (invisible) sizing pass has almost no width; grids keep the column
+            // widths they get there, so that pass is given the initial size.
+            let width = if ui.is_sizing_pass() { size.x } else { ui.available_width() };
+            let body = egui::Rect::from_min_size(ui.cursor().min, vec2(width, ui.available_height().max(0.0)));
+            let builder = egui::UiBuilder::new().max_rect(body).layout(Layout::top_down(Align::Min));
+            let mut child = ui.new_child(builder);
+            child.set_clip_rect(body.intersect(ui.clip_rect()));
+            let inner = if self.scroll {
+                egui::ScrollArea::vertical().auto_shrink(false).show(&mut child, add).inner
+            } else {
+                add(&mut child)
+            };
+            ui.allocate_rect(body, Sense::hover());
+            inner
         });
         // Escape closes the top dialog, unless a popup (menu, combo box) is open in it.
         let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !egui::Popup::is_any_open(ctx);

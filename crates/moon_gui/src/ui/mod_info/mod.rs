@@ -73,7 +73,6 @@ impl App {
             .subtitle("Mod information")
             .size(660.0, 0.0)
             .tall()
-            .resizable()
             .show(&self.ctx, &mut open, |ui| {
                 widgets::segmented(ui, "mod_info_tab", &mut info.tab, &["Conflicts", "General"], false);
                 ui.add_space(6.0);

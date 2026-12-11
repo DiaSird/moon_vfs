@@ -55,7 +55,13 @@ impl App {
                 game_dir: &instance.config.game_dir,
                 mods: &state.mods,
             };
-            editor::ui(ui, &mut state.exes, &mut state.selected, &mut env);
+            // The editor's divider fills its height: bounded, it leaves room for the buttons.
+            let height = (ui.available_height() - 40.0).max(120.0);
+            let size = egui::vec2(ui.available_width(), height);
+            ui.allocate_ui_with_layout(size, egui::Layout::top_down(egui::Align::Min), |ui| {
+                ui.set_min_height(height);
+                editor::ui(ui, &mut state.exes, &mut state.selected, &mut env);
+            });
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 save = ui.add(Button::new("Save").primary()).clicked();

@@ -74,18 +74,20 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
                 ui.label(RichText::new("No program. Add one with “Add…”.").color(p.text3));
                 return;
             };
+            // Field widths are minimums, not desired widths: a grid's middle column keeps the
+            // width of its first (narrow) sizing pass, and a desired width never grows it.
             egui::Grid::new("exe_fields").num_columns(3).spacing([8.0, 4.0]).show(ui, |ui| {
                 ui.label("Title");
-                ui.add(egui::TextEdit::singleline(&mut exe.title).desired_width(300.0));
+                ui.add(egui::TextEdit::singleline(&mut exe.title).min_size(egui::vec2(300.0, 0.0)));
                 ui.end_row();
                 path_row(ui, "Binary", &mut exe.binary, env, false);
                 path_row(ui, "Start in", &mut exe.working_dir, env, true);
                 ui.label("Arguments");
-                ui.add(egui::TextEdit::singleline(&mut exe.arguments).desired_width(300.0));
+                ui.add(egui::TextEdit::singleline(&mut exe.arguments).min_size(egui::vec2(300.0, 0.0)));
                 ui.end_row();
                 ui.label("Steam App ID");
                 ui.add(
-                    egui::TextEdit::singleline(&mut exe.steam_app_id).hint_text("game default").desired_width(120.0),
+                    egui::TextEdit::singleline(&mut exe.steam_app_id).hint_text("game default").min_size(egui::vec2(120.0, 0.0)),
                 );
                 ui.end_row();
             });
@@ -121,7 +123,7 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
 fn path_row(ui: &mut Ui, label: &str, value: &mut String, env: &Env<'_>, folder: bool) {
     ui.label(label);
     let hint = if folder { "the program's folder" } else { "%GAME_DIR%/game.exe" };
-    ui.add(egui::TextEdit::singleline(value).hint_text(hint).desired_width(300.0));
+    ui.add(egui::TextEdit::singleline(value).hint_text(hint).min_size(egui::vec2(300.0, 0.0)));
     if ui.add(Button::new("Browse…").small()).clicked() {
         let dialog = rfd::FileDialog::new().set_directory(env.game_dir);
         let picked = if folder { dialog.pick_folder() } else { dialog.pick_file() };
