@@ -84,6 +84,8 @@ pub(crate) struct App {
     pub fomod: Option<Box<crate::ui::fomod::FomodWindow>>,
     /// The open "where do these files go" question of an install.
     pub place_ask: Option<Box<crate::ui::place_ask::PlaceAskWindow>>,
+    /// A home move waiting for the next start (`Some(None)`: none), read when Settings shows it.
+    pub home_move: Option<Option<moon_core::home_mode::HomeMode>>,
     /// Where the next installed or copied mod goes (the row menu's "Install mod above").
     pub install_near: Option<(ModId, moon_core::Side)>,
     /// Installs still to place after the last one (several archives dropped on a row).
@@ -159,6 +161,7 @@ impl App {
             log: crate::ui::log_window::Log::default(),
             fomod: None,
             place_ask: None,
+            home_move: None,
             install_near: None,
             install_chain: 0,
             tool: None,

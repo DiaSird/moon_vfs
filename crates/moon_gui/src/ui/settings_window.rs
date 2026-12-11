@@ -61,7 +61,10 @@ impl App {
                 widgets::segmented(ui, "settings_tab", &mut self.settings_tab, &tab::TITLES.map(t), false);
                 ui.add_space(8.0);
                 match self.settings_tab {
-                    tab::GENERAL => export = general(ui, &mut self.settings, &self.language_names),
+                    tab::GENERAL => {
+                        export = general(ui, &mut self.settings, &self.language_names);
+                        self.data_section(ui);
+                    }
                     tab::THEME => look(ui, &mut self.settings, &self.theme_names),
                     tab::PATHS => apply_paths = self.paths_tab(ui),
                     tab::NEXUS => self.nexus_tab(ui),

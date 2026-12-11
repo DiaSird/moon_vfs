@@ -22,10 +22,12 @@ const APP_TITLE: &str = concat!("moon_vfs v", env!("CARGO_PKG_VERSION"));
 fn main() -> eframe::Result {
     // Next to the executable, or in the working directory when that is not writable
     // (installed under Program Files).
-    let home = AppHome::portable()
-        .or_else(|_| AppHome::open(moon_core::home::HOME_DIR_NAME))
+    let (home, move_error) = AppHome::locate()
+        .or_else(|_| AppHome::open(moon_core::home::HOME_DIR_NAME).map(|h| (h, None)))
         .map_err(|e| eframe::Error::AppCreation(Box::new(e)))?;
     let (settings, load_error) = settings::GuiSettings::load(&home);
+    // A failed home move is told first: the old home is in use.
+    let load_error = move_error.map(|e| format!("Moving the data folder failed: {e}")).or(load_error);
     let startup = app::shortcut::Startup::parse(std::env::args().skip(1));
     // A link from the browser goes to the open window, if any: no second window.
     if let Some(link) = &startup.nxm

@@ -2531,6 +2531,7 @@ dependencies = [
  "rayon",
  "rustc-hash 2.1.4",
  "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.21",
  "toml",
@@ -2681,6 +2682,7 @@ dependencies = [
  "rmp-serde",
  "rusqlite",
  "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.21",
 ]

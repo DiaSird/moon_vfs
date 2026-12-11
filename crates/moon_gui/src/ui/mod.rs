@@ -21,6 +21,7 @@ mod overwrite_row;
 pub(crate) mod paths_form;
 pub(crate) mod place_ask;
 mod profiles_dialog;
+mod settings_data;
 pub(crate) mod settings_window;
 mod side;
 mod status;

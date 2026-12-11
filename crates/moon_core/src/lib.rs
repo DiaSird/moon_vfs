@@ -13,6 +13,7 @@
 pub mod error;
 pub mod game;
 pub mod home;
+pub mod home_mode;
 pub mod install;
 pub mod instance;
 pub mod mo2;

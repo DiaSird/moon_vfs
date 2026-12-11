@@ -49,6 +49,8 @@ pub(crate) enum Manage {
     ModFromOverwrite(String),
     MoveOverwrite(ModId),
     ClearOverwrite,
+    /// Write the values of a JSON export into the store (Settings › Data).
+    ImportStore(PathBuf),
 }
 
 /// Where "Send to" moves mods.
@@ -81,10 +83,21 @@ impl App {
                 }
                 return;
             }
+            Manage::ImportStore(path) => {
+                // What is open (settings, the session) was read before: a restart reads the rest.
+                match std::fs::read_to_string(path)
+                    .map_err(|e| e.to_string())
+                    .and_then(|json| self.home.store().import_json(&json).map_err(|e| e.to_string()))
+                {
+                    Ok(n) => self.info(tf(k::settings::IMPORTED_DATA, &[("n", &n.to_string())])),
+                    Err(e) => self.error(format!("{}: {e}", path.display())),
+                }
+                return;
+            }
             _ => {}
         }
         let result = match request {
-            Manage::OpenPath(_) | Manage::Reveal(_) => Ok(String::new()),
+            Manage::OpenPath(_) | Manage::Reveal(_) | Manage::ImportStore(_) => Ok(String::new()),
             Manage::SetProfileSettings(name, settings) => match &self.session {
                 Some(s) => s
                     .instance
