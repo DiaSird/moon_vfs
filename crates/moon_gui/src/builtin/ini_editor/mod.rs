@@ -11,7 +11,7 @@ mod language;
 use std::path::PathBuf;
 
 use egui::{RichText, Ui};
-use egui_code_editor::{CodeEditor, CodeEditorState, EditorCommand};
+use egui_code_editor::{CodeEditor, CodeEditorState, EditorCommand, Keymap};
 use egui_glass::{Button, Palette};
 use moon_i18n::{k, t};
 use moon_plugin::{PanelCtx, Request, Tool};
@@ -108,17 +108,46 @@ impl Tool for IniEditor {
             if ui.add(Button::new(t(k::ini_editor::RELOAD)).ghost()).clicked() {
                 self.load();
             }
+            // Kept in the settings: the same keys in every editor and every session.
+            let mut vim = ctx.editor_vim;
+            egui::ComboBox::from_id_salt("ini_keymap")
+                .selected_text(if vim { "Vim" } else { "Normal" })
+                .width(80.0)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut vim, false, "Normal");
+                    ui.selectable_value(&mut vim, true, "Vim");
+                })
+                .response
+                .on_hover_text(t(k::ini_editor::KEYMAP));
+            if vim != ctx.editor_vim {
+                ctx.requests.push(Request::EditorVim(vim));
+            }
             ui.label(RichText::new(self.files[self.selected].display().to_string()).small().color(p.text3));
         });
         if let Some(error) = &self.error {
             ui.colored_label(p.danger, error);
         }
-        let output = CodeEditor::new("ini_editor", &mut self.text).language(&language::Ini).show(ui, &mut self.state);
+        let keymap = if ctx.editor_vim { Keymap::Vim } else { Keymap::Normal };
+        // The mode line under the text: `-- INSERT --`, a pending count, a recording.
+        let status_h = if ctx.editor_vim { 22.0 } else { 0.0 };
+        let size = egui::vec2(ui.available_width(), (ui.available_height() - status_h).max(80.0));
+        let output = ui
+            .allocate_ui(size, |ui| {
+                CodeEditor::new("ini_editor", &mut self.text)
+                    .language(&language::Ini)
+                    .keymap(keymap)
+                    .show(ui, &mut self.state)
+            })
+            .inner;
         self.dirty |= output.changed;
         // The plain keymap leaves Ctrl+S to the host; Vim's `:w` comes as a command.
         let ctrl_s = egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::S);
         let shortcut = output.response.has_focus() && ui.input_mut(|i| i.consume_shortcut(&ctrl_s));
-        if (shortcut || output.command == Some(EditorCommand::Save)) && self.dirty {
+        let save = (shortcut || output.command == Some(EditorCommand::Save)) && self.dirty;
+        if ctx.editor_vim {
+            egui_code_editor::status_line(ui, &self.state, keymap, &self.text);
+        }
+        if save {
             self.save(ctx);
         }
     }

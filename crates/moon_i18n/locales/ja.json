@@ -610,6 +610,7 @@
     "winning_conflicts": "優先するファイル競合"
   },
   "ini_editor": {
+    "keymap": "エディターのキー操作 (全エディター共通で保存)",
     "no_game_inis_for_this_profile_yet_the_game_write": "このプロファイルのゲーム INI はまだない (初回起動時にゲームが作成)。",
     "reload": "再読み込み",
     "save_dirty": "保存 *"

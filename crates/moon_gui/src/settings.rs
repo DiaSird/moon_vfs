@@ -74,6 +74,8 @@ pub(crate) struct GuiSettings {
     pub usvfs_dll: Option<PathBuf>,
     /// The main window's last place; `None` until it was first closed.
     pub window: Option<WindowGeometry>,
+    /// Text editors (the INI editor) use Vim keys instead of plain editing.
+    pub editor_vim: bool,
 }
 
 impl Default for GuiSettings {
@@ -100,6 +102,7 @@ impl Default for GuiSettings {
             link_mode: LinkMode::default(),
             usvfs_dll: None,
             window: None,
+            editor_vim: false,
         }
     }
 }

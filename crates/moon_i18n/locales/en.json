@@ -611,6 +611,7 @@
     "winning_conflicts": "Winning file conflicts"
   },
   "ini_editor": {
+    "keymap": "Keys of the editor; kept for every editor",
     "no_game_inis_for_this_profile_yet_the_game_write": "No game INIs for this profile yet (the game writes them on its first start).",
     "reload": "Reload",
     "save_dirty": "Save *"

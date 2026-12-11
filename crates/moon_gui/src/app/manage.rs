@@ -292,6 +292,10 @@ impl App {
                 Err(e) => self.error(e.to_string()),
             },
             moon_plugin::Request::Rescan => self.actions.push(super::Action::Rescan),
+            moon_plugin::Request::EditorVim(vim) => {
+                self.settings.editor_vim = vim;
+                self.actions.push(super::Action::SaveSettings);
+            }
             moon_plugin::Request::QueryNexus(path) => self.query_nexus(super::NexusTarget::Download, path, false),
             moon_plugin::Request::Select(id) => {
                 self.selection.click(id, false, false, &[]);

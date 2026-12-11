@@ -72,6 +72,8 @@ pub enum Request {
     OpenPath(std::path::PathBuf),
     /// Show a file or directory selected in the system's file manager.
     Reveal(std::path::PathBuf),
+    /// Use Vim keys in text editors (`true`) or plain editing; saved in the settings.
+    EditorVim(bool),
     /// Look a download up on Nexus by its MD5 and record what it is (MO2's "Query info").
     QueryNexus(std::path::PathBuf),
     /// Move files to the recycle bin (saves, downloads).
@@ -123,6 +125,8 @@ pub struct PanelCtx<'a> {
     pub selection: &'a [ModId],
     /// The overwrite row is selected instead of mods (the selection is then empty).
     pub overwrite: bool,
+    /// Text editors use Vim keys (Settings); changed with [`Request::EditorVim`].
+    pub editor_vim: bool,
     /// Changes whenever the mod list or its files change: compare it to refresh caches.
     pub generation: u64,
     pub requests: &'a mut Vec<Request>,

@@ -204,6 +204,7 @@ impl App {
                         session,
                         selection: self.selection.ids(),
                         overwrite: self.overwrite_selected,
+                        editor_vim: self.settings.editor_vim,
                         generation: self.rows.generation(),
                         requests: &mut requests,
                         lists: &mut self.settings.lists,
