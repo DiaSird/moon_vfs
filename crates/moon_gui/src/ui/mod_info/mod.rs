@@ -134,6 +134,10 @@ fn general_tab(ui: &mut Ui, meta: &mut ModMeta) -> bool {
             meta.nexus_id = id.trim().parse().ok();
         }
         ui.end_row();
+        ui.label(t(k::mod_info::CUSTOM_URL));
+        ui.add(egui::TextEdit::singleline(&mut meta.custom_url).desired_width(380.0).hint_text("https://"))
+            .on_hover_text(t(k::mod_info::CUSTOM_URL_HINT));
+        ui.end_row();
         ui.label(t(k::mod_info::COMMENTS));
         ui.add(egui::TextEdit::singleline(&mut meta.comments).desired_width(380.0));
         ui.end_row();

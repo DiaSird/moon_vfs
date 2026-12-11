@@ -128,6 +128,13 @@ pub(crate) fn row(ui: &mut Ui, session: &Session, selection: &Selection, id: Mod
             if !domain.is_empty() && ids.iter().any(|&m| session.meta(m).is_some_and(|m| m.nexus_id.is_some())) {
                 act(ui, &mut out, t(k::mods::CHECK_UPDATE_SELECTED), Action::CheckUpdates(Some(ids.clone())));
             }
+            // MO2's "Visit web page" for a mod with its own page (not on Nexus).
+            if let Some(url) = session.meta(id).and_then(|m| m.web_page())
+                && ui.add(MenuItem::new(t(k::mods::VISIT_WEB_PAGE))).on_hover_text(url).clicked()
+            {
+                ui.close();
+                let _ = open::that_detached(url);
+            }
             if let Some(nexus_id) = session.meta(id).and_then(|m| m.nexus_id).filter(|_| !domain.is_empty()) {
                 let url = format!("https://www.nexusmods.com/{domain}/mods/{nexus_id}");
                 // The address on hover: a link should say where it goes before it is opened.

@@ -4,7 +4,8 @@
 // - src/modinforegular.cpp (keys of a mod's meta.ini)
 // - Qt's QSettings / QDataStream encoding of QColor (`@Variant(...)`)
 
-//! A mod's `meta.ini`: version, notes, Nexus id, source archive, separator color.
+//! A mod's `meta.ini`: version, notes, Nexus id, custom web page, source archive, separator
+//! color.
 //!
 //! Kept in MO2's file and format (not in the store) because it belongs to the mod directory:
 //! MO2 reads and writes the same file when both managers share a mods directory, and the data
@@ -35,6 +36,9 @@ pub struct ModMeta {
     pub installation_file: String,
     /// Separator color (MO2's `color`).
     pub color: Option<[u8; 3]>,
+    /// The mod's own web page, for mods not on Nexus (MO2's `url` with `hasCustomURL`);
+    /// empty: none.
+    pub custom_url: String,
 }
 
 impl ModMeta {
@@ -51,7 +55,17 @@ impl ModMeta {
             newest_version: get("newestVersion"),
             installation_file: get("installationFile"),
             color: ini.get_raw(GENERAL, "color").and_then(decode_color),
+            // MO2 keeps an unused URL with the flag off: only a flagged one counts.
+            custom_url: if get("hasCustomURL") == "true" { get("url") } else { String::new() },
         }
+    }
+
+    /// The custom web page, when it is one a browser should open (`http`/`https`): the file
+    /// is shared with other programs, and opening any text could start a local program.
+    pub fn web_page(&self) -> Option<&str> {
+        let url = self.custom_url.trim();
+        let scheme = url.split_once("://")?.0;
+        (scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https")).then_some(url)
     }
 
     /// Nexus has a newer version than the installed one (MO2 shows the version in red).
@@ -76,6 +90,10 @@ impl ModMeta {
         ini.set(GENERAL, "modid", &self.nexus_id.unwrap_or(0).to_string());
         ini.set(GENERAL, "newestVersion", &self.newest_version);
         ini.set(GENERAL, "installationFile", &self.installation_file);
+        ini.set(GENERAL, "hasCustomURL", if self.custom_url.trim().is_empty() { "false" } else { "true" });
+        if !self.custom_url.trim().is_empty() {
+            ini.set(GENERAL, "url", self.custom_url.trim());
+        }
         match self.color {
             Some(rgb) => ini.set_raw(GENERAL, "color", encode_color(rgb)),
             None => ini.set_raw(GENERAL, "color", String::new()),
@@ -184,5 +202,21 @@ mod tests {
         let text = std::fs::read_to_string(dir.path().join(META_FILE)).unwrap();
         assert!(text.contains("gameName=SkyrimSE"));
         assert_eq!(ModMeta::read(dir.path()), meta);
+    }
+
+    #[test]
+    fn custom_url_as_mo2_keeps_it() {
+        let dir = tempfile::tempdir().unwrap();
+        // An unflagged URL is not the mod's page.
+        std::fs::write(dir.path().join(META_FILE), "[General]\nurl=https://old.example\nhasCustomURL=false\n").unwrap();
+        let mut meta = ModMeta::read(dir.path());
+        assert_eq!(meta.custom_url, "");
+        meta.custom_url = "https://example.com/mod".into();
+        meta.write(dir.path()).unwrap();
+        let read = ModMeta::read(dir.path());
+        assert_eq!(read.web_page(), Some("https://example.com/mod"));
+        for not_web in ["C:/Windows/notepad.exe", "file:///C:/x.bat", "example.com"] {
+            assert_eq!(ModMeta { custom_url: not_web.into(), ..ModMeta::default() }.web_page(), None, "{not_web}");
+        }
     }
 }

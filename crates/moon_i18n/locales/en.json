@@ -366,7 +366,8 @@
     "separator": "Separator",
     "set_priority": "Set priority",
     "unlock_order": "Unlock order",
-    "visit_on_nexus": "Visit on Nexus"
+    "visit_on_nexus": "Visit on Nexus",
+    "visit_web_page": "Visit web page"
   },
   "executables": {
     "add": "Add…",
@@ -567,6 +568,8 @@
   },
   "mod_info": {
     "comments": "Comments",
+    "custom_url": "Web page",
+    "custom_url_hint": "The mod's own page, for mods not on Nexus (http or https)",
     "filter_paths": "Filter paths",
     "hidden_files": "Hidden files",
     "losing_conflicts": "Losing file conflicts",

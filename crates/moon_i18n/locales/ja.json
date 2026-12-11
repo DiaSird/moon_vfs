@@ -365,7 +365,8 @@
     "separator": "セパレーター",
     "set_priority": "優先度を設定",
     "unlock_order": "順序のロック解除",
-    "visit_on_nexus": "Nexus で開く"
+    "visit_on_nexus": "Nexus で開く",
+    "visit_web_page": "Web ページを開く"
   },
   "executables": {
     "add": "追加…",
@@ -566,6 +567,8 @@
   },
   "mod_info": {
     "comments": "コメント",
+    "custom_url": "Web ページ",
+    "custom_url_hint": "Nexus にない MOD のページ (http か https)",
     "filter_paths": "パスでフィルタ",
     "hidden_files": "隠したファイル",
     "losing_conflicts": "負けるファイル競合",
