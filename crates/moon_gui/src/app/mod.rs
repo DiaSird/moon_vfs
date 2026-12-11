@@ -86,6 +86,9 @@ pub(crate) struct App {
     pub place_ask: Option<Box<crate::ui::place_ask::PlaceAskWindow>>,
     /// A home move waiting for the next start (`Some(None)`: none), read when Settings shows it.
     pub home_move: Option<Option<moon_core::home_mode::HomeMode>>,
+    pub theme_editor: Option<Box<crate::ui::theme_editor::ThemeEditor>>,
+    /// The background picture: its path and texture, loaded when the path changes.
+    pub background: Option<(String, egui::TextureHandle)>,
     /// Where the next installed or copied mod goes (the row menu's "Install mod above").
     pub install_near: Option<(ModId, moon_core::Side)>,
     /// Installs still to place after the last one (several archives dropped on a row).
@@ -162,6 +165,8 @@ impl App {
             fomod: None,
             place_ask: None,
             home_move: None,
+            theme_editor: None,
+            background: None,
             install_near: None,
             install_chain: 0,
             tool: None,
@@ -262,13 +267,14 @@ impl eframe::App for App {
         self.poll_links();
         self.track_window();
 
+        let background = self.background_texture();
         let rect = chrome::paint_window(
             &self.ctx,
             &chrome::Surface {
                 backdrop: self.settings.backdrop,
                 transparent: self.settings.transparent,
                 custom_frame: self.settings.custom_title_bar,
-                image: None,
+                image: background.as_ref().map(|t| (t, self.settings.background_opacity)),
             },
         );
         self.draw(ui);

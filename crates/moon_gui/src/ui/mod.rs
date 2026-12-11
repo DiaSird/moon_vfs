@@ -25,6 +25,7 @@ mod settings_data;
 pub(crate) mod settings_window;
 mod side;
 mod status;
+pub(crate) mod theme_editor;
 mod title_bar;
 mod tool_window;
 mod toolbar;
@@ -60,6 +61,7 @@ impl App {
         self.dialog_window();
         self.fomod_window();
         self.place_ask_window();
+        self.theme_editor_window();
         self.tool_window();
         self.log_window();
     }

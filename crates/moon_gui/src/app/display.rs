@@ -65,6 +65,43 @@ impl App {
             self.applied.theme = Some(theme);
         }
 
+        self.apply_backdrop(frame);
+    }
+
+    /// Install the selected theme again (after the theme editor's preview).
+    pub(crate) fn reapply_theme(&mut self) {
+        self.applied.theme = None;
+    }
+
+    /// The background picture, read when its path changed; `None` when there is none or it
+    /// does not read (the error is shown once, and the path cleared).
+    pub(crate) fn background_texture(&mut self) -> Option<egui::TextureHandle> {
+        let path = self.settings.background_image.trim();
+        if path.is_empty() {
+            self.background = None;
+            return None;
+        }
+        if self.background.as_ref().is_none_or(|(p, _)| p != path) {
+            let path = path.to_owned();
+            match image::open(&path) {
+                Ok(img) => {
+                    let img = img.to_rgba8();
+                    let size = [img.width() as usize, img.height() as usize];
+                    let image = egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw());
+                    let texture = self.ctx.load_texture("background", image, egui::TextureOptions::LINEAR);
+                    self.background = Some((path, texture));
+                }
+                Err(e) => {
+                    self.error(format!("{path}: {e}"));
+                    self.settings.background_image.clear();
+                    return None;
+                }
+            }
+        }
+        self.background.as_ref().map(|(_, t)| t.clone())
+    }
+
+    fn apply_backdrop(&mut self, frame: &eframe::Frame) {
         let p = Palette::get(&self.ctx);
         let want = (self.settings.backdrop, p.dark);
         if self.applied.backdrop == Some(want) {

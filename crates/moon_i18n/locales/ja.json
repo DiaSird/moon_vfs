@@ -67,6 +67,7 @@
     "backend_auto": "自動",
     "backend_link": "リンク (配置)",
     "backend_usvfs": "usvfs (フック)",
+    "background_image": "背景画像",
     "copies": "コピー",
     "custom_title_bar": "カスタムタイトルバー",
     "data_from_env": "MOON_VFS_HOME で指定中。",
@@ -89,6 +90,8 @@
     "launch": "起動",
     "link_mode": "リンク方式",
     "nexus_tab": "Nexus",
+    "no_image": "(画像なし)",
+    "opacity": "不透明度",
     "open_an_instance_to_set_its_paths": "パスを設定するにはインスタンスを開く。",
     "paths_tab": "パス",
     "reset": "リセット",
@@ -600,5 +603,19 @@
     "where_remember": "このゲームで記憶する",
     "where_title": "このファイルの配置先は？",
     "where_top": "(MOD の最上位)"
+  },
+  "theme_editor": {
+    "dark": "ダーク",
+    "load": "読み込む",
+    "loaded": "\"{name}\" を読み込んだ。",
+    "name_taken": "組み込みテーマ以外の名前を選んで。",
+    "preset": "プリセット:",
+    "reload": "テーマフォルダーを再読込",
+    "save": "保存",
+    "save_as": "保存名:",
+    "saved": "\"{name}\" を保存した。",
+    "status": "状態:",
+    "title": "テーマ編集",
+    "title_button": "テーマ編集…"
   }
 }

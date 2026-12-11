@@ -68,6 +68,7 @@
     "backend_auto": "Automatic",
     "backend_link": "Links (deploy)",
     "backend_usvfs": "usvfs (hooks)",
+    "background_image": "BACKGROUND IMAGE",
     "copies": "Copies",
     "custom_title_bar": "Custom title bar",
     "data_from_env": "Set by MOON_VFS_HOME.",
@@ -90,6 +91,8 @@
     "launch": "LAUNCH",
     "link_mode": "Link mode",
     "nexus_tab": "Nexus",
+    "no_image": "(no image)",
+    "opacity": "Opacity",
     "open_an_instance_to_set_its_paths": "Open an instance to set its paths.",
     "paths_tab": "Paths",
     "reset": "Reset",
@@ -601,5 +604,19 @@
     "where_remember": "Remember for this game",
     "where_title": "Where do these files go?",
     "where_top": "(top of the mod)"
+  },
+  "theme_editor": {
+    "dark": "Dark",
+    "load": "Load",
+    "loaded": "Loaded \"{name}\".",
+    "name_taken": "Choose a name other than the built-in themes.",
+    "preset": "Preset:",
+    "reload": "Read the theme folder again",
+    "save": "Save",
+    "save_as": "Save as:",
+    "saved": "Saved \"{name}\".",
+    "status": "Status:",
+    "title": "Edit theme",
+    "title_button": "Edit theme…"
   }
 }

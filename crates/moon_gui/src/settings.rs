@@ -55,6 +55,9 @@ pub(crate) struct GuiSettings {
     pub ui_scale: f32,
     /// Multiplies the glass alpha (0 = clear, 1 = theme, 2 = twice as opaque).
     pub glass_opacity: f32,
+    /// A picture drawn over the window's background; empty: none.
+    pub background_image: String,
+    pub background_opacity: f32,
     pub view: ViewState,
     /// Columns and sort of the side panel lists, by list id.
     pub lists: moon_grid::ListViews,
@@ -81,6 +84,8 @@ impl Default for GuiSettings {
             custom_title_bar: true,
             window_controls: if cfg!(target_os = "macos") { WindowControls::Mac } else { WindowControls::Windows },
             glass_opacity: 1.0,
+            background_image: String::new(),
+            background_opacity: 0.6,
             ui_scale: UI_SCALES[1].1,
             language: "system".into(),
             view: ViewState::new(),

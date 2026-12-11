@@ -52,6 +52,7 @@ impl App {
         let mut open = true;
         let mut apply_paths = false;
         let mut export = false;
+        let mut edit_theme = false;
         // A handle of its own: the tabs borrow `self` mutably.
         let ctx = self.ctx.clone();
         egui_glass::GlassWindow::new("settings", t(k::settings::SETTINGS)).size(600.0, 0.0).tall().scroll().show(
@@ -65,7 +66,7 @@ impl App {
                         export = general(ui, &mut self.settings, &self.language_names);
                         self.data_section(ui);
                     }
-                    tab::THEME => look(ui, &mut self.settings, &self.theme_names),
+                    tab::THEME => edit_theme = look(ui, &mut self.settings, &self.theme_names),
                     tab::PATHS => apply_paths = self.paths_tab(ui),
                     tab::NEXUS => self.nexus_tab(ui),
                     tab::WORKAROUNDS => launch(ui, &mut self.settings),
@@ -75,6 +76,9 @@ impl App {
         );
         if export {
             self.export_translation();
+        }
+        if edit_theme {
+            self.open_theme_editor();
         }
         if self.settings != before {
             self.actions.push(Action::SaveSettings);
@@ -150,14 +154,19 @@ impl App {
     }
 }
 
-fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &[String]) {
+/// The Theme tab; returns whether "Edit theme…" was clicked.
+fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &[String]) -> bool {
     widgets::section_label(ui, t(k::settings::APPEARANCE));
-    ComboBox::from_label(t(k::settings::THEME)).selected_text(s.theme.as_str()).show_ui(ui, |ui| {
-        for name in themes {
-            if ui.selectable_label(s.theme == *name, name.as_str()).clicked() {
-                s.theme.clone_from(name);
+    let mut edit = false;
+    ui.horizontal(|ui| {
+        ComboBox::from_label(t(k::settings::THEME)).selected_text(s.theme.as_str()).show_ui(ui, |ui| {
+            for name in themes {
+                if ui.selectable_label(s.theme == *name, name.as_str()).clicked() {
+                    s.theme.clone_from(name);
+                }
             }
-        }
+        });
+        edit = ui.add(egui_glass::Button::new(t(k::theme_editor::TITLE_BUTTON)).small()).clicked();
     });
     ComboBox::from_label(t(k::settings::BACKDROP)).selected_text(backdrop_label(s.backdrop)).show_ui(ui, |ui| {
         for b in Backdrop::ALL {
@@ -173,6 +182,30 @@ fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &[String]) {
             s.ui_scale = crate::settings::UI_SCALES[at].1;
         }
     });
+    background(ui, s);
+    edit
+}
+
+/// A picture over the window's background, as in xbolt.
+fn background(ui: &mut Ui, s: &mut GuiSettings) {
+    widgets::section_label(ui, t(k::settings::BACKGROUND_IMAGE));
+    ui.horizontal(|ui| {
+        ui.add(
+            egui::TextEdit::singleline(&mut s.background_image)
+                .desired_width(340.0)
+                .hint_text(t(k::settings::NO_IMAGE)),
+        );
+        if ui.add(egui_glass::Button::new(t(k::install::BROWSE)).small()).clicked()
+            && let Some(path) =
+                rfd::FileDialog::new().add_filter("image", &["png", "jpg", "jpeg", "bmp", "gif"]).pick_file()
+        {
+            s.background_image = path.display().to_string();
+        }
+        if !s.background_image.is_empty() && ui.add(egui_glass::Button::new("✕").small().ghost()).clicked() {
+            s.background_image.clear();
+        }
+    });
+    ui.add(Slider::new(&mut s.background_opacity, 0.0..=1.0).fixed_decimals(2).text(t(k::settings::OPACITY)));
 }
 
 /// Returns whether the translation file is to be exported.
