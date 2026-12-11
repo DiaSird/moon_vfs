@@ -77,4 +77,11 @@ pub trait Backend: std::fmt::Debug {
     fn hooked_processes(&self) -> Vec<u32> {
         Vec::new()
     }
+
+    /// Have every process named `process` load `libraries` once it is hooked, before its own
+    /// code runs (MO2's "force load libraries"). Paths may be virtual. `false` when the
+    /// backend cannot: the caller then has to make them real files.
+    fn force_load(&mut self, _process: &std::ffi::OsStr, _libraries: &[std::path::PathBuf]) -> bool {
+        false
+    }
 }

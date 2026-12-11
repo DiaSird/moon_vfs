@@ -48,6 +48,10 @@ pub(super) struct Api {
     pub virtual_link_directory_static: unsafe extern "system" fn(*const u16, *const u16, u32) -> BOOL,
     /// `usvfsVirtualLinkFile`; optional, as compatible DLLs may not export it.
     pub virtual_link_file: Option<unsafe extern "system" fn(*const u16, *const u16, u32) -> BOOL>,
+    /// `usvfsForceLoadLibrary(process name, library)`; optional.
+    pub force_load_library: Option<unsafe extern "system" fn(*const u16, *const u16)>,
+    /// `usvfsClearLibraryForceLoads`; optional, with the call above.
+    pub clear_library_force_loads: Option<unsafe extern "system" fn()>,
     /// `usvfsGetVFSProcessList(count in/out, ids)`; optional.
     pub get_vfs_process_list: Option<unsafe extern "system" fn(*mut usize, *mut u32) -> BOOL>,
     #[allow(clippy::type_complexity)]
@@ -101,6 +105,10 @@ impl Api {
             create_process_hooked: sym!("usvfsCreateProcessHooked"),
             // SAFETY: the type matches the declaration in `usvfs.h`.
             get_vfs_process_list: unsafe { lib.get(b"usvfsGetVFSProcessList") }.ok().map(|s| *s),
+            // SAFETY: the types match the declarations in `usvfs.h`.
+            force_load_library: unsafe { lib.get(b"usvfsForceLoadLibrary") }.ok().map(|s| *s),
+            // SAFETY: as above.
+            clear_library_force_loads: unsafe { lib.get(b"usvfsClearLibraryForceLoads") }.ok().map(|s| *s),
             path: path.to_path_buf(),
             _lib: std::mem::ManuallyDrop::new(lib),
         })

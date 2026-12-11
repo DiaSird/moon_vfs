@@ -271,11 +271,25 @@ impl Jobs {
                 // otherwise read other INIs than MO2 gives it, silently.
                 let skipped = backend.name() == "link" && !plan.extra.is_empty();
                 backend.mount(&plan, &overlay).map_err(|e| e.to_string())?;
-                // Hooks come too late for the DLLs the loader reads at start: those few are
-                // real files for the run (left over ones of a crashed run go first).
+                // Hooks come too late for the proxy DLLs the loader reads at start: usvfs loads
+                // them once hooked; a DLL that cannot makes them real files for the run (left
+                // over ones of a crashed run go first).
                 let mut early = LinkBackend::new(state_dir.join("early"), link_mode);
                 early.unmount().map_err(|e| e.to_string())?;
-                if backend.name() != "link" {
+                let proxies = if backend.name() == "link" {
+                    Vec::new()
+                } else {
+                    moon_deploy::early::proxies(&plan, &overlay, &spec.program)
+                };
+                // Native separators and the file's own spelling of the program name: usvfs
+                // matches both as given.
+                let paths: Vec<_> = proxies
+                    .iter()
+                    .map(|f| plan.target.join(f.rel.replace('/', std::path::MAIN_SEPARATOR_STR)))
+                    .collect();
+                let real = std::fs::canonicalize(&spec.program).unwrap_or_else(|_| spec.program.clone());
+                let process = real.file_name().unwrap_or_default();
+                if !proxies.is_empty() && !backend.force_load(process, &paths) {
                     let files = moon_deploy::early::early_files(&plan, &overlay, &spec.program);
                     if !files.is_empty()
                         && let Err(e) = early.mount_files(&plan.target, &files)

@@ -1,45 +1,65 @@
 //! DLLs the Windows loader needs before any hook can show them.
 //!
 //! A game's static imports (`dinput8.dll` in MH Rise's import table, the usual proxy of
-//! REFramework) are loaded from the executable's folder while the process starts, before
-//! usvfs hooks the file calls: a DLL that only the VFS shows there is never found (MO2 has
-//! the same limit; its Root Builder plugin copies such files). These few files are linked into
-//! the real folder for the run instead, and removed after it.
+//! REFramework; `dwmapi.dll` for UE4SS) are loaded from the executable's folder while the
+//! process starts, before usvfs hooks the file calls: a proxy that only the VFS shows there is
+//! never found, the system's DLL is loaded instead. usvfs injects by redirecting the main
+//! thread, which runs only after the loader has finished (MO2 has the same limit).
 //!
-//! Such a proxy loads its own files from its DllMain, still before the hooks: UE4SS's
-//! `dwmapi.dll` reads `ue4ss/UE4SS.dll` and fails with "Failed to load UE4SS.dll" when only
-//! the VFS has it. So the rest of the mod that provides a proxy comes along, the part below
-//! the program's folder; other mods' files there (UE4SS Lua mods, REFramework scripts) are
-//! read later and stay virtual. Games that load their DLLs later (`LoadLibrary`, as packed
-//! executables do) need nothing.
+//! What MO2 offers, and what is used first: "force load libraries". Once hooked, and before
+//! the game's own code runs, usvfs loads the listed DLLs by their virtual path; what such a
+//! proxy loads next (`ue4ss/UE4SS.dll`) is read through the hooks too. Nothing is written to
+//! the game folder.
+//!
+//! When the backend cannot force loads (a usvfs DLL without the export), [`early_files`]
+//! lists what to make real files for the run instead: the proxies and the rest of their
+//! mods below the program's folder (other mods' files there are read later and stay
+//! virtual). Games that load their DLLs later (`LoadLibrary`, as packed executables do) need
+//! neither.
 
 use std::path::Path;
 
 use moon_overlay::{MountPlan, Overlay, PlannedFile};
 
-/// The files of `plan` the loader of `program` reads at start: DLLs at the program's folder
-/// that its import table names, with every other file of their mods below that folder.
-/// Empty when the program is outside the target.
-pub fn early_files(plan: &MountPlan, overlay: &Overlay, program: &Path) -> Vec<PlannedFile> {
-    let Some(dir) = program.parent().and_then(|d| d.strip_prefix(&plan.target).ok()) else { return Vec::new() };
-    let imports = static_imports(program);
-    if imports.is_empty() {
-        return Vec::new();
+/// The proxies of `program` in `plan`: files at the program's folder that its import table
+/// names. Empty when the program is outside the target.
+pub fn proxies(plan: &MountPlan, overlay: &Overlay, program: &Path) -> Vec<PlannedFile> {
+    let (prefix, below) = below_program(plan, overlay, program);
+    if below.is_empty() {
+        return below;
     }
+    let imports = static_imports(program);
+    below.into_iter().filter(|f| imports.contains(&f.rel[prefix.len()..].to_ascii_lowercase())).collect()
+}
+
+/// The files to make real for the run when loads cannot be forced: the [`proxies`] with every
+/// other file of their mods below the program's folder.
+pub fn early_files(plan: &MountPlan, overlay: &Overlay, program: &Path) -> Vec<PlannedFile> {
+    let proxies = proxies(plan, overlay, program);
+    if proxies.is_empty() {
+        return proxies;
+    }
+    // The layer (mod folder) of each proxy: its files are those with sources inside it.
+    let layers: Vec<&std::path::PathBuf> =
+        proxies.iter().filter_map(|f| plan.all_layers().find(|root| f.source.starts_with(root))).collect();
+    let (_, below) = below_program(plan, overlay, program);
+    below.into_iter().filter(|f| layers.iter().any(|root| f.source.starts_with(root))).collect()
+}
+
+/// The planned files at or below the program's folder, with that folder as a `/`-ended prefix
+/// of their paths (empty at the target's root).
+fn below_program(plan: &MountPlan, overlay: &Overlay, program: &Path) -> (String, Vec<PlannedFile>) {
+    let Some(dir) = program.parent().and_then(|d| d.strip_prefix(&plan.target).ok()) else {
+        return (String::new(), Vec::new());
+    };
     let prefix = dir.to_string_lossy().replace('\\', "/");
     let prefix = if prefix.is_empty() { prefix } else { format!("{prefix}/") };
-    let below: Vec<PlannedFile> = plan
+    let below = plan
         .files(overlay)
         .into_iter()
         .filter(|f| f.rel.get(..prefix.len()).is_some_and(|p| p.eq_ignore_ascii_case(&prefix)))
         .collect();
-    // The layer (mod folder) of each proxy: its files are those with sources inside it.
-    let layers: Vec<&std::path::PathBuf> = below
-        .iter()
-        .filter(|f| imports.contains(&f.rel[prefix.len()..].to_ascii_lowercase()))
-        .filter_map(|f| plan.all_layers().find(|root| f.source.starts_with(root)))
-        .collect();
-    below.into_iter().filter(|f| layers.iter().any(|root| f.source.starts_with(root))).collect()
+    (prefix, below)
 }
 
 /// Names of the DLLs in the import table of the PE file at `path`, lowercase. Empty for a
@@ -147,7 +167,9 @@ mod tests {
         }
         let plan = MountPlan { target: game.clone(), layers: vec![m.clone(), other.clone()], ..MountPlan::default() };
         let overlay = Overlay::resolve(&[moon_overlay::scan_dir(&m).unwrap(), moon_overlay::scan_dir(&other).unwrap()]);
-        let files = early_files(&plan, &overlay, &game.join("bin/Game.exe"));
-        assert_eq!(files.iter().map(|f| f.rel.as_str()).collect::<Vec<_>>(), ["bin/dwmapi.dll", "bin/ue4ss/UE4SS.dll"]);
+        let program = game.join("bin/Game.exe");
+        let rels = |files: Vec<PlannedFile>| files.into_iter().map(|f| f.rel).collect::<Vec<_>>();
+        assert_eq!(rels(proxies(&plan, &overlay, &program)), ["bin/dwmapi.dll"]);
+        assert_eq!(rels(early_files(&plan, &overlay, &program)), ["bin/dwmapi.dll", "bin/ue4ss/UE4SS.dll"]);
     }
 }

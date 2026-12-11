@@ -117,6 +117,10 @@ impl Backend for UsvfsBackend {
         }
         // SAFETY: no arguments; valid after usvfsCreateVFS.
         unsafe { (self.api.clear_virtual_mappings)() };
+        if let Some(clear) = self.api.clear_library_force_loads {
+            // SAFETY: as above.
+            unsafe { clear() };
+        }
         // usvfs lists the source to link it and fails on a missing one (error 3): a mod in the
         // list whose folder is gone gives nothing, as in MO2, and does not stop the launch.
         for layer in plan.layers.iter().filter(|l| l.is_dir()) {
@@ -162,6 +166,17 @@ impl Backend for UsvfsBackend {
         let ours = std::process::id();
         ids.retain(|&id| id != 0 && id != ours);
         ids
+    }
+
+    fn force_load(&mut self, process: &OsStr, libraries: &[PathBuf]) -> bool {
+        let Some(force) = self.api.force_load_library.filter(|_| self.connected) else { return false };
+        let process = wide(process);
+        for library in libraries {
+            let library = wide(library.as_os_str());
+            // SAFETY: both strings are NUL-terminated and live for the call; usvfs copies them.
+            unsafe { force(process.as_ptr(), library.as_ptr()) };
+        }
+        true
     }
 
     fn unmount(&mut self) -> Result<()> {
