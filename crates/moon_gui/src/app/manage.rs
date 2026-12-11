@@ -302,8 +302,9 @@ impl App {
         self.install_near = None;
         let Some(session) = &self.session else { return };
         let guess = moon_core::install::guess(&archive);
-        let exists = session.mod_dir(&guess.name).exists();
-        self.dialog = Some(crate::ui::dialogs::Dialog::Install { archive, guess, exists, replace: false });
+        let mods_dir = session.instance.mods_dir();
+        let on = moon_core::install::OnExisting::Refuse;
+        self.dialog = Some(crate::ui::dialogs::Dialog::Install { archive, guess, mods_dir, on });
     }
 
     /// Archives dropped onto the window are installed, as in MO2. One archive opens the
@@ -327,7 +328,11 @@ impl App {
             many => {
                 for archive in many {
                     let guess = moon_core::install::guess(archive);
-                    self.actions.push(super::Action::Install(archive.clone(), guess, false));
+                    self.actions.push(super::Action::Install(
+                        archive.clone(),
+                        guess,
+                        moon_core::install::OnExisting::Refuse,
+                    ));
                 }
             }
         }

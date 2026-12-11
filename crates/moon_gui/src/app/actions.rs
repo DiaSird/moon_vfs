@@ -33,8 +33,9 @@ pub(crate) enum Action {
     SaveSettings,
     /// Mod and profile management (see `manage`).
     Manage(super::Manage),
-    /// Install an archive as a mod (after the install dialog): guessed or edited name, replace.
-    Install(std::path::PathBuf, moon_core::install::Guess, bool),
+    /// Install an archive as a mod (after the install dialog): guessed or edited name, and what
+    /// to do with a mod of that name.
+    Install(std::path::PathBuf, moon_core::install::Guess, moon_core::install::OnExisting),
     ModTool(super::mod_tools::ModTool),
     /// Show a dialog.
     Open(crate::ui::dialogs::Dialog),
@@ -152,10 +153,10 @@ impl App {
             Action::ModTool(tool) => self.mod_tool(tool),
             Action::CheckUpdates => self.check_updates(),
             Action::Open(dialog) => self.dialog = Some(dialog),
-            Action::Install(archive, guess, replace) => {
+            Action::Install(archive, guess, on) => {
                 if let Some(mods_dir) = self.session.as_ref().map(|s| s.instance.mods_dir()) {
                     self.info(format!("Installing {}…", guess.name));
-                    self.jobs.install(archive, mods_dir, guess, replace);
+                    self.jobs.install(archive, mods_dir, guess, on);
                 }
             }
             Action::SaveSettings => {

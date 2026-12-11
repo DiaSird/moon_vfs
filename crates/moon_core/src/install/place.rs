@@ -1,0 +1,146 @@
+//! The last install step: the extracted files become the mod, next to or over a mod of the
+//! same name (MO2's "merge / replace / rename" question).
+
+use std::path::{Path, PathBuf};
+
+use super::{Extracted, Guess, Installed, data_root};
+use crate::{
+    ModMeta,
+    error::{Error, IoAt as _, Result},
+    session::validate_name,
+};
+
+/// What to do when a mod of the chosen name exists. A rename is a different name: the
+/// caller asks for one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum OnExisting {
+    /// Fail: the user has not decided.
+    #[default]
+    Refuse,
+    /// Move the old mod to the recycle bin first.
+    Replace,
+    /// Add the new files to the old mod, replacing files of the same path; the rest of the
+    /// old mod (its meta.ini, files the update dropped) stays.
+    Merge,
+}
+
+impl Extracted {
+    /// Install the archive's data root (wrapper folders skipped) as mod `guess.name`.
+    ///
+    /// # Errors
+    /// An invalid name, a taken one with [`OnExisting::Refuse`], or a file system error.
+    pub fn place(self, guess: &Guess, on: OnExisting) -> Result<Installed> {
+        let root = data_root(&self.tmp);
+        let target = self.put(&root, guess, on)?;
+        self.finish(target, guess)
+    }
+
+    /// Install the files a FOMOD wizard chose (see [`moon_fomod::Wizard::plan`]).
+    ///
+    /// # Errors
+    /// As [`Self::place`], and a file the installer names but the archive lacks.
+    pub fn place_fomod(self, plan: &[moon_fomod::FileEntry], guess: &Guess, on: OnExisting) -> Result<Installed> {
+        let Some(fomod) = &self.fomod else { return Err(Error::Invalid("no FOMOD installer".into())) };
+        // Assembled inside the temporary folder, then moved: no half-mod on failure.
+        let out = self.tmp.join(".moon_out");
+        std::fs::create_dir_all(&out).at(&out)?;
+        moon_fomod::apply(plan, &fomod.root, &out).map_err(|e| Error::Invalid(e.to_string()))?;
+        let target = self.put(&out, guess, on)?;
+        self.finish(target, guess)
+    }
+
+    /// Move `from` to the mod directory of `guess.name`.
+    fn put(&self, from: &Path, guess: &Guess, on: OnExisting) -> Result<PathBuf> {
+        let name = validate_name(&guess.name)?;
+        let target = self.mods_dir.join(name);
+        if target.exists() {
+            match on {
+                OnExisting::Refuse => return Err(Error::Invalid(format!("mod `{name}` already exists"))),
+                OnExisting::Replace => {
+                    trash::delete(&target).map_err(|e| Error::Invalid(format!("{}: {e}", target.display())))?;
+                }
+                OnExisting::Merge => {
+                    merge(from, &target)?;
+                    return Ok(target);
+                }
+            }
+        }
+        std::fs::rename(from, &target).at(from)?;
+        Ok(target)
+    }
+
+    /// Record where the mod came from.
+    fn finish(&self, dir: PathBuf, guess: &Guess) -> Result<Installed> {
+        let meta = ModMeta {
+            version: guess.version.clone(),
+            nexus_id: guess.nexus_id,
+            installation_file: self.archive.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
+            ..ModMeta::read(&dir)
+        };
+        meta.write(&dir)?;
+        let name = dir.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        Ok(Installed { name, dir })
+    }
+}
+
+/// Move the files of `from` into `to`, replacing files of the same path. Renames only: both
+/// are in the mods directory, on one volume.
+fn merge(from: &Path, to: &Path) -> Result<()> {
+    for entry in std::fs::read_dir(from).at(from)? {
+        let entry = entry.at(from)?;
+        let (source, target) = (entry.path(), to.join(entry.file_name()));
+        if entry.file_type().at(&source)?.is_dir() && target.is_dir() {
+            merge(&source, &target)?;
+            continue;
+        }
+        if target.is_dir() {
+            std::fs::remove_dir_all(&target).at(&target)?;
+        } else if target.exists() {
+            std::fs::remove_file(&target).at(&target)?;
+        }
+        std::fs::rename(&source, &target).at(&source)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    #[test]
+    fn merge_replaces_same_paths_and_keeps_the_rest() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (new, old) = (tmp.path().join("new"), tmp.path().join("old"));
+        for (dir, files) in [(&new, ["textures/a.dds", "b.esp"]), (&old, ["textures/a.dds", "textures/c.dds"])] {
+            for file in files {
+                let path = dir.join(file);
+                fs::create_dir_all(path.parent().unwrap()).unwrap();
+                fs::write(path, dir.file_name().unwrap().to_string_lossy().as_bytes()).unwrap();
+            }
+        }
+        merge(&new, &old).unwrap();
+        assert_eq!(fs::read_to_string(old.join("textures/a.dds")).unwrap(), "new");
+        assert_eq!(fs::read_to_string(old.join("textures/c.dds")).unwrap(), "old");
+        assert_eq!(fs::read_to_string(old.join("b.esp")).unwrap(), "new");
+    }
+
+    #[test]
+    fn an_existing_mod_is_refused_unless_told() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mods = tmp.path().join("mods");
+        fs::create_dir_all(mods.join("M")).unwrap();
+        fs::write(mods.join("M/old.txt"), "old").unwrap();
+        let archive = tmp.path().join("m.zip");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&archive).unwrap());
+        zip.start_file("new.txt", zip::write::SimpleFileOptions::default()).unwrap();
+        std::io::Write::write_all(&mut zip, b"new").unwrap();
+        zip.finish().unwrap();
+        let guess = Guess { name: "M".into(), version: String::new(), nexus_id: None };
+        let extract = || super::super::extract(&archive, &mods).unwrap();
+        assert!(extract().place(&guess, OnExisting::Refuse).is_err());
+        extract().place(&guess, OnExisting::Merge).unwrap();
+        assert!(mods.join("M/old.txt").is_file() && mods.join("M/new.txt").is_file());
+    }
+}

@@ -159,7 +159,7 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 ### Install
 - [x] Archive install with name guess, replace
 - [x] FOMOD installer
-- [ ] Merge / replace / rename choice when the mod exists
+- [x] Merge / replace / rename choice when the mod exists
 
 ## Beyond MO2 (asked for by users)
 

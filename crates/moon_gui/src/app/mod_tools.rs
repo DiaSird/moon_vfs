@@ -51,7 +51,8 @@ impl App {
                 }
                 let mut guess = moon_core::install::guess(&archive);
                 guess.name.clone_from(&entry.name);
-                let dialog = crate::ui::dialogs::Dialog::Install { archive, guess, exists: true, replace: true };
+                let (mods_dir, on) = (session.instance.mods_dir(), moon_core::install::OnExisting::Replace);
+                let dialog = crate::ui::dialogs::Dialog::Install { archive, guess, mods_dir, on };
                 self.dialog = Some(dialog);
             }
             ModTool::Backup(id) => match session.backup_target(id) {

@@ -47,11 +47,14 @@
   "dialog": {
     "install_mod": "Install mod",
     "load_order_backups": "Load order backups",
+    "merge": "Merge",
+    "mod_exists": "A mod named \"{name}\" exists:",
     "mod_list_backups": "Mod list backups",
     "new_mod": "New mod",
     "new_separator": "New separator",
     "profiles_title": "Profiles",
-    "replace_installed": "Replace the installed mod of this name",
+    "rename_hint": "Merge keeps the files the new version lacks; replace moves the old mod to the recycle bin. A new name installs it beside the old one.",
+    "replace": "Replace",
     "yes": "Yes"
   },
   "settings": {

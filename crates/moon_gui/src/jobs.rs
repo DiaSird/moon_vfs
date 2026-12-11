@@ -47,7 +47,7 @@ pub(crate) enum Done {
 pub(crate) struct FomodReady {
     pub extracted: moon_core::install::Extracted,
     pub guess: moon_core::install::Guess,
-    pub replace: bool,
+    pub on: moon_core::install::OnExisting,
 }
 
 impl Done {
@@ -202,16 +202,16 @@ impl Jobs {
         archive: PathBuf,
         mods_dir: PathBuf,
         guess: moon_core::install::Guess,
-        replace: bool,
+        on: moon_core::install::OnExisting,
     ) {
         self.spawn("install", move || {
             let fail = |e: moon_core::Error| format!("{}: {e}", archive.display());
             match moon_core::install::extract(&archive, &mods_dir) {
                 Err(e) => Done::Installed(Err(fail(e))),
                 Ok(extracted) if extracted.fomod.is_some() => {
-                    Done::Fomod(Box::new(FomodReady { extracted, guess, replace }))
+                    Done::Fomod(Box::new(FomodReady { extracted, guess, on }))
                 }
-                Ok(extracted) => Done::Installed(extracted.place(&guess, replace).map(|i| i.name).map_err(fail)),
+                Ok(extracted) => Done::Installed(extracted.place(&guess, on).map(|i| i.name).map_err(fail)),
             }
         });
     }
@@ -226,12 +226,9 @@ impl Jobs {
     /// Install the files a FOMOD wizard chose.
     pub(crate) fn place_fomod(&mut self, ready: FomodReady, plan: Vec<moon_fomod::FileEntry>) {
         self.spawn("install", move || {
-            let FomodReady { extracted, guess, replace } = ready;
+            let FomodReady { extracted, guess, on } = ready;
             Done::Installed(
-                extracted
-                    .place_fomod(&plan, &guess, replace)
-                    .map(|i| i.name)
-                    .map_err(|e| format!("{}: {e}", guess.name)),
+                extracted.place_fomod(&plan, &guess, on).map(|i| i.name).map_err(|e| format!("{}: {e}", guess.name)),
             )
         });
     }

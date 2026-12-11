@@ -8,20 +8,17 @@
 
 pub mod download_meta;
 mod fomod;
+mod place;
 
 use std::path::{Path, PathBuf};
 
-pub use self::fomod::Fomod;
+pub use self::{fomod::Fomod, place::OnExisting};
 
 /// Folders in the mods directory starting with this hold an archive being installed: not
 /// mods (the wizard of an installer can stay open while the list is rescanned).
 pub const TMP_PREFIX: &str = ".moon_install-";
 
-use crate::{
-    ModMeta,
-    error::{Error, IoAt as _, Result},
-    session::validate_name,
-};
+use crate::error::{Error, Result};
 
 /// Names that mark a directory as game data, not a wrapper folder: when an archive holds one
 /// folder whose name is not one of these, the folder is a wrapper and is skipped.
@@ -139,73 +136,17 @@ pub fn extract(archive: &Path, mods_dir: &Path) -> Result<Extracted> {
     Ok(extracted)
 }
 
-impl Extracted {
-    /// Install the archive's data root (wrapper folders skipped) as mod `guess.name`.
-    /// `replace`: move an existing mod of that name to the recycle bin first.
-    ///
-    /// # Errors
-    /// An invalid or taken name, or a file system error.
-    pub fn place(self, guess: &Guess, replace: bool) -> Result<Installed> {
-        let target = self.target(guess, replace)?;
-        let root = data_root(&self.tmp);
-        std::fs::rename(&root, &target).at(&root)?;
-        self.finish(target, guess)
-    }
-
-    /// Install the files a FOMOD wizard chose (see [`moon_fomod::Wizard::plan`]).
-    ///
-    /// # Errors
-    /// An invalid or taken name, a file the installer names but the archive lacks, or a file
-    /// system error.
-    pub fn place_fomod(self, plan: &[moon_fomod::FileEntry], guess: &Guess, replace: bool) -> Result<Installed> {
-        let Some(fomod) = &self.fomod else { return Err(Error::Invalid("no FOMOD installer".into())) };
-        // Assembled inside the temporary folder, then renamed: no half-mod on failure.
-        let out = self.tmp.join(".moon_out");
-        std::fs::create_dir_all(&out).at(&out)?;
-        moon_fomod::apply(plan, &fomod.root, &out).map_err(|e| Error::Invalid(e.to_string()))?;
-        let target = self.target(guess, replace)?;
-        std::fs::rename(&out, &target).at(&out)?;
-        self.finish(target, guess)
-    }
-
-    /// Where the mod goes, made free if `replace`.
-    fn target(&self, guess: &Guess, replace: bool) -> Result<PathBuf> {
-        let name = validate_name(&guess.name)?;
-        let target = self.mods_dir.join(name);
-        if target.exists() {
-            if !replace {
-                return Err(Error::Invalid(format!("mod `{name}` already exists")));
-            }
-            trash::delete(&target).map_err(|e| Error::Invalid(format!("{}: {e}", target.display())))?;
-        }
-        Ok(target)
-    }
-
-    /// Record where the mod came from.
-    fn finish(&self, dir: PathBuf, guess: &Guess) -> Result<Installed> {
-        let meta = ModMeta {
-            version: guess.version.clone(),
-            nexus_id: guess.nexus_id,
-            installation_file: self.archive.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
-            ..ModMeta::read(&dir)
-        };
-        meta.write(&dir)?;
-        let name = dir.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        Ok(Installed { name, dir })
-    }
-}
-
 /// Install `archive` as mod `guess.name` in one go, for archives without an installer.
 ///
 /// # Errors
 /// As [`extract`] and [`Extracted::place`]; an archive with a FOMOD installer is refused
 /// (it needs the wizard: [`extract`] and [`Extracted::place_fomod`]).
-pub fn install(archive: &Path, mods_dir: &Path, guess: &Guess, replace: bool) -> Result<Installed> {
+pub fn install(archive: &Path, mods_dir: &Path, guess: &Guess, on: OnExisting) -> Result<Installed> {
     let extracted = extract(archive, mods_dir)?;
     if extracted.fomod.is_some() {
         return Err(Error::Invalid("this archive has a FOMOD installer; install it from the GUI".into()));
     }
-    extracted.place(guess, replace)
+    extracted.place(guess, on)
 }
 
 /// The directory to install: skip wrapper folders (an archive holding a single folder that is
@@ -262,11 +203,11 @@ mod tests {
         let mods = dir.path().join("mods");
         fs::create_dir_all(&mods).unwrap();
         let g = guess(&archive);
-        let installed = install(&archive, &mods, &g, false).unwrap();
+        let installed = install(&archive, &mods, &g, OnExisting::Refuse).unwrap();
         assert!(installed.dir.join("textures/a.dds").is_file());
-        let meta = ModMeta::read(&installed.dir);
+        let meta = crate::ModMeta::read(&installed.dir);
         assert_eq!((meta.version.as_str(), meta.nexus_id), ("1.1", Some(42)));
-        assert!(install(&archive, &mods, &g, false).is_err());
+        assert!(install(&archive, &mods, &g, OnExisting::Refuse).is_err());
         // Nothing temporary is left behind.
         assert_eq!(fs::read_dir(&mods).unwrap().count(), 1);
     }

@@ -107,11 +107,14 @@ mod tests {
         fs::create_dir_all(&mods).unwrap();
 
         let guess = super::super::guess(&archive);
-        assert!(super::super::install(&archive, &mods, &guess, false).is_err(), "needs the wizard");
+        assert!(
+            super::super::install(&archive, &mods, &guess, super::super::OnExisting::Refuse).is_err(),
+            "needs the wizard"
+        );
         let extracted = super::super::extract(&archive, &mods).unwrap();
         let fomod = extracted.fomod.clone().expect("installer");
         let wizard = moon_fomod::Wizard::new(fomod.config, []);
-        let installed = extracted.place_fomod(&wizard.plan(), &guess, false).unwrap();
+        let installed = extracted.place_fomod(&wizard.plan(), &guess, super::super::OnExisting::Refuse).unwrap();
         assert_eq!(fs::read_to_string(installed.dir.join("textures/x.dds")).unwrap(), "b");
         assert!(!installed.dir.join("fomod").exists());
         assert_eq!(fs::read_dir(&mods).unwrap().count(), 1, "nothing temporary left");

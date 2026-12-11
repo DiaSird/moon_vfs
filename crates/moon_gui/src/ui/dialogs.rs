@@ -3,9 +3,9 @@
 //! A dialog only collects input; on OK it pushes the [`Manage`] request it was opened for.
 
 use egui::{Key, RichText, Ui};
-use egui_glass::{Button, Palette};
-use moon_core::{ModId, Side};
-use moon_i18n::{k, t};
+use egui_glass::{Button, Palette, widgets};
+use moon_core::{ModId, Side, install::OnExisting};
+use moon_i18n::{k, t, tf};
 
 use crate::app::{Action, App, Manage, SendTo};
 
@@ -23,7 +23,13 @@ pub(crate) enum Dialog {
     /// Pick a backup of the mod list or load order to restore or delete.
     Backups { kind: moon_core::BackupKind, keys: Vec<String>, selected: Option<usize> },
     /// Install an archive: the name (guessed from the file name) can be edited.
-    Install { archive: std::path::PathBuf, guess: moon_core::install::Guess, exists: bool, replace: bool },
+    /// `mods_dir`: to tell, as the name is typed, whether a mod of that name exists.
+    Install {
+        archive: std::path::PathBuf,
+        guess: moon_core::install::Guess,
+        mods_dir: std::path::PathBuf,
+        on: moon_core::install::OnExisting,
+    },
 }
 
 /// What a name prompt does with the name.
@@ -97,7 +103,7 @@ impl App {
                     }
                     out
                 }
-                Dialog::Install { archive, guess, exists, replace } => install(ui, archive, guess, *exists, replace),
+                Dialog::Install { archive, guess, mods_dir, on } => install(ui, archive, guess, mods_dir, on),
                 Dialog::Backups { kind, keys, selected } => match super::backups::ui(ui, *kind, keys, selected) {
                     super::backups::Picked::None => Outcome::Stay,
                     super::backups::Picked::Close => Outcome::Close,
@@ -117,9 +123,9 @@ impl App {
                     Dialog::Prompt { text, then, .. } => then.request(text.trim().to_owned()),
                     Dialog::Confirm { then, .. } => then,
                     Dialog::Profiles { .. } | Dialog::Backups { .. } => return,
-                    Dialog::Install { archive, mut guess, replace, .. } => {
+                    Dialog::Install { archive, mut guess, on, .. } => {
                         guess.name = guess.name.trim().to_owned();
-                        self.actions.push(Action::Install(archive, guess, replace));
+                        self.actions.push(Action::Install(archive, guess, on));
                         return;
                     }
                 };
@@ -144,8 +150,8 @@ fn install(
     ui: &mut Ui,
     archive: &std::path::Path,
     guess: &mut moon_core::install::Guess,
-    exists: bool,
-    replace: &mut bool,
+    mods_dir: &std::path::Path,
+    on: &mut OnExisting,
 ) -> Outcome {
     let p = Palette::get(ui.ctx());
     ui.label(RichText::new(archive.display().to_string()).small().color(p.text3));
@@ -157,10 +163,25 @@ fn install(
         ui.add(egui::TextEdit::singleline(&mut guess.version));
         ui.end_row();
     });
+    // MO2's question for a taken name: merge, replace, or (a new name) install beside it.
+    let name = guess.name.trim();
+    let exists = !name.is_empty() && mods_dir.join(name).exists();
     if exists {
-        ui.add(egui_glass::Switch::new(replace, t(k::dialog::REPLACE_INSTALLED)));
+        ui.add_space(4.0);
+        ui.label(RichText::new(tf(k::dialog::MOD_EXISTS, &[("name", name)])).color(p.warn));
+        // Merge first and chosen at first: it deletes nothing.
+        const CHOICES: [OnExisting; 2] = [OnExisting::Merge, OnExisting::Replace];
+        if *on == OnExisting::Refuse {
+            *on = OnExisting::Merge;
+        }
+        let mut index = CHOICES.iter().position(|c| c == on).unwrap_or(0);
+        let labels = [t(k::dialog::MERGE), t(k::dialog::REPLACE)];
+        if widgets::segmented(ui, "install_existing", &mut index, &labels, true).changed() {
+            *on = CHOICES[index];
+        }
+        ui.label(RichText::new(t(k::dialog::RENAME_HINT)).small().color(p.text3));
     }
-    let ok = !guess.name.trim().is_empty() && (!exists || *replace);
+    let ok = !name.is_empty();
     buttons(ui, ok, t(k::common::INSTALL))
 }
 
