@@ -1,5 +1,8 @@
 -- Unreal Engine 4/5 pak mods: the .pak (with its .utoc/.ucas) goes to
 -- <Game>/Content/Paks/~mods/, the folder UE games load mod paks from.
+--
+-- moon_vfs does this without a plugin too (its placement rules for UE games): this one is
+-- an example of the installer API, with a setting for another folder (LogicMods, ...).
 
 ---The settings below, as `ctx.settings` holds them.
 ---@class pak_installer.Settings

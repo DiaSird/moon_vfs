@@ -1,13 +1,15 @@
 //! Where loose files of an archive go, for games whose mods are not laid out like the game:
-//! a `.pak` at the top of an Unreal Engine mod belongs in `<Game>/Content/Paks`, not next to
-//! the executable. Rules come from the game folder (detected) and from the user (asked once
-//! per game and extension, then remembered).
+//! a `.pak` at the top of an Unreal Engine mod belongs in `<Game>/Content/Paks/~mods` (the
+//! folder UE games load mod paks from), not next to the executable. Rules come from the game
+//! folder (detected) and from the user (asked once per game and extension, then remembered).
 //!
 //! ```text
-//!  archive              rule                          mod
-//!  MyMod_P.pak     pak → LiesofP/Content/Paks    LiesofP/Content/Paks/MyMod_P.pak
-//!  ~mods/x.pak     pak → LiesofP/Content/Paks    LiesofP/Content/Paks/~mods/x.pak
-//!  LiesofP/...     (already in place)            LiesofP/...
+//!  archive              rule                                mod
+//!  MyMod_P.pak     pak → LiesofP/Content/Paks/~mods    LiesofP/Content/Paks/~mods/MyMod_P.pak
+//!  MyMod/x.pak     pak → LiesofP/Content/Paks/~mods    LiesofP/Content/Paks/~mods/MyMod/x.pak
+//!  ~mods/x.pak     (a folder of Paks itself)           LiesofP/Content/Paks/~mods/x.pak
+//!  LogicMods/x.pak (a folder of Paks itself)           LiesofP/Content/Paks/LogicMods/x.pak
+//!  LiesofP/...     (already in place)                  LiesofP/...
 //! ```
 
 use std::path::{Path, PathBuf};
@@ -32,15 +34,19 @@ pub struct PlaceRule {
 const DOCS: &[&str] = &["txt", "md", "pdf", "rtf", "doc", "docx", "htm", "html", "url", "jpg", "jpeg", "png", "gif"];
 
 /// Unreal Engine games: `<Project>/Content/Paks` holds the packages (`.pak`, and the IoStore
-/// pair `.utoc`/`.ucas` of UE5), `<Project>/Binaries/Win64` the executable and its DLLs.
+/// pair `.utoc`/`.ucas` of UE5), mods in its `~mods`; `<Project>/Binaries/Win64` the
+/// executable and its DLLs. The engine's own `Engine/` project is not the game.
 pub fn detect(data_dir: &Path) -> Vec<PlaceRule> {
     let mut rules = Vec::new();
     let Ok(entries) = std::fs::read_dir(data_dir) else { return rules };
     for entry in entries.filter_map(|e| e.ok()).filter(|e| e.file_type().is_ok_and(|t| t.is_dir())) {
         let project = entry.file_name().to_string_lossy().into_owned();
+        if project.eq_ignore_ascii_case("Engine") {
+            continue;
+        }
         if entry.path().join("Content/Paks").is_dir() {
             for ext in ["pak", "utoc", "ucas"] {
-                rules.push(PlaceRule { ext: ext.into(), dir: format!("{project}/Content/Paks") });
+                rules.push(PlaceRule { ext: ext.into(), dir: format!("{project}/Content/Paks/{MODS}") });
             }
             if entry.path().join("Binaries/Win64").is_dir() {
                 rules.push(PlaceRule { ext: "dll".into(), dir: format!("{project}/Binaries/Win64") });
@@ -72,6 +78,15 @@ pub fn remember(home: &AppHome, game: &str, rule: PlaceRule) -> Result<()> {
     rules.retain(|r| r.ext != rule.ext);
     rules.push(rule);
     Ok(home.store().put(ns::PLACE_RULES, game, &rules)?)
+}
+
+/// The folder in `Content/Paks` UE games load mod paks from.
+const MODS: &str = "~mods";
+
+/// A folder that belongs in `Content/Paks` as it is: `~mods` itself, another `~` folder
+/// (loaded the same way), or `LogicMods` (Blueprint mods, loaded by UE4SS).
+fn is_paks_folder(name: &str) -> bool {
+    name.starts_with('~') || name.eq_ignore_ascii_case("LogicMods")
 }
 
 fn ext_of(path: &Path) -> Option<String> {
@@ -118,9 +133,21 @@ pub fn apply(root: &Path, rules: &[PlaceRule]) -> Result<()> {
     let entries: Vec<PathBuf> = std::fs::read_dir(root).at(root)?.filter_map(|e| e.ok()).map(|e| e.path()).collect();
     for entry in entries {
         let (Some(rule), Some(name)) = (claim(&entry, rules), entry.file_name()) else { continue };
-        let dir = root.join(&rule.dir);
+        // `~mods/x.pak` goes into Paks as it is, not into `~mods/~mods`.
+        let paks = rule.dir.strip_suffix(&format!("/{MODS}")).filter(|_| entry.is_dir());
+        let dir = match paks {
+            Some(paks) if is_paks_folder(&name.to_string_lossy()) => root.join(paks),
+            _ => root.join(&rule.dir),
+        };
         std::fs::create_dir_all(&dir).at(&dir)?;
-        std::fs::rename(&entry, dir.join(name)).at(&entry)?;
+        let target = dir.join(name);
+        if target.is_dir() && entry.is_dir() {
+            // A loose pak placed before made `~mods` already: the two join.
+            super::place::merge(&entry, &target)?;
+            std::fs::remove_dir_all(&entry).at(&entry)?;
+        } else {
+            std::fs::rename(&entry, &target).at(&entry)?;
+        }
     }
     Ok(())
 }
@@ -161,7 +188,7 @@ mod tests {
         let game = ue_game();
         let rules = detect(game.path());
         let dir = |ext: &str| rules.iter().find(|r| r.ext == ext).map(|r| r.dir.as_str());
-        assert_eq!(dir("pak"), Some("LiesofP/Content/Paks"));
+        assert_eq!(dir("pak"), Some("LiesofP/Content/Paks/~mods"));
         assert_eq!(dir("dll"), Some("LiesofP/Binaries/Win64"));
     }
 
@@ -178,9 +205,15 @@ mod tests {
         fs::create_dir_all(root.join("liesofp/Content/Movies")).unwrap();
         fs::write(root.join("liesofp/Content/Movies/x.pak"), b"").unwrap();
         fs::write(root.join("readme.txt"), b"").unwrap();
+        fs::create_dir_all(root.join("LogicMods")).unwrap();
+        fs::write(root.join("LogicMods/C.pak"), b"").unwrap();
+        fs::create_dir_all(root.join("MyMod")).unwrap();
+        fs::write(root.join("MyMod/D.pak"), b"").unwrap();
         apply(root, &rules).unwrap();
-        assert!(root.join("LiesofP/Content/Paks/A_P.pak").is_file());
+        assert!(root.join("LiesofP/Content/Paks/~mods/A_P.pak").is_file());
         assert!(root.join("LiesofP/Content/Paks/~mods/B_P.ucas").is_file());
+        assert!(root.join("LiesofP/Content/Paks/LogicMods/C.pak").is_file());
+        assert!(root.join("LiesofP/Content/Paks/~mods/MyMod/D.pak").is_file());
         assert!(root.join("liesofp/Content/Movies/x.pak").is_file());
         assert!(root.join("readme.txt").is_file());
     }

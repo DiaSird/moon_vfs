@@ -156,7 +156,7 @@ fn inside(path: &str) -> Result<&Path> {
 
 /// Move the files of `from` into `to`, replacing files of the same path. Renames only: both
 /// are in the mods directory, on one volume.
-fn merge(from: &Path, to: &Path) -> Result<()> {
+pub(super) fn merge(from: &Path, to: &Path) -> Result<()> {
     for entry in std::fs::read_dir(from).at(from)? {
         let entry = entry.at(from)?;
         let (source, target) = (entry.path(), to.join(entry.file_name()));
