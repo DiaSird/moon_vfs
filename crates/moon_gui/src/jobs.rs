@@ -323,6 +323,7 @@ impl Jobs {
     }
 }
 
+#[allow(clippy::needless_pass_by_value)]
 fn make_backend(
     choice: BackendChoice,
     link_mode: moon_deploy::link::LinkMode,

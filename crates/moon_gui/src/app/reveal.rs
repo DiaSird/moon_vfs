@@ -1,6 +1,6 @@
 //! "Reveal": show a file selected in the system's file manager.
 
-use std::{io, path::Path, process::Command};
+use std::{io, path::Path};
 
 /// Open the file manager on `path`'s folder with `path` selected. Where the file manager has
 /// no way to select (most Linux ones), the folder is opened.
@@ -14,11 +14,11 @@ pub(crate) fn reveal(path: &Path) -> io::Result<()> {
         // `explorer /select,<path>` takes the rest of the command line as is: a quoted path
         // with backslashes, passed raw (Rust's quoting of `arg` is not what explorer parses).
         let native = path.to_string_lossy().replace('/', "\\");
-        Command::new("explorer").raw_arg(format!("/select,\"{native}\"")).spawn().map(drop)
+        std::process::Command::new("explorer").raw_arg(format!("/select,\"{native}\"")).spawn().map(drop)
     }
     #[cfg(target_os = "macos")]
     {
-        Command::new("open").arg("-R").arg(path).spawn().map(drop)
+        std::process::Command::new("open").arg("-R").arg(path).spawn().map(drop)
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     {

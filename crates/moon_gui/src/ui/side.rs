@@ -203,7 +203,7 @@ impl App {
                     let mut ctx = PanelCtx {
                         session,
                         selection: self.selection.ids(),
-                    overwrite: self.overwrite_selected,
+                        overwrite: self.overwrite_selected,
                         generation: self.rows.generation(),
                         requests: &mut requests,
                         lists: &mut self.settings.lists,

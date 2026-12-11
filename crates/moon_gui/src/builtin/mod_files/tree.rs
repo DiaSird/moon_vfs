@@ -29,7 +29,10 @@ pub(super) struct Dir {
 pub(super) enum Row {
     Dir(u32),
     /// A line of the tab at `depth`; 0 in the flat list, where the full path is shown.
-    File { line: u32, depth: u16 },
+    File {
+        line: u32,
+        depth: u16,
+    },
 }
 
 #[derive(Debug, Default)]
