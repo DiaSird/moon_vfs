@@ -77,7 +77,7 @@ pub(crate) fn build(lua: &Lua, snap: &Snapshot, settings: &Values) -> mlua::Resu
     profile.set("local_inis", snap.profile.local_inis)?;
     profile.set("local_saves", snap.profile.local_saves)?;
     ctx.set("profile", profile)?;
-    ctx.set("mods", mods(lua, Rc::new(snap.mods.clone()), snap.instance.mods_dir.clone())?)?;
+    ctx.set("mods", mods(lua, &Rc::new(snap.mods.clone()), snap.instance.mods_dir.clone())?)?;
 
     let values = lua.create_table()?;
     for (id, value) in settings {
@@ -87,11 +87,19 @@ pub(crate) fn build(lua: &Lua, snap: &Snapshot, settings: &Values) -> mlua::Resu
 
     let log = lua.create_table()?;
     for (name, level) in [("info", Level::Info), ("warn", Level::Warn), ("error", Level::Error)] {
-        log.set(name, lua.create_function(move |lua, text: String| Ok(push(lua, Effect::Log(level, text))))?)?;
+        let f = lua.create_function(move |lua, text: String| {
+            push(lua, Effect::Log(level, text));
+            Ok(())
+        })?;
+        log.set(name, f)?;
     }
     ctx.set("log", log)?;
     let ui = lua.create_table()?;
-    ui.set("notify", lua.create_function(|lua, text: String| Ok(push(lua, Effect::Notify(text))))?)?;
+    let notify = lua.create_function(|lua, text: String| {
+        push(lua, Effect::Notify(text));
+        Ok(())
+    })?;
+    ui.set("notify", notify)?;
     ctx.set("ui", ui)?;
     Ok(ctx)
 }
@@ -108,10 +116,10 @@ fn mod_table(lua: &Lua, m: &Mod) -> mlua::Result<Table> {
 }
 
 /// `ctx.mods`: `list()`, `get(name)`, `enabled(name)`, `set_enabled(names, on)`, `path(name)`.
-fn mods(lua: &Lua, list: Rc<Vec<Mod>>, mods_dir: String) -> mlua::Result<Table> {
+fn mods(lua: &Lua, list: &Rc<Vec<Mod>>, mods_dir: String) -> mlua::Result<Table> {
     let t = lua.create_table()?;
     let find = |list: &[Mod], name: &str| list.iter().position(|m| m.name.eq_ignore_ascii_case(name));
-    let l = Rc::clone(&list);
+    let l = Rc::clone(list);
     t.set(
         "list",
         lua.create_function(move |lua, ()| {
@@ -122,7 +130,7 @@ fn mods(lua: &Lua, list: Rc<Vec<Mod>>, mods_dir: String) -> mlua::Result<Table> 
             Ok(out)
         })?,
     )?;
-    let l = Rc::clone(&list);
+    let l = Rc::clone(list);
     t.set(
         "get",
         lua.create_function(move |lua, name: String| match find(&l, &name) {
@@ -130,9 +138,9 @@ fn mods(lua: &Lua, list: Rc<Vec<Mod>>, mods_dir: String) -> mlua::Result<Table> 
             None => Ok(LuaValue::Nil),
         })?,
     )?;
-    let l = Rc::clone(&list);
+    let l = Rc::clone(list);
     t.set("enabled", lua.create_function(move |_, name: String| Ok(find(&l, &name).is_some_and(|i| l[i].enabled)))?)?;
-    let l = Rc::clone(&list);
+    let l = Rc::clone(list);
     t.set(
         "set_enabled",
         lua.create_function(move |lua, (names, on): (Vec<String>, bool)| {

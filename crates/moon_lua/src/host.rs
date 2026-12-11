@@ -166,7 +166,7 @@ impl State {
             let changed = self.call(at, snap, |lua, ctx| {
                 let t = ctx::run_table(lua, &run)?;
                 let keep = !matches!(f.call::<LuaValue>((ctx, &t))?, LuaValue::Boolean(false));
-                Ok(keep.then(|| ctx::read_run(&t, &run)).transpose()?)
+                keep.then(|| ctx::read_run(&t, &run)).transpose()
             });
             match changed {
                 Some(Some(next)) => run = next,
