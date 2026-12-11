@@ -1,5 +1,6 @@
 //! Everything the UI can ask for, and how it is carried out.
 
+use egui_glass::widgets::ToastLevel;
 use moon_core::{Instance, ModId, mo2};
 use moon_deploy::LaunchSpec;
 use moon_grid::DropTarget;
@@ -140,14 +141,15 @@ impl App {
                     let mut instance = session.instance;
                     instance.config.selected_profile.clone_from(&profile);
                     let _ = instance.save();
-                    self.opening = Some(instance.name().to_owned());
+                    self.scanning(instance.name());
                     self.jobs.open(instance, profile);
                 }
             }
             Action::Rescan => {
-                if let Some(session) = &mut self.session {
-                    session.rescan_all();
-                    self.rows.invalidate();
+                // On a job, as opening is: thousands of mods on a slow drive take seconds.
+                if let Some(session) = self.session.take() {
+                    self.scanning(session.instance.name());
+                    self.jobs.rescan(session);
                 }
             }
             Action::SetEnabled(ids, enabled) => {
@@ -291,6 +293,20 @@ impl App {
                     }
                 }
             }
+            Done::Rescanned(session) => {
+                self.opening = None;
+                self.info(tf(
+                    k::status::OPENED,
+                    &[
+                        ("instance", session.instance.name()),
+                        ("mods", &session.mods().len().to_string()),
+                        ("files", &session.overlay().len().to_string()),
+                    ],
+                ));
+                self.selection.retain_existing(session.mods());
+                self.rows.invalidate();
+                self.session = Some(*session);
+            }
             Done::Opened(Err(e)) => {
                 self.opening = None;
                 self.error(e);
@@ -367,12 +383,18 @@ impl App {
         }
     }
 
+    /// Instance `name` is being scanned: a spinner in the status bar, placeholders in the
+    /// panes, until the job is done.
+    fn scanning(&mut self, name: &str) {
+        self.notify(ToastLevel::Busy, tf(k::status::SCANNING, &[("name", name)]));
+        self.opening = Some(name.to_owned());
+    }
+
     pub(super) fn open_instance(&mut self, name: &str) {
         match Instance::open(&self.home, &self.games, name) {
             Ok(instance) => {
                 let profile = instance.config.selected_profile.clone();
-                self.info(tf(k::status::SCANNING, &[("name", name)]));
-                self.opening = Some(name.to_owned());
+                self.scanning(name);
                 self.jobs.open(instance, profile);
             }
             Err(e) => {
