@@ -17,14 +17,16 @@ use crate::app::App;
 const ROWS: usize = 40;
 
 impl App {
-    /// The side panel's placeholder, with the panel's id so its width stays the user's.
+    /// The side panel's placeholder, as wide as the panel was last drawn. A panel of its own:
+    /// sharing the side panel's id, its first frames (the window not at its size yet) clamped
+    /// and saved the user's width.
     pub(super) fn side_skeleton(&self, ui: &mut Ui) {
         let p = Palette::get(&self.ctx);
         let available = ui.available_width();
-        egui::Panel::right("side")
-            .resizable(true)
-            .default_size(available * 0.38)
-            .size_range(260.0..=available * 0.6)
+        let width = self.ctx.data_mut(|d| d.get_persisted::<f32>(side_width_key())).unwrap_or(available * 0.38);
+        egui::Panel::right("side_skeleton")
+            .resizable(false)
+            .exact_size(width.min(available * 0.6))
             .frame(egui::Frame::NONE.fill(p.fill).inner_margin(Margin::symmetric(10, 8)))
             .show(ui, |ui| {
                 let shade = shade(ui, &p);
@@ -55,6 +57,11 @@ impl App {
             });
         }
     }
+}
+
+/// Where the side panel's last width is kept, for its placeholder.
+pub(super) fn side_width_key() -> egui::Id {
+    egui::Id::unique("side_panel_width")
 }
 
 /// The placeholder colour, pulsing slowly so the wait reads as work in progress.

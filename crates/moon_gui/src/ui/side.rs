@@ -19,7 +19,7 @@ impl App {
         let Some(session) = &self.session else { return };
         let transfers = self.transfers();
         let available = ui.available_width();
-        egui::Panel::right("side")
+        let shown = egui::Panel::right("side")
             .resizable(true)
             .default_size(available * 0.38)
             .size_range(260.0..=available * 0.6)
@@ -222,5 +222,8 @@ impl App {
                     self.actions.push(Action::SaveSettings);
                 }
             });
+        // For the placeholder shown while an instance opens (see `loading`).
+        let width = shown.response.rect.width();
+        self.ctx.data_mut(|d| d.insert_persisted(super::loading::side_width_key(), width));
     }
 }
