@@ -64,6 +64,8 @@ pub(crate) enum Done {
         quiet: bool,
         result: Result<Option<Box<moon_nexus::Md5Match>>, String>,
     },
+    /// Background work that only reports a failure (nothing to do when it went well).
+    Failed(String),
 }
 
 impl Done {
@@ -72,7 +74,12 @@ impl Done {
     const fn is_quiet(&self) -> bool {
         matches!(
             self,
-            Self::Nexus(_) | Self::Downloaded { .. } | Self::Updates(_) | Self::NexusFound { .. } | Self::Lua(_)
+            Self::Nexus(_)
+                | Self::Downloaded { .. }
+                | Self::Updates(_)
+                | Self::NexusFound { .. }
+                | Self::Lua(_)
+                | Self::Failed(_)
         )
     }
 }

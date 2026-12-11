@@ -51,12 +51,16 @@ impl App {
     pub(super) fn start_lua(&mut self) {
         let stored: Stored = self.home.store().get(ns::SETTINGS, KEY).ok().flatten().unwrap_or_default();
         // Definitions of an older moon_vfs are replaced; a folder never made stays unmade.
+        // On a job: the plugins folder may be on a slow drive, and nothing waits for them.
         let dir = self.plugins_dir();
-        if dir.is_dir()
-            && let Err(e) = moon_lua::api::write_types(&dir)
-        {
-            self.error(format!("{}: {e}", dir.display()));
-        }
+        let send = self.jobs.sender();
+        let _ = std::thread::Builder::new().name("lua types".into()).spawn(move || {
+            if dir.is_dir()
+                && let Err(e) = moon_lua::api::write_types(&dir)
+            {
+                send(crate::jobs::Done::Failed(format!("{}: {e}", dir.display())));
+            }
+        });
         let send = self.jobs.sender();
         let host = Host::start(self.plugins_dir(), stored.enabled.clone(), stored.settings.clone(), move |m| {
             send(crate::jobs::Done::Lua(m));

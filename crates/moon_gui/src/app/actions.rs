@@ -338,6 +338,7 @@ impl App {
             Done::Downloaded { id, result } => self.downloaded(id, result),
             Done::Updates(result) => self.updates_done(result),
             Done::Lua(message) => self.lua_message(message),
+            Done::Failed(e) => self.error(e),
             Done::NexusFound { target, archive, game, quiet, result } => {
                 self.nexus_found((target, archive, game, quiet), result);
             }
