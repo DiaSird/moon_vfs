@@ -54,6 +54,8 @@ pub(crate) enum Done {
     },
     /// An update check ended: the latest version of each Nexus mod id, or the error.
     Updates(Result<Vec<(u64, String)>, String>),
+    /// The Lua plugin thread: plugins loaded, or a call's effects.
+    Lua(moon_lua::Message),
     /// A Nexus lookup by MD5 ended (see `app::nexus_info`).
     NexusFound {
         target: crate::app::NexusTarget,
@@ -68,7 +70,10 @@ impl Done {
     /// Network work in the background: it must not hold back Run (busy jobs do), or a slow
     /// connection at start would keep the game from launching for half a minute.
     const fn is_quiet(&self) -> bool {
-        matches!(self, Self::Nexus(_) | Self::Downloaded { .. } | Self::Updates(_) | Self::NexusFound { .. })
+        matches!(
+            self,
+            Self::Nexus(_) | Self::Downloaded { .. } | Self::Updates(_) | Self::NexusFound { .. } | Self::Lua(_)
+        )
     }
 }
 
@@ -108,6 +113,8 @@ pub(crate) struct Launch {
     pub file_times: Vec<PathBuf>,
     /// CPU affinity mask and priority of the program, set right after it starts.
     pub tuning: (Option<u64>, Option<moon_deploy::Priority>),
+    /// The Lua plugins (`before_run`, `after_run`) and their snapshot; `None` when none is on.
+    pub lua: Option<(moon_lua::Host, moon_lua::Snapshot)>,
 }
 
 /// A program started by Run, shared with the job waiting for it: what is running, and the
@@ -180,6 +187,15 @@ impl Jobs {
     pub(crate) fn new(ctx: egui::Context) -> Self {
         let (tx, rx) = crossbeam_channel::unbounded();
         Self { tx, rx, ctx, running: 0, extracting: Arc::default() }
+    }
+
+    /// Send results from a thread the jobs did not start (the Lua plugin thread).
+    pub(crate) fn sender(&self) -> impl Fn(Done) + Send + 'static {
+        let (tx, ctx) = (self.tx.clone(), self.ctx.clone());
+        move |done| {
+            let _ = tx.send(done);
+            ctx.request_repaint();
+        }
     }
 
     pub(crate) const fn is_busy(&self) -> bool {
@@ -271,10 +287,16 @@ impl Jobs {
     pub(crate) fn launch(&mut self, settings: &GuiSettings, launch: Launch, launched: std::sync::Arc<Launched>) {
         let (choice, link_mode, dll) = (settings.backend, settings.link_mode, settings.usvfs_dll.clone());
         self.spawn("launch", move || {
-            let Launch { title, spec, plan, overlay, state_dir, load_order, file_times, tuning } = launch;
+            let Launch { title, mut spec, plan, overlay, state_dir, load_order, file_times, tuning, lua } = launch;
             let mut backend_name = "";
             let mut tune_error = None;
+            let mut exit = None;
             let result = (|| {
+                // First, so a plugin that cancels leaves nothing mounted or written.
+                if let Some((host, snap)) = &lua {
+                    let run = host.before_run(lua_run(&spec), snap.clone()).ok_or("cancelled by a plugin")?;
+                    apply_run(&mut spec, run);
+                }
                 // Restored when this closure returns, also on errors.
                 let _load_order = Replaced::write(load_order)?;
                 moon_core::plugins::set_file_times(&file_times).map_err(|e| e.to_string())?;
@@ -332,12 +354,34 @@ impl Jobs {
                 }
                 let unmounted = backend.unmount().and(early.unmount());
                 let code = run.map_err(|e| e.to_string())?;
+                exit = Some(code);
                 unmounted.map_err(|e| e.to_string())?;
                 Ok((code, skipped))
             })();
+            if let (Some((host, snap)), Some(exit_code)) = (lua, exit) {
+                host.event(moon_lua::Event::AfterRun { run: lua_run(&spec), exit_code }, snap);
+            }
             Done::Exited { title, backend: backend_name, result, tune_error }
         });
     }
+}
+
+/// A launch as the plugins see it.
+fn lua_run(spec: &LaunchSpec) -> moon_lua::Run {
+    let text = |s: &std::ffi::OsStr| s.to_string_lossy().into_owned();
+    moon_lua::Run {
+        program: text(spec.program.as_os_str()),
+        args: spec.args.iter().map(|a| text(a)).collect(),
+        env: spec.env.iter().map(|(k, v)| (text(k), text(v))).collect(),
+        cwd: spec.cwd.as_ref().map(|c| text(c.as_os_str())).unwrap_or_default(),
+    }
+}
+
+/// Take what `before_run` changed: the arguments, the environment and the folder.
+fn apply_run(spec: &mut LaunchSpec, run: moon_lua::Run) {
+    spec.args = run.args.into_iter().map(Into::into).collect();
+    spec.env = run.env.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
+    spec.cwd = (!run.cwd.is_empty()).then(|| PathBuf::from(run.cwd));
 }
 
 #[allow(clippy::needless_pass_by_value)]

@@ -143,12 +143,30 @@ impl App {
             .filter(|tool| tool.applies(session))
             .map(|tool| (tool.id(), tool.title().to_owned()))
             .collect();
-        if tools.is_empty() {
+        // Lua plugins' tools, for this game.
+        let lua_tools: Vec<(String, String)> = self.lua.as_ref().map_or_else(Vec::new, |lua| {
+            lua.plugins
+                .iter()
+                .filter_map(|p| p.info.as_ref())
+                .filter(|i| i.applies_to(&session.instance.game.id))
+                .filter_map(|i| Some((i.id.clone(), i.tool.clone()?)))
+                .collect()
+        });
+        if tools.is_empty() && lua_tools.is_empty() {
             ui.label(t(k::menu::tools::NONE_FOR_THIS_GAME));
         }
         for (id, title) in tools {
             if ui.add(MenuItem::new(title)).clicked() {
                 self.open_tool(id);
+                ui.close();
+            }
+        }
+        if !lua_tools.is_empty() {
+            ui.separator();
+        }
+        for (id, title) in lua_tools {
+            if ui.add(MenuItem::new(title)).clicked() {
+                self.actions.push(Action::LuaTool(id));
                 ui.close();
             }
         }

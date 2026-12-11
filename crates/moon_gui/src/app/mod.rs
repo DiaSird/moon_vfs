@@ -11,6 +11,7 @@ mod display;
 mod downloads;
 mod instances;
 mod loot;
+mod lua;
 mod manage;
 mod mod_tools;
 pub(crate) mod nexus;
@@ -69,6 +70,8 @@ pub(crate) struct App {
     /// The grid's row order, rebuilt only when the list or the view changes.
     pub rows: crate::ui::grid::RowsCache,
     pub selection: Selection,
+    /// Lua plugins; `None` until started.
+    pub lua: Option<lua::LuaPlugins>,
     /// The overwrite row is selected; dropped as soon as a mod is (see `overwrite_shown`).
     pub overwrite_selected: bool,
     pub drag: Option<Drag>,
@@ -161,6 +164,7 @@ impl App {
             session: None,
             selection: Selection::default(),
             overwrite_selected: false,
+            lua: None,
             drag: None,
             status: None,
             sorting: false,
@@ -197,6 +201,7 @@ impl App {
         if let Some(e) = error.or(games_error) {
             app.error(e);
         }
+        app.start_lua();
         if let Some(name) = startup.instance.or_else(|| app.settings.last_instance.clone()) {
             app.actions.push(Action::OpenInstance(name));
         }

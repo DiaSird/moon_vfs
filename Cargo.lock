@@ -2704,6 +2704,7 @@ dependencies = [
  "moon_grid",
  "moon_i18n",
  "moon_loot",
+ "moon_lua",
  "moon_nexus",
  "moon_overlay",
  "moon_plugin",

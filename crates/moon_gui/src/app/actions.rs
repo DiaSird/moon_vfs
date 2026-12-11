@@ -36,6 +36,8 @@ pub(crate) enum Action {
     ImportMo2Games,
     ExportMo2,
     SaveSettings,
+    /// Run a Lua plugin's tool, by plugin id.
+    LuaTool(String),
     /// Look a mod's archive up on Nexus by its MD5 (MO2's "Query info").
     QueryNexus(ModId),
     /// Select the overwrite row: the Files tab lists what games and tools wrote there.
@@ -150,11 +152,18 @@ impl App {
                     self.rows.invalidate();
                 }
             }
-            Action::SetEnabled(ids, enabled) => self.edit(|m| m.set_enabled(&ids, enabled)),
-            Action::Toggle(ids, clicked) => self.edit(|m| {
-                let enabled = !m.get(clicked).is_some_and(|e| e.enabled);
-                m.set_enabled(&ids, enabled);
-            }),
+            Action::SetEnabled(ids, enabled) => {
+                self.edit(|m| m.set_enabled(&ids, enabled));
+                self.toggled(&ids);
+            }
+            Action::Toggle(ids, clicked) => {
+                self.edit(|m| {
+                    let enabled = !m.get(clicked).is_some_and(|e| e.enabled);
+                    m.set_enabled(&ids, enabled);
+                });
+                self.toggled(&ids);
+            }
+            Action::LuaTool(id) => self.run_lua_tool(id),
             Action::ToggleCollapsed(id) => {
                 self.settings.view.toggle_collapsed(id);
                 self.save_collapsed();
@@ -208,6 +217,21 @@ impl App {
 
     /// Edit the mod list, re-resolve and save. Saving after each edit means a crash or a
     /// killed process never loses an ordering the user spent time on.
+    /// `mod_toggled` for the plugins: the regular mods of `ids`, by their new state.
+    fn toggled(&mut self, ids: &[ModId]) {
+        let Some(session) = &self.session else { return };
+        let entries =
+            ids.iter().filter_map(|&id| session.mods().get(id)).filter(|e| e.kind == moon_core::ModKind::Regular);
+        let (on, off): (Vec<_>, Vec<_>) = entries.partition(|e| e.enabled);
+        let names = |list: Vec<&moon_core::ModEntry>| list.into_iter().map(|e| e.name.clone()).collect::<Vec<_>>();
+        let (on, off) = (names(on), names(off));
+        for (names, enabled) in [(on, true), (off, false)] {
+            if !names.is_empty() {
+                self.lua_event(moon_lua::Event::ModToggled { names, enabled });
+            }
+        }
+    }
+
     pub(super) fn edit(&mut self, edit: impl FnOnce(&mut moon_core::ModList)) {
         let Some(session) = &mut self.session else { return };
         session.edit(edit);
@@ -248,6 +272,7 @@ impl App {
                 }
                 self.session = Some(*session);
                 self.restore_collapsed();
+                self.lua_opened();
                 self.downloads.opening = None;
                 self.nxm_after_login();
                 // Started from a shortcut: run its program now that the instance is open.
@@ -279,6 +304,7 @@ impl App {
                             // A download by hand names no Nexus id: Nexus knows the file.
                             let unknown =
                                 self.session.as_ref().is_some_and(|s| s.meta(id).is_none_or(|m| m.nexus_id.is_none()));
+                            self.lua_event(moon_lua::Event::Installed { name: name.clone() });
                             if let Some(archive) = installed.archive.filter(|_| unknown) {
                                 self.query_nexus(super::NexusTarget::Mod(name), archive, true);
                             }
@@ -306,6 +332,7 @@ impl App {
             Done::Nexus(login) => self.nexus_done(login),
             Done::Downloaded { id, result } => self.downloaded(id, result),
             Done::Updates(result) => self.updates_done(result),
+            Done::Lua(message) => self.lua_message(message),
             Done::NexusFound { target, archive, game, quiet, result } => {
                 self.nexus_found((target, archive, game, quiet), result);
             }
@@ -381,6 +408,7 @@ impl App {
             load_order: session.load_order_files(),
             file_times: session.file_time_order(),
             tuning: (exe.cpu_affinity, exe.priority.map(priority)),
+            lua: self.lua_for_launch(),
         };
         self.info(format!("Starting {}…", launch.title));
         let launched = std::sync::Arc::new(crate::jobs::Launched::default());

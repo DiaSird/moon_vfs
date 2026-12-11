@@ -127,13 +127,17 @@
     "move_down": "Move down",
     "move_up": "Move up",
     "no_plugins": "No plugins",
+    "none": "No plugins. Put one folder per plugin, with its init.lua, in the plugins folder.",
+    "open_folder": "Open plugins folder",
     "open_game_data": "Open game data folder",
     "open_origin": "Open origin in Explorer",
+    "reload": "Reload",
     "restore_a_load_order_backup": "Restore a load order backup",
     "select_origin": "Select origin mod",
     "sort": "Sort",
     "sort_hint": "Sort the load order with LOOT (uses the masterlist the LOOT app downloaded; the old order is backed up)",
     "sorting": "Sorting…",
+    "tab": "Plugins",
     "tab_plugins": "Plugins",
     "this_game_has_no_plugin_load_order": "This game has no plugin load order.",
     "tip_author": "Author:",
@@ -142,7 +146,8 @@
     "tip_master": "Master (ESM): loads before every regular plugin, whatever its place in the list.",
     "tip_masters": "Masters:",
     "tip_not_loaded": "(not enabled before this plugin)",
-    "tip_origin": "Origin:"
+    "tip_origin": "Origin:",
+    "trust_hint": "Lua plugins are code written by others: turn on only those you trust. The code of a plugin that is off never runs."
   },
   "tree": {
     "also_in": "Also in: {mods}",

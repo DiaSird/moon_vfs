@@ -1,0 +1,188 @@
+//! The Lua plugins in the app: the plugin thread's handle, which ones are on and their
+//! settings (one row of the store), the snapshot each call gets, and what their effects do.
+//!
+//! The GUI never runs Lua: calls go to the plugin thread and answers come back as
+//! `Done::Lua` through the job channel.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use egui_glass::widgets::ToastLevel;
+use moon_core::{ModKind, Session, home::ns};
+use moon_lua::{Effect, Event, Host, Level, Message, Plugin, Snapshot, Values, snapshot};
+use serde::{Deserialize, Serialize};
+
+use super::App;
+
+/// Store key (settings namespace) of [`Stored`].
+const KEY: &str = "lua_plugins";
+
+/// What is kept between runs.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Stored {
+    /// Plugin folders turned on. A new plugin is off until the user turns it on.
+    pub enabled: BTreeSet<String>,
+    /// Settings by plugin id.
+    pub settings: BTreeMap<String, Values>,
+}
+
+#[derive(Debug)]
+pub(crate) struct LuaPlugins {
+    pub host: Host,
+    /// The list as last loaded.
+    pub plugins: Vec<Plugin>,
+    pub stored: Stored,
+    /// The instance and profile last opened: a reopen with another profile is a profile
+    /// change, anything else an instance opening.
+    opened: Option<(String, String)>,
+}
+
+impl App {
+    /// Start the plugin thread on `<home>/plugins` (read only; the folder is made when the
+    /// user opens it from Settings).
+    pub(super) fn start_lua(&mut self) {
+        let stored: Stored = self.home.store().get(ns::SETTINGS, KEY).ok().flatten().unwrap_or_default();
+        let send = self.jobs.sender();
+        let host = Host::start(self.plugins_dir(), stored.enabled.clone(), stored.settings.clone(), move |m| {
+            send(crate::jobs::Done::Lua(m));
+        });
+        self.lua = Some(LuaPlugins { host, plugins: Vec::new(), stored, opened: None });
+    }
+
+    pub(crate) fn plugins_dir(&self) -> std::path::PathBuf {
+        self.home.root().join("plugins")
+    }
+
+    pub(super) fn lua_message(&mut self, message: Message) {
+        let Some(lua) = &mut self.lua else { return };
+        match message {
+            Message::Loaded => lua.plugins = lua.host.plugins(),
+            Message::Done(outcome) => {
+                let id = outcome.plugin;
+                for effect in outcome.effects {
+                    self.lua_effect(&id, effect);
+                }
+                if let Some(e) = outcome.error {
+                    self.error(format!("Plugin {id}: {e}"));
+                }
+            }
+        }
+    }
+
+    fn lua_effect(&mut self, plugin: &str, effect: Effect) {
+        match effect {
+            Effect::Log(level, text) => {
+                let level = match level {
+                    Level::Info => ToastLevel::Info,
+                    // The log has no warning color: a warning reads like an error there.
+                    Level::Warn | Level::Error => ToastLevel::Error,
+                };
+                self.log.push(level, &format!("[{plugin}] {text}"));
+            }
+            Effect::Notify(text) => self.info(format!("{plugin}: {text}")),
+            Effect::SetEnabled(names, on) => {
+                let Some(session) = &self.session else { return };
+                let ids: Vec<_> = names.iter().filter_map(|n| session.mods().find(n).map(|e| e.id)).collect();
+                self.actions.push(super::Action::SetEnabled(ids, on));
+            }
+        }
+    }
+
+    /// Save which plugins are on and their settings, and load them again.
+    pub(crate) fn save_lua(&mut self) {
+        let Some(lua) = &self.lua else { return };
+        let saved = self.home.store().put(ns::SETTINGS, KEY, &lua.stored);
+        lua.host.reload(lua.stored.enabled.clone(), lua.stored.settings.clone());
+        if let Err(e) = saved {
+            self.error(e.to_string());
+        }
+    }
+
+    pub(crate) fn run_lua_tool(&mut self, id: String) {
+        let (Some(lua), Some(session)) = (&self.lua, &self.session) else { return };
+        lua.host.run_tool(id, snapshot_of(session));
+    }
+
+    /// Tell the plugins about `event` (nothing when none is loaded).
+    pub(super) fn lua_event(&mut self, event: Event) {
+        let (Some(lua), Some(session)) = (&self.lua, &self.session) else { return };
+        if lua.plugins.iter().any(|p| p.info.is_some()) {
+            lua.host.event(event, snapshot_of(session));
+        }
+    }
+
+    /// An instance or profile was opened: `instance_opened` or `profile_changed`.
+    pub(super) fn lua_opened(&mut self) {
+        let Some(session) = &self.session else { return };
+        let now = (session.instance.name().to_owned(), session.profile.name.clone());
+        let Some(lua) = &mut self.lua else { return };
+        let before = lua.opened.replace(now.clone());
+        let event = match before {
+            Some((instance, old)) if instance == now.0 && old != now.1 => Event::ProfileChanged { old, new: now.1 },
+            _ => Event::InstanceOpened,
+        };
+        self.lua_event(event);
+    }
+
+    /// The plugin thread and a snapshot for a launch's `before_run`, when a plugin is loaded.
+    pub(super) fn lua_for_launch(&self) -> Option<(Host, Snapshot)> {
+        let (lua, session) = (self.lua.as_ref()?, self.session.as_ref()?);
+        lua.plugins.iter().any(|p| p.info.is_some()).then(|| (lua.host.clone(), snapshot_of(session)))
+    }
+}
+
+fn path(p: impl AsRef<std::path::Path>) -> String {
+    p.as_ref().display().to_string()
+}
+
+/// What a plugin call sees of the session.
+pub(crate) fn snapshot_of(session: &Session) -> Snapshot {
+    let instance = &session.instance;
+    let profile = &session.profile;
+    let settings = instance.profile_settings(&profile.name).unwrap_or_default();
+    let mods = session
+        .mods()
+        .entries()
+        .iter()
+        .enumerate()
+        .map(|(priority, e)| {
+            let meta = session.meta(e.id);
+            snapshot::Mod {
+                name: e.name.clone(),
+                enabled: e.enabled,
+                priority,
+                version: meta.map(|m| m.version.clone()).unwrap_or_default(),
+                nexus_id: meta.and_then(|m| m.nexus_id),
+                kind: match e.kind {
+                    ModKind::Regular => "regular",
+                    ModKind::Separator => "separator",
+                    ModKind::Foreign => "foreign",
+                },
+            }
+        })
+        .collect();
+    Snapshot {
+        game: snapshot::Game {
+            id: instance.game.id.clone(),
+            name: instance.game.name.clone(),
+            dir: path(&instance.config.game_dir),
+            data_dir: path(instance.target_dir()),
+            documents_dir: instance.game_documents_dir().map(path).unwrap_or_default(),
+            saves_dir: instance.saves_dir().map(path).unwrap_or_default(),
+        },
+        instance: snapshot::Instance {
+            name: instance.name().to_owned(),
+            dir: path(instance.config.base(instance.dir())),
+            mods_dir: path(instance.mods_dir()),
+            downloads_dir: path(instance.downloads_dir()),
+            overwrite_dir: path(instance.overwrite_dir()),
+        },
+        profile: snapshot::Profile {
+            name: profile.name.clone(),
+            dir: path(&profile.dir),
+            local_inis: settings.local_inis,
+            local_saves: settings.local_saves,
+        },
+        mods,
+    }
+}

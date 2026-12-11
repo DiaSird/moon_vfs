@@ -126,13 +126,17 @@
     "move_down": "下へ移動",
     "move_up": "上へ移動",
     "no_plugins": "プラグインなし",
+    "none": "プラグインがありません。プラグインフォルダーにプラグインごとのフォルダー (init.lua入り) を置く。",
+    "open_folder": "プラグインフォルダーを開く",
     "open_game_data": "ゲームの Data フォルダを開く",
     "open_origin": "元の Mod をエクスプローラで開く",
+    "reload": "再読み込み",
     "restore_a_load_order_backup": "ロードオーダーのバックアップを復元",
     "select_origin": "元の Mod を選択",
     "sort": "ソート",
     "sort_hint": "LOOT でロード順をソート (LOOT 本体がダウンロードした masterlist を使用。元の順序はバックアップされる)",
     "sorting": "ソート中…",
+    "tab": "プラグイン",
     "tab_plugins": "プラグイン",
     "this_game_has_no_plugin_load_order": "このゲームにはプラグインのロードオーダーがない。",
     "tip_author": "作者:",
@@ -141,7 +145,8 @@
     "tip_master": "マスター (ESM): リスト上の位置に関係なく、通常プラグインより先に読み込まれる。",
     "tip_masters": "マスター:",
     "tip_not_loaded": "(このプラグインより前で未有効)",
-    "tip_origin": "提供元:"
+    "tip_origin": "提供元:",
+    "trust_hint": "Luaプラグインは他人が書いたコード。信頼できるものだけオンにする。オフのプラグインのコードは実行されない。"
   },
   "tree": {
     "also_in": "他の提供元: {mods}",
