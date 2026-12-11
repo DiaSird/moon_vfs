@@ -11,6 +11,7 @@
 //!   files into the game directory and records what it did so it can be undone exactly. The
 //!   portable fallback for Linux, macOS and games that hooks cannot reach.
 
+pub mod early;
 mod error;
 mod launch;
 pub mod link;

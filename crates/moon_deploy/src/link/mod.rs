@@ -71,21 +71,19 @@ impl LinkBackend {
     }
 }
 
-impl Backend for LinkBackend {
-    fn name(&self) -> &'static str {
-        "link"
-    }
-
-    /// `plan.extra` (profile-local INIs and saves) is not applied: placing files in the
-    /// user's documents would need its own undo record; the front end warns instead.
-    fn mount(&mut self, plan: &MountPlan, overlay: &Overlay) -> Result<()> {
+impl LinkBackend {
+    /// Place `files` in `target` (game files in the way are backed up), recorded so that
+    /// [`Backend::unmount`] undoes it: a whole plan, or a few files beside a hooked backend
+    /// (see [`crate::early`]).
+    ///
+    /// # Errors
+    /// As [`Backend::mount`].
+    pub fn mount_files(&mut self, target: &Path, files: &[moon_overlay::PlannedFile]) -> Result<()> {
         self.unmount()?; // a previous deployment would otherwise be backed up as "game files"
-        let files = plan.files(overlay);
-        let target = &plan.target;
         std::fs::create_dir_all(target).at(target)?;
 
-        let mut manifest = Manifest { target: target.clone(), ..Default::default() };
-        manifest.dirs = Self::create_dirs(target, &files)?;
+        let mut manifest = Manifest { target: target.to_path_buf(), ..Default::default() };
+        manifest.dirs = Self::create_dirs(target, files)?;
         manifest.save(&self.manifest_path())?;
 
         let backup_dir = self.backup_dir();
@@ -132,6 +130,18 @@ impl Backend for LinkBackend {
             Some(e) => Err(Error::Partial(failed, total, Box::new(e))),
             None => Ok(()),
         }
+    }
+}
+
+impl Backend for LinkBackend {
+    fn name(&self) -> &'static str {
+        "link"
+    }
+
+    /// `plan.extra` (profile-local INIs and saves) is not applied: placing files in the
+    /// user's documents would need its own undo record; the front end warns instead.
+    fn mount(&mut self, plan: &MountPlan, overlay: &Overlay) -> Result<()> {
+        self.mount_files(&plan.target, &plan.files(overlay))
     }
 
     fn launch(&mut self, spec: &LaunchSpec) -> Result<Running> {

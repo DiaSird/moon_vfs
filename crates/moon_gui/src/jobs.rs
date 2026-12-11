@@ -271,6 +271,20 @@ impl Jobs {
                 // otherwise read other INIs than MO2 gives it, silently.
                 let skipped = backend.name() == "link" && !plan.extra.is_empty();
                 backend.mount(&plan, &overlay).map_err(|e| e.to_string())?;
+                // Hooks come too late for the DLLs the loader reads at start: those few are
+                // real files for the run (left over ones of a crashed run go first).
+                let mut early = LinkBackend::new(state_dir.join("early"), link_mode);
+                early.unmount().map_err(|e| e.to_string())?;
+                if backend.name() != "link" {
+                    let files = moon_deploy::early::early_files(&plan, &overlay, &spec.program);
+                    if !files.is_empty()
+                        && let Err(e) = early.mount_files(&plan.target, &files)
+                    {
+                        let _ = early.unmount();
+                        let _ = backend.unmount();
+                        return Err(e.to_string());
+                    }
+                }
                 let run = backend.launch(&spec).and_then(|mut running| {
                     launched.set(vec![running.pid()]);
                     running.wait()
@@ -285,7 +299,7 @@ impl Jobs {
                     launched.set(pids.clone());
                     moon_deploy::wait_any(&pids, std::time::Duration::from_millis(500));
                 }
-                let unmounted = backend.unmount();
+                let unmounted = backend.unmount().and(early.unmount());
                 let code = run.map_err(|e| e.to_string())?;
                 unmounted.map_err(|e| e.to_string())?;
                 Ok((code, skipped))
