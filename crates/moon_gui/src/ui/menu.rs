@@ -28,7 +28,8 @@ impl App {
                 ui.menu_button(t(k::menu::run::TITLE), |ui| self.run_menu(ui));
             }
             ui.menu_button(t(k::menu::help::TITLE), |ui| {
-                if ui.add(MenuItem::new(t(k::menu::help::PROJECT_PAGE))).clicked() {
+                let page = env!("CARGO_PKG_REPOSITORY");
+                if ui.add(MenuItem::new(t(k::menu::help::PROJECT_PAGE))).on_hover_text(page).clicked() {
                     let _ = open::that_detached(env!("CARGO_PKG_REPOSITORY"));
                     ui.close();
                 }
@@ -58,8 +59,10 @@ impl App {
                     self.actions.push(Action::ModTool(ModTool::Install(file)));
                 }
             }
-            if ui.add_enabled(!nexus.is_empty(), MenuItem::new(t(k::menu::file::VISIT_NEXUS))).clicked() {
-                let _ = open::that_detached(format!("https://www.nexusmods.com/{nexus}"));
+            let url = format!("https://www.nexusmods.com/{nexus}");
+            let item = ui.add_enabled(!nexus.is_empty(), MenuItem::new(t(k::menu::file::VISIT_NEXUS)));
+            if item.on_hover_text(&url).clicked() {
+                let _ = open::that_detached(url);
                 ui.close();
             }
             ui.separator();

@@ -8,14 +8,21 @@ use super::App;
 use crate::jobs::Done;
 
 impl App {
-    pub(crate) fn check_updates(&mut self) {
+    /// `only`: the mods to check (the row menu); `None`: every mod.
+    pub(crate) fn check_updates(&mut self, only: Option<&[moon_core::ModId]>) {
         let Some(client) = self.nexus.client.clone() else { return self.error(t(k::nexus::DOWNLOAD_NEEDS_LOGIN)) };
         let Some(session) = &self.session else { return };
         let game = session.instance.game.nexus_domain.clone();
         if game.is_empty() || self.nexus.checking_updates {
             return;
         }
-        let mut ids: Vec<u64> = session.mods().entries().iter().filter_map(|e| session.meta(e.id)?.nexus_id).collect();
+        let mut ids: Vec<u64> = session
+            .mods()
+            .entries()
+            .iter()
+            .filter(|e| only.is_none_or(|only| only.contains(&e.id)))
+            .filter_map(|e| session.meta(e.id)?.nexus_id)
+            .collect();
         ids.sort_unstable();
         ids.dedup();
         if ids.is_empty() {

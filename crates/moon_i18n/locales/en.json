@@ -271,6 +271,7 @@
     "all_mods": "All mods",
     "archive_missing": "{mod}: the archive it was installed from is missing ({archive})",
     "back_up_the_mod_list": "Back up the mod list",
+    "check_update_selected": "Check for update",
     "check_updates": "Check all for updates",
     "clear_overwrite": "Clear overwrite",
     "clear_overwrite_menu": "Clear overwrite…",

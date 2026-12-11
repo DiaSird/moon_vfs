@@ -94,7 +94,7 @@ pub(crate) fn all_mods(ui: &mut Ui, session: &Session, near: Option<ModId>, out:
     act(ui, out, t(k::common::REFRESH), Action::Rescan);
     // MO2 offers it without a Nexus account too; the action then says how to connect.
     if !session.instance.game.nexus_domain.is_empty() {
-        act(ui, out, t(k::mods::CHECK_UPDATES), Action::CheckUpdates);
+        act(ui, out, t(k::mods::CHECK_UPDATES), Action::CheckUpdates(None));
     }
     if ui.add(MenuItem::new(t(k::mods::EXPORT_TO_CSV))).clicked() {
         ui.close();
@@ -137,11 +137,17 @@ pub(crate) fn row(ui: &mut Ui, session: &Session, selection: &Selection, id: Mod
             act(ui, &mut out, t(k::mods::OPEN_IN_EXPLORER), open);
             act(ui, &mut out, t(k::mods::INFORMATION), Action::ModInfo(id));
             let domain = &session.instance.game.nexus_domain;
-            if let Some(nexus_id) = session.meta(id).and_then(|m| m.nexus_id).filter(|_| !domain.is_empty())
-                && ui.add(MenuItem::new(t(k::mods::VISIT_ON_NEXUS))).clicked()
-            {
-                ui.close();
-                let _ = open::that_detached(format!("https://www.nexusmods.com/{domain}/mods/{nexus_id}"));
+            // MO2's "Force update check" for the selected mods: those with a Nexus id.
+            if !domain.is_empty() && ids.iter().any(|&m| session.meta(m).is_some_and(|m| m.nexus_id.is_some())) {
+                act(ui, &mut out, t(k::mods::CHECK_UPDATE_SELECTED), Action::CheckUpdates(Some(ids.clone())));
+            }
+            if let Some(nexus_id) = session.meta(id).and_then(|m| m.nexus_id).filter(|_| !domain.is_empty()) {
+                let url = format!("https://www.nexusmods.com/{domain}/mods/{nexus_id}");
+                // The address on hover: a link should say where it goes before it is opened.
+                if ui.add(MenuItem::new(t(k::mods::VISIT_ON_NEXUS))).on_hover_text(&url).clicked() {
+                    ui.close();
+                    let _ = open::that_detached(url);
+                }
             }
         }
         ModKind::Separator => {

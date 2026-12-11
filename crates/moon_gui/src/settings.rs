@@ -61,6 +61,8 @@ pub(crate) struct GuiSettings {
     pub last_instance: Option<String>,
     /// Id of the side panel tab shown last (ids survive tabs being added or reordered).
     pub side_tab: String,
+    /// Ids of side panel tabs the user hid (right-click on the tabs).
+    pub hidden_tabs: Vec<String>,
     pub backend: BackendChoice,
     pub link_mode: LinkMode,
     /// usvfs-compatible DLL; `None` = `usvfs_x64.dll` next to the executable.
@@ -85,6 +87,7 @@ impl Default for GuiSettings {
             lists: moon_grid::ListViews::new(),
             last_instance: None,
             side_tab: String::new(),
+            hidden_tabs: Vec::new(),
             backend: BackendChoice::Auto,
             link_mode: LinkMode::default(),
             usvfs_dll: None,

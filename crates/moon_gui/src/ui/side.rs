@@ -137,7 +137,14 @@ impl App {
                     return;
                 }
                 // Only the tabs for this game; the saved tab id survives games without it.
-                let shown: Vec<usize> = (0..panels.len()).filter(|&i| panels[i].applies(session)).collect();
+                let applies: Vec<usize> = (0..panels.len()).filter(|&i| panels[i].applies(session)).collect();
+                // Tabs the user hid stay off the bar; the last one cannot be hidden.
+                let hidden = &self.settings.hidden_tabs;
+                let mut shown: Vec<usize> =
+                    applies.iter().copied().filter(|&i| !hidden.iter().any(|h| h == panels[i].id())).collect();
+                if shown.is_empty() {
+                    shown.extend(applies.first());
+                }
                 let Some(&first) = shown.first() else { return };
                 let titles: Vec<&str> = shown.iter().map(|&i| panels[i].title()).collect();
                 let current = shown.iter().position(|&i| panels[i].id() == self.settings.side_tab).unwrap_or(0);
@@ -152,12 +159,27 @@ impl App {
                     bar.bar_inner_margin = 2.0;
                     bar.bar_outer_margin = 0.0;
                     ui.spacing_mut().scroll = bar;
-                    ScrollArea::horizontal()
+                    let bar = ScrollArea::horizontal()
                         .id_salt("side_tabs")
                         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
-                        .show(ui, |ui| {
-                            widgets::segmented(ui, "side_tab", &mut at, &titles, true);
-                        });
+                        .show(ui, |ui| widgets::segmented(ui, "side_tab", &mut at, &titles, true));
+                    // Right-click: show or hide each tab (some never use Plugins or Archives).
+                    bar.inner.context_menu(|ui| {
+                        for &i in &applies {
+                            let id = panels[i].id();
+                            let visible = !self.settings.hidden_tabs.iter().any(|h| h == id);
+                            let item =
+                                egui_glass::MenuItem::new(panels[i].title()).trailing(if visible { "✔" } else { "" });
+                            if ui.add(item).clicked() {
+                                if visible {
+                                    self.settings.hidden_tabs.push(id.to_owned());
+                                } else {
+                                    self.settings.hidden_tabs.retain(|h| h != id);
+                                }
+                                self.actions.push(Action::SaveSettings);
+                            }
+                        }
+                    });
                 });
                 if at != current {
                     panels[shown[at]].id().clone_into(&mut self.settings.side_tab);

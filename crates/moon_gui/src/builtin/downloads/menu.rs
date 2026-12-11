@@ -14,30 +14,37 @@ use super::Download;
 /// Returns whether the list changes (the directory is read again).
 pub(super) fn menu(ui: &mut Ui, ctx: &mut PanelCtx<'_>, d: &Download, all: &[Download]) -> bool {
     let mut changed = false;
-    let mut item = |ui: &mut Ui, label: &str, requests: Vec<Request>, rereads: bool| {
-        if ui.add(MenuItem::new(label)).clicked() {
+    // `hover`: what the entry opens, when that is worth seeing first (a web address).
+    let mut item = |ui: &mut Ui, label: &str, hover: Option<&str>, requests: Vec<Request>, rereads: bool| {
+        let response = ui.add(MenuItem::new(label));
+        let response = match hover {
+            Some(text) => response.on_hover_text(text),
+            None => response,
+        };
+        if response.clicked() {
             ctx.requests.extend(requests);
             changed |= rereads;
             ui.close();
         }
     };
     let install = if d.installed { t(k::downloads::REINSTALL) } else { t(k::common::INSTALL) };
-    item(ui, install, vec![Request::Install(d.path.clone())], false);
+    item(ui, install, None, vec![Request::Install(d.path.clone())], false);
     if let Some((game, id)) = &d.info.nexus {
-        let url = PathBuf::from(format!("https://www.nexusmods.com/{game}/mods/{id}"));
-        item(ui, t(k::mods::VISIT_ON_NEXUS), vec![Request::OpenPath(url)], false);
+        let url = format!("https://www.nexusmods.com/{game}/mods/{id}");
+        let open = vec![Request::OpenPath(PathBuf::from(&url))];
+        item(ui, t(k::mods::VISIT_ON_NEXUS), Some(&url), open, false);
     }
     ui.separator();
-    item(ui, t(k::tree::OPEN), vec![Request::OpenPath(d.path.clone())], false);
+    item(ui, t(k::tree::OPEN), None, vec![Request::OpenPath(d.path.clone())], false);
     let meta = download_meta::meta_path(&d.path);
     if meta.is_file() {
-        item(ui, t(k::downloads::OPEN_META), vec![Request::OpenPath(meta)], false);
+        item(ui, t(k::downloads::OPEN_META), None, vec![Request::OpenPath(meta)], false);
     }
-    item(ui, t(k::tree::REVEAL), vec![Request::Reveal(d.path.clone())], false);
+    item(ui, t(k::tree::REVEAL), None, vec![Request::Reveal(d.path.clone())], false);
     ui.separator();
     let hide = if d.info.hidden { t(k::downloads::UNHIDE) } else { t(k::downloads::HIDE) };
-    item(ui, hide, vec![hidden(d, !d.info.hidden)], true);
-    item(ui, t(k::saves::DELETE), vec![trash([d])], true);
+    item(ui, hide, None, vec![hidden(d, !d.info.hidden)], true);
+    item(ui, t(k::saves::DELETE), None, vec![trash([d])], true);
     ui.separator();
     let installed: Vec<&Download> = all.iter().filter(|d| d.installed).collect();
     let uninstalled: Vec<&Download> = all.iter().filter(|d| !d.installed).collect();
@@ -50,12 +57,12 @@ pub(super) fn menu(ui: &mut Ui, ctx: &mut PanelCtx<'_>, d: &Download, all: &[Dow
         if shown(list) > 0 {
             let n = shown(list).to_string();
             let requests = list.iter().filter(|d| !d.info.hidden).map(|d| hidden(d, true)).collect();
-            item(ui, &tf(hide_label, &[("n", &n)]), requests, true);
+            item(ui, &tf(hide_label, &[("n", &n)]), None, requests, true);
         }
     }
     if all.iter().any(|d| d.info.hidden) {
         let requests = all.iter().filter(|d| d.info.hidden).map(|d| hidden(d, false)).collect();
-        item(ui, t(k::downloads::UNHIDE_ALL), requests, true);
+        item(ui, t(k::downloads::UNHIDE_ALL), None, requests, true);
     }
     ui.separator();
     // Every one goes to the recycle bin, so a wrong click can be undone there.

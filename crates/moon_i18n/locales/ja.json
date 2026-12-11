@@ -270,6 +270,7 @@
     "all_mods": "Mod 全般",
     "archive_missing": "{mod}: インストール元のアーカイブがない ({archive})",
     "back_up_the_mod_list": "Mod リストをバックアップ",
+    "check_update_selected": "アップデートを確認",
     "check_updates": "すべての更新を確認",
     "clear_overwrite": "Overwrite を空にする",
     "clear_overwrite_menu": "Overwrite を空にする…",
