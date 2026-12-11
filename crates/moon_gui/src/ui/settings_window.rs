@@ -188,9 +188,11 @@ fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &crate::ui::theme_list::Themes
 fn background(ui: &mut Ui, s: &mut GuiSettings) {
     widgets::section_label(ui, t(k::settings::BACKGROUND_IMAGE));
     ui.horizontal(|ui| {
-        ui.add(
+        ui.checkbox(&mut s.background_enabled, t(k::settings::SHOW_BACKGROUND_IMAGE));
+        ui.add_enabled(
+            s.background_enabled,
             egui::TextEdit::singleline(&mut s.background_image)
-                .desired_width(340.0)
+                .desired_width(270.0)
                 .hint_text(t(k::settings::NO_IMAGE)),
         );
         if ui.add(egui_glass::Button::new(t(k::install::BROWSE)).small()).clicked()
@@ -198,12 +200,16 @@ fn background(ui: &mut Ui, s: &mut GuiSettings) {
                 rfd::FileDialog::new().add_filter("image", &["png", "jpg", "jpeg", "bmp", "gif"]).pick_file()
         {
             s.background_image = path.display().to_string();
+            s.background_enabled = true;
         }
         if !s.background_image.is_empty() && ui.add(egui_glass::Button::new("✕").small().ghost()).clicked() {
             s.background_image.clear();
         }
     });
-    ui.add(Slider::new(&mut s.background_opacity, 0.0..=1.0).fixed_decimals(2).text(t(k::settings::OPACITY)));
+    ui.add_enabled(
+        s.background_enabled,
+        Slider::new(&mut s.background_opacity, 0.0..=1.0).fixed_decimals(2).text(t(k::settings::OPACITY)),
+    );
 }
 
 /// Returns whether the translation file is to be exported.

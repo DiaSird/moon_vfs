@@ -76,6 +76,10 @@ impl App {
     /// The background picture, read when its path changed; `None` when there is none or it
     /// does not read (the error is shown once, and the path cleared).
     pub(crate) fn background_texture(&mut self) -> Option<egui::TextureHandle> {
+        // Turned off: nothing drawn, the texture kept for turning it back on.
+        if !self.settings.background_enabled {
+            return None;
+        }
         let path = self.settings.background_image.trim();
         if path.is_empty() {
             self.background = None;

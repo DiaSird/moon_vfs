@@ -57,6 +57,8 @@ pub(crate) struct GuiSettings {
     pub glass_opacity: f32,
     /// A picture drawn over the window's background; empty: none.
     pub background_image: String,
+    /// The picture is drawn: off keeps the path for turning it back on.
+    pub background_enabled: bool,
     pub background_opacity: f32,
     pub view: ViewState,
     /// Columns and sort of the side panel lists, by list id.
@@ -85,6 +87,7 @@ impl Default for GuiSettings {
             window_controls: if cfg!(target_os = "macos") { WindowControls::Mac } else { WindowControls::Windows },
             glass_opacity: 1.0,
             background_image: String::new(),
+            background_enabled: true,
             background_opacity: 0.6,
             ui_scale: UI_SCALES[1].1,
             language: "system".into(),
