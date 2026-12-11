@@ -229,8 +229,7 @@ impl App {
                 code.unwrap_or(-1)
             )),
             Done::Exited { title, result: Err(e) } => self.error(format!("{title}: {e}")),
-            Done::Sorted(Ok(order)) => self.loot_sorted(order),
-            Done::Sorted(Err(e)) => self.error(e),
+            Done::Sorted(result) => self.loot_done(result),
         }
     }
 

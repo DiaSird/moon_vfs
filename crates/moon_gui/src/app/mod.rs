@@ -25,6 +25,8 @@ pub(crate) use self::{
     actions::Action,
     manage::{Manage, SendTo},
 };
+use egui_glass::widgets::ToastLevel;
+
 use crate::{jobs::Jobs, settings::GuiSettings, ui::new_game::NewGame};
 
 /// A message in the status bar.
@@ -60,6 +62,10 @@ pub(crate) struct App {
     pub drag: Option<Drag>,
     pub jobs: Jobs,
     pub status: Option<Status>,
+    /// The same messages as cards in the corner: the status line alone was easy to miss.
+    pub toasts: egui_glass::widgets::Toasts,
+    /// A LOOT sort is running: its button waits.
+    pub sorting: bool,
     pub new_game: Option<NewGame>,
     pub show_settings: bool,
     /// The mod information window, when open.
@@ -121,6 +127,8 @@ impl App {
             selection: Selection::default(),
             drag: None,
             status: None,
+            toasts: egui_glass::widgets::Toasts::default(),
+            sorting: false,
             new_game: None,
             show_settings: false,
             executables: None,
@@ -148,11 +156,21 @@ impl App {
     }
 
     pub(crate) fn info(&mut self, text: impl Into<String>) {
-        self.status = Some(Status { text: text.into(), error: false, at: Instant::now() });
+        self.notify(None, ToastLevel::Info, text.into());
     }
 
     pub(crate) fn error(&mut self, text: impl Into<String>) {
-        self.status = Some(Status { text: text.into(), error: true, at: Instant::now() });
+        self.notify(None, ToastLevel::Error, text.into());
+    }
+
+    /// Show a message in the status line and as a toast; a keyed toast replaces the last one
+    /// with that key (a "working…" notice turning into its result).
+    pub(crate) fn notify(&mut self, key: Option<&'static str>, level: ToastLevel, text: String) {
+        match key {
+            Some(key) => self.toasts.keyed(key, level, text.clone()),
+            None => self.toasts.push(level, text.clone()),
+        }
+        self.status = Some(Status { text, error: level == ToastLevel::Error, at: Instant::now() });
     }
 
     fn poll_jobs(&mut self) {

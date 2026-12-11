@@ -49,6 +49,7 @@
   },
   "plugins": {
     "sort": "Sort",
+    "sorting": "Sorting…",
     "sort_hint": "Sort the load order with LOOT (uses the masterlist the LOOT app downloaded; the old order is backed up)"
   },
   "tree": {

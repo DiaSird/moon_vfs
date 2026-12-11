@@ -106,6 +106,8 @@ pub struct PanelCtx<'a> {
     pub requests: &'a mut Vec<Request>,
     /// The user's layout of each list (columns, sort), by list id; saved by the app.
     pub lists: &'a mut moon_grid::ListViews,
+    /// A plugin sort ([`Request::SortPlugins`]) is running: its button waits.
+    pub sorting_plugins: bool,
 }
 
 /// A tab of the side panel.

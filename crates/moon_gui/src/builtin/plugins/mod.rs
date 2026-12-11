@@ -95,9 +95,14 @@ impl PluginsPanel {
                 ctx.session.plugins().plugins().iter().position(|p| self.selected.contains(&p.name.to_lowercase()));
             // MO2's "Sort": LOOT's order, for the games LOOT knows.
             let loot = moon_loot::LootGame::for_id(&ctx.session.instance.game.id).is_some();
-            let sort = Button::new(t("plugins.sort")).icon(Icon::Sort.image(), egui::vec2(14.0, 14.0)).small();
-            if ui.add_enabled(loot, sort).on_hover_text(t("plugins.sort_hint")).clicked() {
-                ctx.requests.push(Request::SortPlugins);
+            if ctx.sorting_plugins {
+                ui.add(egui::Spinner::new().size(14.0));
+                ui.label(RichText::new(t("plugins.sorting")).size(12.0));
+            } else {
+                let sort = Button::new(t("plugins.sort")).icon(Icon::Sort.image(), egui::vec2(14.0, 14.0)).small();
+                if ui.add_enabled(loot, sort).on_hover_text(t("plugins.sort_hint")).clicked() {
+                    ctx.requests.push(Request::SortPlugins);
+                }
             }
             if ui.add_enabled(any, Button::new("Enable").small()).clicked() {
                 self.push(ctx, Request::SetPluginsEnabled(names.clone(), true));

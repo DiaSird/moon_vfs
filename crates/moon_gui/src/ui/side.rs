@@ -143,6 +143,7 @@ impl App {
                         generation: self.rows.generation(),
                         requests: &mut requests,
                         lists: &mut self.settings.lists,
+                        sorting_plugins: self.sorting,
                     };
                     // A hair narrower than the view: content exactly as wide as the view
                     // still showed the bar (fractional widths round up).
