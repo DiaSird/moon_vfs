@@ -73,7 +73,13 @@ cargo xtask dist
 
 # Set the workspace version, test, commit, tag 0.1.0 and pack; pushing stays manual.
 cargo xtask release 0.1.0
+# Pushing the tag builds Windows, Linux and macOS packages and publishes the release.
+git push origin main 0.1.0
 ```
+
+CI checks formatting, clippy, the tests (nextest) and the packages on every platform.
+Actions are pinned in `.github/workflows/actions.lock`: after changing a `uses:`, run
+`gh actions-lock` and commit the lockfile.
 
 ## License
 

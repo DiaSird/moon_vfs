@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**/*.md"]
+  pull_request:
+    paths-ignore: ["**/*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  # Every action (also inside .github/actions/*) must be pinned in actions.lock.
+  # After changing any `uses:`, run `gh actions-lock` and commit the lockfile.
+  actions-lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: github/gh-actions-lock@verify/v0.5.1
+
+  fmt:
+    name: Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: rustup toolchain install stable --profile minimal --component rustfmt && rustup default stable
+      - run: cargo fmt --all --check
+
+  check:
+    name: Check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: $/.github/actions/setup-rust
+        with:
+          cache_key: check
+          components: clippy
+      - uses: taiki-e/install-action@v2.90.13
+        with:
+          tool: nextest
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Test
+        run: cargo nextest run --workspace --locked --no-tests=warn
+      - name: Doc tests
+        run: cargo test --workspace --doc --locked
+
+  # The release package of each platform, to try out. `cargo xtask dist` is what a
+  # release runs too, so a broken package shows here first.
+  build:
+    name: Build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-latest, windows-latest] # ubuntu-22.04: links glibc 2.35
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: $/.github/actions/setup-rust
+        with:
+          cache_key: build
+      - name: Package
+        run: cargo xtask dist
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: moon_vfs-${{ runner.os }}-${{ runner.arch }}
+          path: target/dist/*.zip
+          if-no-files-found: error
