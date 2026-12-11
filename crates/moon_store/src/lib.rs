@@ -15,6 +15,7 @@
 //! * **Sharing**: [`Store`] is a cheap handle (`Arc`); clones use one connection behind a mutex.
 //!   Each call is one short statement, so contention is not a concern for a desktop app.
 
+mod json;
 mod tree;
 
 use std::{path::Path, sync::Arc};
@@ -146,6 +147,13 @@ pub struct Batch<'a> {
 }
 
 impl Batch<'_> {
+    /// Store an encoded value as it is (an import).
+    pub(crate) fn put_raw(&self, ns: &str, key: &str, blob: &[u8]) -> Result<()> {
+        let mut stmt = self.conn.prepare_cached("INSERT OR REPLACE INTO kv (ns, key, value) VALUES (?1, ?2, ?3)")?;
+        stmt.execute(params![ns, key, blob])?;
+        Ok(())
+    }
+
     /// # Errors
     /// See [`Store::get`].
     pub fn get<T: DeserializeOwned>(&self, ns: &str, key: &str) -> Result<Option<T>> {
