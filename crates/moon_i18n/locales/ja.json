@@ -69,6 +69,8 @@
   },
   "saves": {
     "title": "セーブ",
+    "character": "キャラクター",
+    "date": "日時",
     "level": "Lv",
     "delete": "ごみ箱へ移動",
     "refresh": "再読み込み",

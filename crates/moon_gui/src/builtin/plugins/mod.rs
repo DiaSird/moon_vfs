@@ -4,8 +4,13 @@
 //! Load order indexes and missing masters depend on the whole list, so they are computed
 //! when the list changes (session generation or an edit from this tab), not every frame.
 
-use egui::{Align, Layout, RichText, ScrollArea, Sense, Ui, UiBuilder, vec2};
-use egui_glass::{Button, Palette};
+mod row;
+
+use egui::{Align, Layout, RichText, ScrollArea, Ui};
+use egui_glass::{
+    Button, Palette,
+    widgets::{Column, SortBy, Width, list_header},
+};
 use moon_core::Session;
 use moon_plugin::{Panel, PanelCtx, Request};
 use rustc_hash::FxHashSet;
@@ -50,6 +55,8 @@ pub(super) struct PluginsPanel {
     /// Selected plugins, by lowercase name (names survive reordering, indexes do not).
     selected: FxHashSet<String>,
     filter: String,
+    /// The view's order; the load order itself changes only by moving plugins.
+    sort: Option<SortBy>,
 }
 
 impl PluginsPanel {
@@ -112,117 +119,23 @@ impl PluginsPanel {
         });
         egui_glass::widgets::search_field(ui, &mut self.filter, "Filter", ui.available_width());
     }
-
-    /// One row: checkbox, name, origin, badges, index; click selects, drag reorders.
-    fn row(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>, i: usize, p: &Palette) {
-        let plugin = &ctx.session.plugins().plugins()[i];
-        let key = plugin.name.to_lowercase();
-        let selected = self.selected.contains(&key);
-        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click_and_drag());
-        if selected {
-            ui.painter().rect_filled(rect, 4.0, p.sel);
-        } else if response.hovered() {
-            ui.painter().rect_filled(rect, 4.0, p.fill2);
-        }
-        let mut child = ui.new_child(
-            UiBuilder::new().max_rect(rect.shrink2(vec2(6.0, 0.0))).layout(Layout::left_to_right(Align::Center)),
-        );
-        let mut enabled = plugin.enabled;
-        if child.add_enabled(!plugin.primary, egui::Checkbox::without_text(&mut enabled)).changed() {
-            self.push(ctx, Request::SetPluginsEnabled(vec![plugin.name.clone()], enabled));
-        }
-        let missing = &self.derived.missing[i];
-        let color = match () {
-            () if !missing.is_empty() => p.danger,
-            () if !plugin.enabled => p.text3,
-            () => p.text,
-        };
-        let name = child.add(egui::Label::new(RichText::new(&plugin.name).color(color)).truncate());
-        if !missing.is_empty() {
-            name.on_hover_text(format!("Missing masters: {missing}"));
-        }
-        child.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.add_sized([52.0, ROW], egui::Label::new(RichText::new(&self.derived.index[i]).monospace().small()));
-            let ext = plugin.name.rsplit('.').next().unwrap_or_default().to_ascii_lowercase();
-            let badge = match () {
-                () if plugin.header.light || ext == "esl" => Some(("ESL", p.ok)),
-                () if plugin.header.master => Some(("ESM", p.accent)),
-                () => None,
-            };
-            if let Some((text, c)) = badge {
-                ui.label(RichText::new(text).small().strong().color(c));
-            }
-            ui.add(egui::Label::new(RichText::new(&self.derived.origin[i]).small().color(p.text2)).truncate());
-        });
-
-        if response.clicked() {
-            let ctrl = ui.input(|i| i.modifiers.command);
-            if !ctrl {
-                self.selected.clear();
-            }
-            if !self.selected.remove(&key) || !ctrl {
-                self.selected.insert(key.clone());
-            }
-            if let Some(origin) = plugin.origin {
-                ctx.requests.push(Request::Select(origin));
-            }
-        }
-        response.context_menu(|ui| self.menu(ui, ctx, &key, plugin.origin));
-        if response.drag_started() && !selected {
-            self.selected.clear();
-            self.selected.insert(key);
-        }
-        response.dnd_set_drag_payload(i);
-        // Dropped here: the selection goes before this row. `move_to` counts positions in
-        // the list without the moved plugins, so the selected rows above this one are subtracted.
-        if response.dnd_release_payload::<usize>().is_some() {
-            let list = ctx.session.plugins().plugins();
-            let above = list[..i].iter().filter(|p| self.selected.contains(&p.name.to_lowercase())).count();
-            let names = self.selected_names(ctx.session);
-            self.push(ctx, Request::MovePlugins(names, i - above));
-        }
-        if response.dnd_hover_payload::<usize>().is_some() {
-            let y = rect.top();
-            ui.painter().hline(rect.x_range(), y, egui::Stroke::new(2.0, p.accent));
-        }
-    }
 }
 
 impl PluginsPanel {
-    /// MO2's plugin context menu: enable / disable, move, open the origin.
-    fn menu(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>, key: &str, origin: Option<moon_core::ModId>) {
-        if !self.selected.contains(key) {
-            self.selected.clear();
-            self.selected.insert(key.to_owned());
+    /// Order the shown plugin indexes by the header's column.
+    fn sort_rows(&self, session: &Session, shown: &mut [usize], sort: SortBy) {
+        let list = session.plugins().plugins();
+        let flag = |i: usize| u8::from(list[i].header.master) * 2 + u8::from(list[i].header.light);
+        match sort.column {
+            row::NAME => shown.sort_by_cached_key(|&i| list[i].name.to_lowercase()),
+            row::ORIGIN => shown.sort_by_cached_key(|&i| self.derived.origin[i].to_lowercase()),
+            row::FLAGS => shown.sort_by_key(|&i| std::cmp::Reverse(flag(i))),
+            // Disabled plugins have no index: after the enabled ones, in load order.
+            row::INDEX => shown.sort_by_key(|&i| (self.derived.index[i].is_empty(), i)),
+            _ => {}
         }
-        // A copy of the shared reference: the closure below borrows `ctx` mutably.
-        let session = ctx.session;
-        let names = self.selected_names(session);
-        let all: Vec<String> = session.plugins().plugins().iter().map(|p| p.name.clone()).collect();
-        let mut push = |this: &mut Self, ui: &mut Ui, label: &str, request: Request| {
-            if ui.add(egui_glass::MenuItem::new(label)).clicked() {
-                this.push(ctx, request);
-                ui.close();
-            }
-        };
-        push(self, ui, "Enable selected", Request::SetPluginsEnabled(names.clone(), true));
-        push(self, ui, "Disable selected", Request::SetPluginsEnabled(names.clone(), false));
-        ui.separator();
-        push(self, ui, "Enable all", Request::SetPluginsEnabled(all.clone(), true));
-        push(self, ui, "Disable all", Request::SetPluginsEnabled(all, false));
-        ui.separator();
-        ui.menu_button("Send to", |ui| {
-            push(self, ui, "Top", Request::MovePlugins(names.clone(), 0));
-            push(self, ui, "Bottom", Request::MovePlugins(names.clone(), usize::MAX));
-        });
-        ui.separator();
-        if let Some(origin) = origin
-            && let Some(entry) = session.mods().get(origin)
-        {
-            push(self, ui, "Open origin in Explorer", Request::OpenPath(session.mod_dir(&entry.dir_name())));
-            push(self, ui, "Select origin mod", Request::Select(origin));
-        } else {
-            push(self, ui, "Open game data folder", Request::OpenPath(session.instance.target_dir()));
+        if sort.descending {
+            shown.reverse();
         }
     }
 }
@@ -265,10 +178,24 @@ impl Panel for PluginsPanel {
             ui.label(RichText::new("No plugins").color(p.text3));
             return;
         }
+        let mut shown = shown;
+        let sort = *self.sort.get_or_insert(SortBy::new(row::PRIORITY, false));
+        self.sort_rows(ctx.session, &mut shown, sort);
+        let columns = [
+            Column::new("Name", Width::Fill),
+            Column::new("Mod", Width::Share(0.22)),
+            Column::new("Flags", Width::Fixed(34.0)),
+            Column::new("Priority", Width::Fixed(46.0)),
+            Column::new("Index", Width::Fixed(48.0)),
+        ];
+        let mut sort = sort;
+        let (cols, _) = list_header(ui, &columns, &mut sort);
+        self.sort = Some(sort);
+        let can_drag = sort == SortBy::new(row::PRIORITY, false);
         ui.spacing_mut().item_spacing.y = 0.0;
         ScrollArea::vertical().auto_shrink(false).show_rows(ui, ROW, shown.len(), |ui, range| {
             for &i in &shown[range] {
-                self.row(ui, ctx, i, &p);
+                self.row(ui, ctx, i, &cols, can_drag);
             }
         });
     }

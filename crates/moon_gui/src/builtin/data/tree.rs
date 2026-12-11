@@ -45,8 +45,8 @@ pub(super) struct Node {
     /// The winner of a file below: the mod whose copy of the folder is shown on "open".
     pub(super) sample: u32,
     parent: u32,
-    dirs: Vec<u32>,
-    files: Vec<u32>,
+    pub(super) dirs: Vec<u32>,
+    pub(super) files: Vec<u32>,
 }
 
 /// A visible row.
@@ -162,11 +162,24 @@ impl Tree {
     /// Order each folder's children by name ignoring case (folders and files apart: folders
     /// are listed first, as file browsers do).
     fn sort(&mut self) {
+        self.order(false, |_| String::new());
+    }
+
+    /// Order each folder's files by `file_key`, then name; folders by name. `descending`
+    /// reverses both (the header's second click).
+    pub(super) fn order(&mut self, descending: bool, file_key: impl Fn(&Item) -> String) {
         let Self { nodes, items, .. } = self;
         let names: Vec<String> = nodes.iter().map(|n| n.name.to_lowercase()).collect();
         for node in nodes.iter_mut() {
             node.dirs.sort_unstable_by(|&a, &b| names[a as usize].cmp(&names[b as usize]));
-            node.files.sort_by_cached_key(|&i| items[i as usize].name().to_lowercase());
+            node.files.sort_by_cached_key(|&i| {
+                let item = &items[i as usize];
+                (file_key(item), item.name().to_lowercase())
+            });
+            if descending {
+                node.dirs.reverse();
+                node.files.reverse();
+            }
         }
     }
 
@@ -185,60 +198,6 @@ impl Tree {
                     break;
                 }
                 node = self.nodes[node as usize].parent;
-            }
-        }
-    }
-
-    /// The rows to show: the open folders' contents, or the matches as a flat list when
-    /// filtering (opening folders to find matches is slow).
-    pub(super) fn rows(&self, needle: &str, only_conflicts: bool, out: &mut Vec<Row>) {
-        out.clear();
-        if !needle.is_empty() {
-            let matches = self
-                .items
-                .iter()
-                .enumerate()
-                .filter(|(_, i)| (!only_conflicts || !i.hidden.is_empty()) && i.key.contains(needle));
-            out.extend(matches.map(|(item, _)| Row::File { item: item as u32, depth: 0 }));
-            return;
-        }
-        self.walk(0, only_conflicts, out);
-    }
-
-    fn walk(&self, node: u32, only_conflicts: bool, out: &mut Vec<Row>) {
-        let n = &self.nodes[node as usize];
-        for &dir in &n.dirs {
-            let d = &self.nodes[dir as usize];
-            if only_conflicts && d.conflicts == 0 {
-                continue;
-            }
-            out.push(Row::Dir(dir));
-            if d.open {
-                self.walk(dir, only_conflicts, out);
-            }
-        }
-        for &item in &n.files {
-            if !only_conflicts || !self.items[item as usize].hidden.is_empty() {
-                out.push(Row::File { item, depth: n.depth });
-            }
-        }
-    }
-
-    /// Open or close `node` and, with `below`, every folder under it; `open` mirrors it.
-    pub(super) fn set_open(&mut self, node: u32, value: bool, below: bool, open: &mut FxHashSet<Box<str>>) {
-        let mut stack = vec![node];
-        while let Some(at) = stack.pop() {
-            let n = &mut self.nodes[at as usize];
-            if at != 0 {
-                n.open = value;
-                if value {
-                    open.insert(n.key.clone());
-                } else {
-                    open.remove(&n.key);
-                }
-            }
-            if below {
-                stack.extend_from_slice(&self.nodes[at as usize].dirs);
             }
         }
     }

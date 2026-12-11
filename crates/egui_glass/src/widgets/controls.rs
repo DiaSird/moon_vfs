@@ -2,7 +2,7 @@
 //! The thumb and knob are animated so a change reads as motion, not as a jump.
 
 use egui::{
-    Color32, CornerRadius, Frame, Margin, Response, RichText, Role, Sense, Stroke, StrokeKind, TextStyle, Ui, Widget,
+    Color32, CornerRadius, Margin, Response, RichText, Role, Sense, Stroke, StrokeKind, TextStyle, Ui, Widget,
     WidgetInfo, WidgetText, pos2, vec2,
 };
 
@@ -38,9 +38,11 @@ pub fn segmented_with<S: AsRef<str>>(
             )
         })
         .collect();
-    let seg_w = galleys.iter().map(|g| g.size().x).fold(0.0, f32::max) + pad * 2.0;
+    let widest = galleys.iter().map(|g| g.size().x).fold(0.0, f32::max);
     #[expect(clippy::cast_precision_loss, reason = "few segments")]
     let n = labels.len().max(1) as f32;
+    // Tight on room: give up padding before width (the caller may scroll what is left).
+    let seg_w = (widest + pad * 2.0).min(((ui.available_width() - 4.0) / n).max(widest + 8.0));
     let (rect, mut resp) = ui.allocate_exact_size(vec2(seg_w * n + 4.0, h), Sense::click());
     let id = ui.make_persistent_id(id_salt);
     if resp.clicked()
@@ -129,36 +131,43 @@ impl Widget for Switch<'_> {
     }
 }
 
-/// A search field: a magnifier and a frameless text edit on a soft fill.
+/// The field's height in points.
+const SEARCH_H: f32 = 24.0;
+
+/// A search field: a magnifier and a frameless text edit on a soft fill. Laid out by hand
+/// (fixed height, icon and text on the same middle line) rather than by egui's row layout,
+/// which put the text edit's line box (with its own margins) a few points above the icon.
+/// Checked on screenshots: icon, hint and box share the same middle to the pixel.
 pub fn search_field(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> Response {
     let p = Palette::get(ui.ctx());
-    Frame::new()
-        .fill(p.fill2)
-        .corner_radius(7)
-        .inner_margin(Margin::symmetric(8, 3))
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
-                let (r, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
-                let painter = ui.painter();
-                let stroke = Stroke::new(1.4, p.text2);
-                painter.circle_stroke(r.center() - vec2(1.0, 1.0), 4.2, stroke);
-                painter.line_segment([r.center() + vec2(2.0, 2.0), r.center() + vec2(5.5, 5.5)], stroke);
-                let resp = ui.add(
-                    egui::TextEdit::singleline(text)
-                        .frame(egui::Frame::NONE)
-                        // Text sits on its baseline; without descenders ("Filter") it looks
-                        // high when centered on the line box, so it is set a little lower.
-                        .margin(Margin { left: 0, right: 0, top: 3, bottom: 1 })
-                        .hint_text(RichText::new(hint).color(p.text3))
-                        .desired_width(width - 40.0),
-                );
-                if !text.is_empty() && ui.add(Button::new("✕").ghost().small()).clicked() {
-                    text.clear();
-                }
-                resp
-            })
-            .inner
-        })
-        .inner
+    let (rect, _) = ui.allocate_exact_size(vec2(width.max(60.0), SEARCH_H), Sense::hover());
+    ui.painter().rect_filled(rect, 7.0, p.fill2);
+    let mid = rect.center().y;
+    // Magnifier: a ring and a handle.
+    let c = egui::pos2(rect.left() + 13.0, mid - 1.0);
+    let stroke = Stroke::new(1.4, p.text2);
+    ui.painter().circle_stroke(c, 4.2, stroke);
+    ui.painter().line_segment([c + vec2(3.0, 3.0), c + vec2(6.5, 6.5)], stroke);
+
+    let row = ui.text_style_height(&egui::TextStyle::Body);
+    let clear_w = if text.is_empty() { 0.0 } else { 22.0 };
+    let left = rect.left() + 26.0;
+    let right = rect.right() - 6.0 - clear_w;
+    let top = mid - row / 2.0;
+    let place = egui::Rect::from_min_max(egui::pos2(left, top), egui::pos2(right.max(left), top + row));
+    let resp = ui.put(
+        place,
+        egui::TextEdit::singleline(text)
+            .frame(egui::Frame::NONE)
+            .margin(Margin::ZERO)
+            .hint_text(RichText::new(hint).color(p.text3))
+            .desired_width(place.width()),
+    );
+    if clear_w > 0.0 {
+        let at = egui::Rect::from_center_size(egui::pos2(rect.right() - 6.0 - clear_w / 2.0, mid), vec2(20.0, 20.0));
+        if ui.put(at, Button::new("✕").ghost().small()).clicked() {
+            text.clear();
+        }
+    }
+    resp
 }

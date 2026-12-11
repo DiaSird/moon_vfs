@@ -1,7 +1,7 @@
 //! The right pane, as in MO2: the program to start and the Run button on top, then tabs
 //! contributed by plugins (the built-in ones included).
 
-use egui::{Margin, RichText, vec2};
+use egui::{Margin, RichText, ScrollArea, vec2};
 use egui_glass::{Button, Palette, widgets};
 use moon_plugin::PanelCtx;
 
@@ -41,7 +41,9 @@ impl App {
                     let title = exes.get(index).filter(|e| !e.hidden).map_or("No program", |e| e.title.as_str());
                     // A button and a popup list rather than a combo box: icons per entry, a
                     // bounded height, and the same menu style as everywhere else.
-                    let width = (ui.available_width() - 150.0).max(120.0);
+                    // Run and the shortcut button take about 150 points; the picker gets the
+                    // rest, so the row never needs more than the pane's width.
+                    let width = (ui.available_width() - 150.0).max(60.0);
                     let picker = Button::new(RichText::new(format!("{title}  ▾")).strong())
                         .icon(image, vec2(20.0, 20.0))
                         .min_size(vec2(width, 30.0));
@@ -114,7 +116,15 @@ impl App {
                 let titles: Vec<&str> = shown.iter().map(|&i| panels[i].title()).collect();
                 let current = shown.iter().position(|&i| panels[i].id() == self.settings.side_tab).unwrap_or(0);
                 let mut at = current;
-                widgets::segmented(ui, "side_tab", &mut at, &titles, true);
+                // Segments are as wide as the widest title: with many tabs (plugins add
+                // them) the bar scrolls rather than pushing the pane wider than the user set.
+                ScrollArea::horizontal()
+                    .id_salt("side_tabs")
+                    // A floating bar would cover the tabs; drag or shift+wheel scrolls.
+                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                    .show(ui, |ui| {
+                        widgets::segmented(ui, "side_tab", &mut at, &titles, true);
+                    });
                 if at != current {
                     panels[shown[at]].id().clone_into(&mut self.settings.side_tab);
                     self.actions.push(Action::SaveSettings);
@@ -122,13 +132,18 @@ impl App {
                 let tab = shown.get(at).copied().unwrap_or(first);
                 ui.add_space(6.0);
                 let mut requests = Vec::new();
-                ui.allocate_ui(vec2(ui.available_width(), ui.available_height()), |ui| {
+                // A panel wider than the pane scrolls sideways; letting it widen the pane
+                // undid every resize the user made.
+                ScrollArea::horizontal().id_salt(("side_body", tab)).auto_shrink(false).show(ui, |ui| {
                     let mut ctx = PanelCtx {
                         session,
                         selection: self.selection.ids(),
                         generation: self.rows.generation(),
                         requests: &mut requests,
                     };
+                    // A hair narrower than the view: content exactly as wide as the view
+                    // still showed the bar (fractional widths round up).
+                    ui.set_max_width((ui.available_width() - 1.0).floor());
                     panels[tab].ui(ui, &mut ctx);
                 });
                 self.pending_requests = requests;

@@ -6,8 +6,12 @@
 
 use std::path::{Path, PathBuf};
 
-use egui::{RichText, ScrollArea, Ui};
-use egui_glass::{Button, Palette};
+use egui::{Align2, Rect, RichText, ScrollArea, Sense, TextStyle, Ui, pos2, vec2};
+use egui_glass::{
+    Button, MenuItem, Palette,
+    widgets::{Column, SortBy, Width, list_header},
+};
+use moon_i18n::t;
 use moon_plugin::{Panel, PanelCtx, Request};
 use rustc_hash::FxHashSet;
 
@@ -27,7 +31,13 @@ pub(super) struct DownloadsPanel {
     key: Option<(PathBuf, u64)>,
     list: Vec<Download>,
     filter: String,
+    sort: SortBy,
 }
+
+/// Header columns.
+const NAME: usize = 0;
+const SIZE: usize = 1;
+const STATUS: usize = 2;
 
 impl DownloadsPanel {
     fn refresh(&mut self, dir: &Path, ctx: &PanelCtx<'_>) {
@@ -102,23 +112,66 @@ impl Panel for DownloadsPanel {
             return;
         }
         let needle = self.filter.to_lowercase();
-        let shown: Vec<&Download> =
+        let mut shown: Vec<&Download> =
             self.list.iter().filter(|d| needle.is_empty() || d.name.to_lowercase().contains(&needle)).collect();
+        let columns = [
+            Column::new("Name", Width::Fill),
+            Column::new("Size", Width::Fixed(64.0)),
+            Column::new("Status", Width::Fixed(78.0)),
+        ];
+        let (cols, _) = list_header(ui, &columns, &mut self.sort);
+        match self.sort.column {
+            SIZE => shown.sort_by_key(|d| d.size),
+            STATUS => shown.sort_by_key(|d| d.installed),
+            _ => {} // read sorted by name
+        }
+        if self.sort.descending {
+            shown.reverse();
+        }
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let mut reread = false;
         ScrollArea::vertical().auto_shrink(false).show_rows(ui, ROW, shown.len(), |ui, range| {
             for d in &shown[range] {
-                ui.horizontal(|ui| {
-                    ui.set_height(ROW);
-                    let label = if d.installed { "Reinstall" } else { "Install" };
-                    let button =
-                        if d.installed { Button::new(label).small().ghost() } else { Button::new(label).small() };
-                    if ui.add(button).clicked() {
-                        ctx.requests.push(Request::Install(d.path.clone()));
+                let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
+                if response.hovered() {
+                    ui.painter().rect_filled(rect, 4.0, p.fill2);
+                }
+                let cell = |c: usize| Rect::from_x_y_ranges(cols[c], rect.y_range());
+                let color = if d.installed { p.text3 } else { p.text };
+                let body = TextStyle::Body.resolve(ui.style());
+                let mut job = egui::text::LayoutJob::simple_singleline(d.name.clone(), body, color);
+                job.wrap = egui::text::TextWrapping::truncate_at_width(cell(NAME).width());
+                let galley = ui.painter().layout_job(job);
+                ui.painter().galley(pos2(cell(NAME).left(), rect.center().y - galley.size().y / 2.0), galley, color);
+                let size = format!("{:.1} MB", d.size as f64 / 1_048_576.0);
+                let small = TextStyle::Small.resolve(ui.style());
+                ui.painter().text(cell(SIZE).right_center(), Align2::RIGHT_CENTER, size, small, p.text3);
+                let label = if d.installed { "Reinstall" } else { "Install" };
+                let button = if d.installed { Button::new(label).small().ghost() } else { Button::new(label).small() };
+                if ui.put(cell(STATUS).shrink2(vec2(0.0, 2.0)), button).clicked() || response.double_clicked() {
+                    ctx.requests.push(Request::Install(d.path.clone()));
+                }
+                let response = response.on_hover_text(&d.name);
+                response.context_menu(|ui| {
+                    let mut item = |ui: &mut Ui, label: &str, request: Request| {
+                        if ui.add(MenuItem::new(label)).clicked() {
+                            ctx.requests.push(request);
+                            ui.close();
+                        }
+                    };
+                    item(ui, label, Request::Install(d.path.clone()));
+                    item(ui, t("tree.reveal"), Request::Reveal(d.path.clone()));
+                    ui.separator();
+                    if ui.add(MenuItem::new(t("saves.delete")).danger()).clicked() {
+                        ctx.requests.push(Request::Trash(vec![d.path.clone()]));
+                        reread = true;
+                        ui.close();
                     }
-                    let color = if d.installed { p.text3 } else { p.text };
-                    ui.label(RichText::new(format!("{:.1} MB", d.size as f64 / 1_048_576.0)).small().color(p.text3));
-                    ui.add(egui::Label::new(RichText::new(&d.name).color(color)).truncate());
                 });
             }
         });
+        if reread {
+            self.key = None; // the trashed archive goes from the list next frame
+        }
     }
 }

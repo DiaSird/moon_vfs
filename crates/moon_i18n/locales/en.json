@@ -70,6 +70,8 @@
   },
   "saves": {
     "title": "Saves",
+    "character": "Character",
+    "date": "Date",
     "level": "Level",
     "delete": "Move to recycle bin",
     "refresh": "Refresh",

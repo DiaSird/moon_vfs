@@ -10,12 +10,19 @@ use std::{
     time::SystemTime,
 };
 
-use egui::{Align2, FontId, RichText, ScrollArea, Sense, TextureHandle, Ui, vec2};
-use egui_glass::{Button, MenuItem, Palette};
+use egui::{Align2, FontId, Rangef, RichText, ScrollArea, Sense, TextureHandle, Ui, vec2};
+use egui_glass::{
+    Button, MenuItem, Palette,
+    widgets::{Column, SortBy, Width, list_header},
+};
 use moon_i18n::t;
 use moon_plugin::{Panel, PanelCtx, Request};
 
 const ROW: f32 = 34.0;
+/// Header columns.
+const CHARACTER: usize = 0;
+const LEVEL: usize = 1;
+const DATE: usize = 2;
 
 #[derive(Debug)]
 struct Save {
@@ -34,6 +41,8 @@ pub(super) struct SavesPanel {
     dir: Option<PathBuf>,
     saves: Vec<Save>,
     filter: String,
+    /// `None` until first shown: newest first.
+    sort: Option<SortBy>,
     /// The screenshot of the last hovered save.
     shot: Option<(PathBuf, Option<TextureHandle>)>,
 }
@@ -80,20 +89,18 @@ impl SavesPanel {
         self.shot.as_ref().and_then(|(_, t)| t.clone())
     }
 
-    fn row(&mut self, ui: &mut Ui, at: usize, ctx: &mut PanelCtx<'_>, p: &Palette) {
+    fn row(&mut self, ui: &mut Ui, at: usize, ctx: &mut PanelCtx<'_>, cols: &[Rangef], p: &Palette) {
         let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
         if response.hovered() {
             ui.painter().rect_filled(rect, 5.0, p.fill2);
         }
         let save = &self.saves[at];
         let (title, sub) = match &save.header {
-            Some(h) => {
-                (format!("{} · {} {}", h.player, t("saves.level"), h.level), format!("{} · {}", h.location, save.name))
-            }
+            Some(h) => (h.player.clone(), format!("{} · {}", h.location, save.name)),
             None => (save.name.clone(), String::new()),
         };
-        let painter = ui.painter_at(rect);
-        let left = rect.left() + 8.0;
+        let painter = ui.painter_at(rect.with_max_x(cols[CHARACTER].max));
+        let left = cols[CHARACTER].min;
         painter.text(
             egui::pos2(left, rect.top() + 10.0),
             Align2::LEFT_CENTER,
@@ -108,8 +115,13 @@ impl SavesPanel {
             FontId::proportional(11.0),
             p.text3,
         );
+        let painter = ui.painter();
+        if let Some(h) = &save.header {
+            let at = egui::pos2(cols[LEVEL].max, rect.center().y);
+            painter.text(at, Align2::RIGHT_CENTER, h.level.to_string(), FontId::proportional(12.0), p.text2);
+        }
         painter.text(
-            egui::pos2(rect.right() - 8.0, rect.top() + 10.0),
+            egui::pos2(cols[DATE].max, rect.center().y),
             Align2::RIGHT_CENTER,
             moon_core::utc_label(save.modified),
             FontId::proportional(11.0),
@@ -181,7 +193,7 @@ impl Panel for SavesPanel {
             return;
         }
         let needle = self.filter.trim().to_lowercase();
-        let shown: Vec<usize> = (0..self.saves.len())
+        let mut shown: Vec<usize> = (0..self.saves.len())
             .filter(|&i| {
                 let s = &self.saves[i];
                 needle.is_empty()
@@ -191,10 +203,30 @@ impl Panel for SavesPanel {
                     })
             })
             .collect();
+        let mut sort = self.sort.unwrap_or(SortBy::new(DATE, true));
+        let columns = [
+            Column::new(t("saves.character"), Width::Fill),
+            Column::new(t("saves.level"), Width::Fixed(40.0)),
+            Column::new(t("saves.date"), Width::Fixed(150.0)),
+        ];
+        let (cols, _) = list_header(ui, &columns, &mut sort);
+        self.sort = Some(sort);
+        let saves = &self.saves;
+        let player = |i: usize| {
+            saves[i].header.as_ref().map_or_else(|| saves[i].name.to_lowercase(), |h| h.player.to_lowercase())
+        };
+        match sort.column {
+            CHARACTER => shown.sort_by_cached_key(|&i| player(i)),
+            LEVEL => shown.sort_by_key(|&i| saves[i].header.as_ref().map_or(0, |h| h.level)),
+            _ => shown.sort_by_key(|&i| saves[i].modified),
+        }
+        if sort.descending {
+            shown.reverse();
+        }
         ui.spacing_mut().item_spacing.y = 0.0;
         ScrollArea::vertical().auto_shrink(false).show_rows(ui, ROW, shown.len(), |ui, range| {
             for &at in &shown[range] {
-                self.row(ui, at, ctx, &p);
+                self.row(ui, at, ctx, &cols, &p);
             }
         });
     }

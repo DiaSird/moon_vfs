@@ -6,16 +6,20 @@
 //! rows when a folder opens or the filter changes, and rows are painted directly instead of
 //! through nested layouts.
 
+mod rows;
 mod tree;
 
 use std::{path::PathBuf, sync::Arc};
 
 use egui::{
-    Align2, FontId, Galley, Rect, RichText, ScrollArea, Sense, TextStyle, Ui, pos2,
+    Align2, FontId, Galley, Rangef, Rect, RichText, ScrollArea, Sense, TextStyle, Ui, pos2,
     text::{LayoutJob, TextWrapping},
     vec2,
 };
-use egui_glass::{Button, Palette, Switch};
+use egui_glass::{
+    Button, Palette, Switch,
+    widgets::{Column, SortBy, Width, list_header},
+};
 use moon_core::Session;
 use moon_i18n::{t, tf};
 use moon_plugin::{Panel, PanelCtx, Request};
@@ -28,6 +32,9 @@ const INDENT: f32 = 16.0;
 /// The origin column never takes more than this share of the row: long mod names are
 /// elided instead of running over the file name.
 const ORIGIN_SHARE: f32 = 0.4;
+/// The header's columns: name, and the mod that provides the file.
+const NAME: usize = 0;
+const ORIGIN: usize = 1;
 
 #[derive(Debug, Default)]
 pub(super) struct DataPanel {
@@ -39,6 +46,7 @@ pub(super) struct DataPanel {
     open: FxHashSet<Box<str>>,
     filter: String,
     only_conflicts: bool,
+    sort: SortBy,
     /// The rows must be rebuilt (folder toggled, filter changed).
     dirty: bool,
 }
@@ -100,19 +108,19 @@ impl DataPanel {
                 *fold = Some(Fold::All(false));
             }
             self.dirty |= ui.add(Switch::new(&mut self.only_conflicts, t("tree.only_conflicts"))).changed();
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let n = session.overlay().len().to_string();
-                ui.label(RichText::new(tf("tree.files", &[("n", &n)])).small());
-            });
         });
         // The clear button empties the text without a `changed` response: compare lengths.
+        let n = session.overlay().len().to_string();
+        let hint = format!("{} ({})", t("tree.filter"), tf("tree.files", &[("n", &n)]));
         let before = self.filter.len();
         let edited =
-            egui_glass::widgets::search_field(ui, &mut self.filter, t("tree.filter"), ui.available_width()).changed();
+            // The file count lives in the hint: the tool bar has no room left in a narrow pane.
+            egui_glass::widgets::search_field(ui, &mut self.filter, &hint, ui.available_width()).changed();
         self.dirty |= edited || self.filter.len() != before;
     }
 
-    fn dir_row(&self, ui: &mut Ui, ctx: &mut PanelCtx<'_>, node: u32, p: &Palette, fold: &mut Option<Fold>) {
+    fn dir_row(&self, ui: &mut Ui, ctx: &mut PanelCtx<'_>, node: u32, cols: &[Rangef], fold: &mut Option<Fold>) {
+        let p = &Palette::get(ui.ctx());
         let n = &self.tree.nodes[node as usize];
         let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
         if response.hovered() {
@@ -122,7 +130,7 @@ impl DataPanel {
         let arrow = if n.open { "⏷" } else { "⏵" };
         let font = TextStyle::Body.resolve(ui.style());
         ui.painter().text(pos2(x, rect.center().y), Align2::LEFT_CENTER, arrow, font.clone(), p.text3);
-        let mut right = rect.right() - 6.0;
+        let mut right = cols[NAME].max;
         if n.conflicts > 0 {
             let small = TextStyle::Small.resolve(ui.style());
             let count = ui.painter().layout_no_wrap(n.conflicts.to_string(), small, p.warn);
@@ -165,9 +173,10 @@ impl DataPanel {
         ui: &mut Ui,
         ctx: &mut PanelCtx<'_>,
         (item, depth): (u32, u16),
-        p: &Palette,
+        cols: &[Rangef],
         fold: &mut Option<Fold>,
     ) {
+        let p = &Palette::get(ui.ctx());
         let session = ctx.session;
         let it = &self.tree.items[item as usize];
         let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
@@ -177,11 +186,10 @@ impl DataPanel {
         let x = rect.left() + f32::from(depth) * INDENT + 20.0;
         let small = TextStyle::Small.resolve(ui.style());
         let mid = rect.center().y;
-        // Right to left: origin mod (elided), then the loser count, then the name in the rest.
-        let mut right = rect.right() - 6.0;
-        let origin = elided(ui, layer_name(session, it.winner), small.clone(), p.text3, rect.width() * ORIGIN_SHARE);
-        right -= origin.size().x;
-        ui.painter().galley(pos2(right, mid - origin.size().y / 2.0), origin, p.text3);
+        // The origin in its column; the name column ends with the loser count.
+        let origin = elided(ui, layer_name(session, it.winner), small.clone(), p.text3, cols[ORIGIN].span());
+        ui.painter().galley(pos2(cols[ORIGIN].min, mid - origin.size().y / 2.0), origin, p.text3);
+        let mut right = cols[NAME].max;
         if !it.hidden.is_empty() {
             let count = ui.painter().layout_no_wrap(format!("+{}", it.hidden.len()), small, p.warn);
             right -= count.size().x + 8.0;
@@ -229,6 +237,15 @@ impl DataPanel {
         }
     }
 
+    /// Re-sort the tree by the header's column.
+    fn order(&mut self, session: &Session) {
+        let by_mod = self.sort.column == ORIGIN;
+        self.tree.order(self.sort.descending, |item| {
+            if by_mod { layer_name(session, item.winner).to_lowercase() } else { String::new() }
+        });
+        self.dirty = true;
+    }
+
     fn apply(&mut self, fold: Fold) {
         let (node, value, below) = match fold {
             Fold::Toggle(node) => (node, !self.tree.nodes[node as usize].open, false),
@@ -257,10 +274,18 @@ impl Panel for DataPanel {
                 self.tree = Tree::build(ctx.session, &self.open);
             }
             self.key = Some(ctx.generation);
+            if self.sort != SortBy::default() {
+                self.order(ctx.session);
+            }
             self.dirty = true;
         }
         let mut fold = None;
         self.toolbar(ui, ctx.session, &mut fold);
+        let columns = [Column::new("Name", Width::Fill), Column::new("Mod", Width::Share(ORIGIN_SHARE))];
+        let (cols, sorted) = list_header(ui, &columns, &mut self.sort);
+        if sorted {
+            self.order(ctx.session);
+        }
         if let Some(fold) = fold.take() {
             self.apply(fold);
         }
@@ -277,8 +302,8 @@ impl Panel for DataPanel {
         ScrollArea::vertical().auto_shrink(false).show_rows(ui, ROW, self.rows.len(), |ui, range| {
             for &row in &self.rows[range] {
                 match row {
-                    Row::Dir(node) => self.dir_row(ui, ctx, node, &p, &mut fold),
-                    Row::File { item, depth } => self.file_row(ui, ctx, (item, depth), &p, &mut fold),
+                    Row::Dir(node) => self.dir_row(ui, ctx, node, &cols, &mut fold),
+                    Row::File { item, depth } => self.file_row(ui, ctx, (item, depth), &cols, &mut fold),
                 }
             }
         });
