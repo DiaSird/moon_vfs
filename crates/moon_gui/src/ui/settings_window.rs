@@ -10,13 +10,14 @@ use crate::{
     ui::paths_form::PathsForm,
 };
 
-/// The tabs, in MO2's order (its Nexus, Plugins and Diagnostics tabs come later).
+/// The tabs, in MO2's order (its Plugins and Diagnostics tabs come later).
 pub(crate) mod tab {
     pub(crate) const GENERAL: usize = 0;
     pub(crate) const THEME: usize = 1;
     pub(crate) const PATHS: usize = 2;
-    pub(crate) const WORKAROUNDS: usize = 3;
-    pub(super) const TITLES: [&str; 4] = ["General", "Theme", "Paths", "Workarounds"];
+    pub(crate) const NEXUS: usize = 3;
+    pub(crate) const WORKAROUNDS: usize = 4;
+    pub(super) const TITLES: [&str; 5] = ["General", "Theme", "Paths", "Nexus", "Workarounds"];
 }
 
 impl App {
@@ -52,6 +53,7 @@ impl App {
                     tab::GENERAL => general(ui, &mut self.settings, &self.language_names),
                     tab::THEME => look(ui, &mut self.settings, &self.theme_names),
                     tab::PATHS => apply_paths = self.paths_tab(ui),
+                    tab::NEXUS => self.nexus_tab(ui),
                     tab::WORKAROUNDS => launch(ui, &mut self.settings),
                     _ => {}
                 }

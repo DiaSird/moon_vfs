@@ -27,6 +27,24 @@ pub(crate) enum Done {
     },
     /// LOOT sorted the load order: the plugin names in their new order, or the error.
     Sorted(Result<Vec<String>, String>),
+    Nexus(NexusLogin),
+}
+
+impl Done {
+    /// Network work in the background: it must not hold back Run (busy jobs do), or a slow
+    /// connection at start would keep the game from launching for half a minute.
+    const fn is_quiet(&self) -> bool {
+        matches!(self, Self::Nexus(_))
+    }
+}
+
+/// The end of a Nexus login.
+#[derive(Debug)]
+pub(crate) struct NexusLogin {
+    /// The key was typed in Settings (not the saved one read at start).
+    pub typed: bool,
+    /// The client and its user; `None`: no key saved.
+    pub result: Result<Option<(moon_nexus::Client, moon_nexus::User)>, String>,
 }
 
 /// What a launch needs; built on the UI thread from the current session.
@@ -94,20 +112,28 @@ impl Jobs {
     /// Results that arrived since the last frame.
     pub(crate) fn poll(&mut self) -> Vec<Done> {
         let done: Vec<Done> = self.rx.try_iter().collect();
-        self.running -= done.len().min(self.running);
+        let counted = done.iter().filter(|d| !d.is_quiet()).count();
+        self.running -= counted.min(self.running);
         done
     }
 
     fn spawn(&mut self, name: &str, work: impl FnOnce() -> Done + Send + 'static) {
-        let (tx, ctx) = (self.tx.clone(), self.ctx.clone());
         self.running += 1;
-        let spawned = std::thread::Builder::new().name(name.to_owned()).spawn(move || {
-            let _ = tx.send(work());
-            ctx.request_repaint();
-        });
-        if spawned.is_err() {
+        if !self.spawn_quiet(name, work) {
             self.running -= 1;
         }
+    }
+
+    /// A job that does not count as busy (see [`Done::is_quiet`]); whether it started.
+    fn spawn_quiet(&self, name: &str, work: impl FnOnce() -> Done + Send + 'static) -> bool {
+        let (tx, ctx) = (self.tx.clone(), self.ctx.clone());
+        std::thread::Builder::new()
+            .name(name.to_owned())
+            .spawn(move || {
+                let _ = tx.send(work());
+                ctx.request_repaint();
+            })
+            .is_ok()
     }
 
     /// Install a mod from an archive: extraction can take minutes for large texture packs.
@@ -130,6 +156,31 @@ impl Jobs {
     /// Sort the load order with LOOT: it reads every plugin whole, seconds for a big list.
     pub(crate) fn loot_sort(&mut self, request: moon_loot::Request) {
         self.spawn("loot", move || Done::Sorted(moon_loot::sort(&request).map_err(|e| e.to_string())));
+    }
+
+    /// Log in to Nexus: with a typed key (saved in the credential store once it works), or
+    /// the saved one. Reading the store can block on a locked keyring, hence the thread.
+    /// Whether it started.
+    pub(crate) fn nexus_login(&self, typed: Option<String>) -> bool {
+        self.spawn_quiet("nexus", move || {
+            let is_typed = typed.is_some();
+            let result = (|| {
+                let key = match typed {
+                    Some(key) => key,
+                    None => match moon_nexus::key::load().map_err(|e| e.to_string())? {
+                        Some(key) => key,
+                        None => return Ok(None),
+                    },
+                };
+                let client = crate::app::nexus::client(&key);
+                let user = client.validate().map_err(|e| e.to_string())?;
+                if is_typed {
+                    moon_nexus::key::save(&key).map_err(|e| format!("the key works but was not saved: {e}"))?;
+                }
+                Ok(Some((client, user)))
+            })();
+            Done::Nexus(NexusLogin { typed: is_typed, result })
+        })
     }
 
     /// Open a profile: scanning every mod is the slow part (parallel inside).

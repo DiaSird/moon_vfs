@@ -12,6 +12,7 @@ mod menu;
 pub(crate) mod mod_info;
 mod mod_pane;
 pub(crate) mod new_game;
+mod nexus_tab;
 pub(crate) mod paths_form;
 mod profiles_dialog;
 pub(crate) mod settings_window;

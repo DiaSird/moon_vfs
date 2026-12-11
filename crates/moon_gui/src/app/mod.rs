@@ -11,6 +11,7 @@ mod display;
 mod loot;
 pub(crate) use self::display::LOCALES_DIR;
 mod manage;
+pub(crate) mod nexus;
 pub(crate) mod reveal;
 pub(crate) mod shortcut;
 
@@ -64,6 +65,8 @@ pub(crate) struct App {
     pub status: Option<Status>,
     /// A LOOT sort is running: its button waits.
     pub sorting: bool,
+    /// The Nexus Mods account.
+    pub nexus: nexus::Nexus,
     pub new_game: Option<NewGame>,
     pub show_settings: bool,
     /// The mod information window, when open.
@@ -126,6 +129,7 @@ impl App {
             drag: None,
             status: None,
             sorting: false,
+            nexus: nexus::Nexus::default(),
             new_game: None,
             show_settings: false,
             executables: None,
@@ -149,6 +153,7 @@ impl App {
         if let Some(name) = startup.instance.or_else(|| app.settings.last_instance.clone()) {
             app.actions.push(Action::OpenInstance(name));
         }
+        app.nexus_resume();
         app
     }
 

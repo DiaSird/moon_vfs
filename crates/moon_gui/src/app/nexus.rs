@@ -1,0 +1,81 @@
+//! The Nexus Mods account: the API key read from the OS credential store at start, checked
+//! on a job thread, and the user it belongs to. Only that state lives here; the key itself
+//! never goes to the settings database (see `moon_nexus::key`).
+
+use moon_nexus::{Client, User};
+
+use super::App;
+use crate::jobs::NexusLogin;
+
+/// The program's name and version, sent to Nexus with every request.
+const APP_NAME: &str = "moon_vfs";
+const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// The account state shown in Settings → Nexus.
+#[derive(Debug, Default)]
+pub(crate) struct Nexus {
+    /// A client with a key that worked; `None`: not logged in.
+    pub client: Option<Client>,
+    pub user: Option<User>,
+    /// The key being typed in Settings.
+    pub key_input: String,
+    /// A key is being checked.
+    pub checking: bool,
+    /// Why the last login failed.
+    pub error: Option<String>,
+}
+
+pub(crate) fn client(key: &str) -> Client {
+    Client::new(key, APP_NAME, APP_VERSION)
+}
+
+impl App {
+    /// Log in with the saved key, if there is one: at start, so the account is ready.
+    pub(super) fn nexus_resume(&mut self) {
+        self.nexus.checking = self.jobs.nexus_login(None);
+    }
+
+    /// Check a pasted key; saved only if Nexus accepts it.
+    pub(crate) fn nexus_connect(&mut self) {
+        let key = self.nexus.key_input.trim().to_owned();
+        if key.is_empty() || self.nexus.checking {
+            return;
+        }
+        self.nexus.error = None;
+        self.nexus.checking = self.jobs.nexus_login(Some(key));
+    }
+
+    /// Forget the key here and in the credential store.
+    pub(crate) fn nexus_logout(&mut self) {
+        self.nexus.client = None;
+        self.nexus.user = None;
+        if let Err(e) = moon_nexus::key::delete() {
+            self.error(format!("Nexus: could not remove the saved key: {e}"));
+        }
+    }
+
+    pub(super) fn nexus_done(&mut self, login: NexusLogin) {
+        self.nexus.checking = false;
+        match login.result {
+            Ok(Some((client, user))) => {
+                if login.typed {
+                    self.nexus.key_input.clear();
+                    self.info(format!("Nexus: logged in as {}", user.name));
+                }
+                self.nexus.client = Some(client);
+                self.nexus.user = Some(user);
+                self.nexus.error = None;
+            }
+            // No saved key: nothing to say.
+            Ok(None) => {}
+            Err(e) => {
+                // A failed start-up login is shown in the tab, not as an alarm: offline
+                // starts are normal.
+                if login.typed {
+                    self.error(format!("Nexus: {e}"));
+                }
+                self.nexus.error = Some(e);
+            }
+        }
+    }
+}

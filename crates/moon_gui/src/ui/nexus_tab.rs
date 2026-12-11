@@ -1,0 +1,130 @@
+//! Settings → Nexus, laid out as MO2's tab: the account and the requests left side by side,
+//! then the connection. Logging in is by personal API key only: MO2's browser login needs an
+//! application registered with Nexus.
+
+use egui::{Grid, RichText, TextEdit, Ui};
+use egui_glass::{Button, Palette, widgets};
+use moon_nexus::RateLimit;
+
+use crate::app::App;
+
+/// Where a user makes or copies the key.
+const KEYS_PAGE: &str = "https://www.nexusmods.com/settings/api-keys";
+
+impl App {
+    pub(super) fn nexus_tab(&mut self, ui: &mut Ui) {
+        let p = Palette::get(ui.ctx());
+        let limit = self.nexus.client.as_ref().map(moon_nexus::Client::rate_limit).unwrap_or_default();
+        ui.columns(2, |cols| {
+            widgets::section_label(&mut cols[0], "NEXUS ACCOUNT");
+            widgets::card(&mut cols[0], |ui| account(ui, &p, self.nexus.user.as_ref()));
+            widgets::section_label(&mut cols[1], "STATISTICS");
+            widgets::card(&mut cols[1], |ui| statistics(ui, limit));
+        });
+        widgets::section_label(ui, "CONNECTION");
+        widgets::card(ui, |ui| self.connection(ui, &p));
+    }
+
+    fn connection(&mut self, ui: &mut Ui, p: &Palette) {
+        if self.nexus.user.is_some() {
+            let mut logout = false;
+            ui.horizontal(|ui| {
+                widgets::dot(ui, p.ok, false);
+                ui.label("Connected.");
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    logout = ui.add(Button::new("Disconnect from Nexus").small()).clicked();
+                });
+            });
+            note(ui, p, "The key is kept in the system's credential store; disconnecting removes it.");
+            if logout {
+                self.nexus_logout();
+            }
+            return;
+        }
+        note(
+            ui,
+            p,
+            "Paste your personal API key. It is kept in the system's credential store \
+             (Credential Manager, Keychain, Secret Service), not in moon_vfs' files.",
+        );
+        ui.add_space(4.0);
+        let mut connect = false;
+        ui.horizontal(|ui| {
+            let edit = TextEdit::singleline(&mut self.nexus.key_input)
+                .password(true)
+                .hint_text("API key")
+                .desired_width((ui.available_width() - 190.0).max(120.0));
+            let response = ui.add_enabled(!self.nexus.checking, edit);
+            connect = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let ready = !self.nexus.checking && !self.nexus.key_input.trim().is_empty();
+            connect |= ui.add_enabled(ready, Button::new("Connect").small().primary()).clicked();
+            if ui.add(Button::new("Get a key…").small().ghost()).on_hover_text(KEYS_PAGE).clicked() {
+                let _ = open::that_detached(KEYS_PAGE);
+            }
+        });
+        if self.nexus.checking {
+            ui.horizontal(|ui| {
+                ui.add(egui::Spinner::new().size(12.0));
+                ui.label(RichText::new("Checking the key…").size(11.5).color(p.text2));
+            });
+        } else if let Some(error) = &self.nexus.error {
+            ui.label(RichText::new(error).size(11.5).color(p.danger));
+        }
+        if connect {
+            self.nexus_connect();
+        }
+    }
+}
+
+fn account(ui: &mut Ui, p: &Palette, user: Option<&moon_nexus::User>) {
+    Grid::new("nexus_account").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
+        let dash = || "—".to_owned();
+        ui.label(RichText::new("User ID").color(p.text2));
+        ui.label(user.map_or_else(dash, |u| u.user_id.to_string()));
+        ui.end_row();
+        ui.label(RichText::new("Name").color(p.text2));
+        ui.label(user.map_or_else(dash, |u| u.name.clone()));
+        ui.end_row();
+        ui.label(RichText::new("Account").color(p.text2));
+        match user {
+            Some(u) => {
+                let (tier, color) = if u.is_premium {
+                    ("Premium", p.warn)
+                } else if u.is_supporter {
+                    ("Supporter", p.accent)
+                } else {
+                    ("Free", p.text3)
+                };
+                widgets::badge(ui, tier, color);
+            }
+            None => {
+                ui.label(RichText::new("Not connected").color(p.text3));
+            }
+        }
+        ui.end_row();
+    });
+}
+
+fn statistics(ui: &mut Ui, limit: RateLimit) {
+    let p = Palette::get(ui.ctx());
+    let shown = |left: Option<u32>, max: Option<u32>| match (left, max) {
+        (Some(left), Some(max)) => format!("{left}/{max}"),
+        (Some(left), None) => left.to_string(),
+        _ => "—".to_owned(),
+    };
+    Grid::new("nexus_stats").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
+        ui.label(RichText::new("Daily requests").color(p.text2));
+        ui.label(shown(limit.daily, limit.daily_limit));
+        ui.end_row();
+        ui.label(RichText::new("Hourly requests").color(p.text2));
+        ui.label(shown(limit.hourly, limit.hourly_limit));
+        ui.end_row();
+        // The same height as the account card beside it.
+        ui.label("");
+        ui.end_row();
+    });
+}
+
+fn note(ui: &mut Ui, p: &Palette, text: &str) {
+    ui.label(RichText::new(text).size(11.5).color(p.text3));
+}

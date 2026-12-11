@@ -138,7 +138,8 @@ pub fn parse_ini(text: &str) -> Option<GameDef> {
         .iter()
         .filter_map(|&key| {
             let raw = ini.get("DEFAULT", key)?;
-            let value = if matches!(key, "GameSteamId" | "GameNexusId") { Value::Ints(ints(&raw)) } else { Value::Str(raw) };
+            let value =
+                if matches!(key, "GameSteamId" | "GameNexusId") { Value::Ints(ints(&raw)) } else { Value::Str(raw) };
             Some((key.to_owned(), value))
         })
         .collect();

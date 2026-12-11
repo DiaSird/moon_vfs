@@ -32,6 +32,7 @@ moon_deploy.workspace = true
 moon_grid.workspace = true
 moon_i18n.workspace = true
 moon_loot.workspace = true
+moon_nexus.workspace = true
 trash.workspace = true
 moon_overlay.workspace = true
 moon_plugin.workspace = true
