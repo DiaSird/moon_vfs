@@ -15,9 +15,9 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 
 ### Menu bar
 - [x] File: manage instances (Change instance), install mod, exit
-- [~] File › Visit Nexus (no Nexus support yet)
+- [x] File › Visit Nexus
 - [x] Tools: profiles, executables, settings
-- [ ] Tools › Tool plugins (INI editor, …)
+- [~] Tools › Tool plugins (INI editor; no third-party loading yet)
 - [ ] View: menu bar, tool bar, status bar toggles; icon sizes; icons/text/both
 - [ ] View › Log (log dock)
 - [x] Run: the executables
@@ -31,8 +31,8 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 
 ### Mod list pane (left)
 - [x] Profile combo
-- [~] List options button (menu: backups, collapse/expand, enable/disable visible, refresh;
-      export CSV missing)
+- [x] List options button (menu: install, create mod / separator, backups, collapse/expand,
+      enable/disable visible, refresh, export CSV)
 - [x] Open folder button: game, data, My Games, instance, mods, profile, downloads,
       overwrite, home folders
 - [x] Mod list backup: save, restore (choose backup), delete
@@ -49,25 +49,26 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [x] Create empty mod / separator above
 - [x] Create empty mod below, separator below
 - [ ] Create empty mod inside (a separator)
-- [ ] Install mod above / below / inside
+- [x] Install mod above
+- [ ] Install mod below / inside
 - [x] Rename, remove (mods and separators), select / reset color
 - [x] Enable / disable selected, enable / disable all (visible)
 - [ ] Enable / disable all matching mods (filter)
 - [x] Send to: top, bottom, priority…, separator…
 - [ ] Send to: first / last conflict
 - [x] Expand all, collapse all
-- [ ] Collapse others
+- [x] Collapse others
 - [~] Information… (mod info dialog: conflicts with open / reveal / go to winner, general meta)
-- [ ] Reinstall mod
-- [ ] Create backup, restore backup, remove backup (`<mod>_backup1`)
-- [ ] Restore hidden files
+- [x] Reinstall mod
+- [x] Create backup (`<mod>_backup1`, placed after the mod)
+- [x] Restore hidden files
 - [ ] Move content to mod (overwrite)
 - [ ] Clear overwrite
 - [ ] Change categories, primary category
 - [x] Open in Explorer
-- [ ] Export to CSV
+- [x] Export to CSV
 - [ ] Ignore missing data, mark as converted
-- [ ] Visit on Nexus, check for updates (needs Nexus)
+- [ ] Visit on Nexus, check for updates
 
 ### Run area (right, top)
 - [x] Executables combo with icons, `<Edit...>` entry
@@ -76,7 +77,7 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 
 ### Plugins tab
 - [x] List: enabled, name, origin mod, ESM/ESL flags, index, missing masters
-- [ ] Sort button (LOOT)
+- [x] Sort button (LOOT)
 - [x] Load order backup: save, restore
 - [x] Active plugin counter
 - [x] Context menu: enable / disable selected and all, send to top / bottom, open origin
@@ -95,16 +96,18 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
       expand / collapse all
 
 ### Saves tab
-- [ ] Save list (character, level, location, date, screenshot tooltip)
-- [ ] Missing plugins of a save; "Fix enabled mods…"
-- [ ] Open in Explorer, delete
+- [x] Save list (character, level, location, date, screenshot tooltip)
+- [~] Missing plugins of a save (tooltip); "Fix enabled mods…" missing
+- [x] Delete (recycle bin)
 
 ### Downloads tab
 - [x] List, install / reinstall, refresh, filter, open folder, install from file
+- [x] Nexus downloads from `nxm://` links: progress, cancel, MO2's `.meta`; the link goes to
+      the open window, or opens the instance of its game
 - [ ] Show hidden checkbox; query info
 - [ ] Context menu: install, query info, visit on Nexus, open file, open meta file,
       reveal in Explorer, delete (one / installed / uninstalled / all), hide / un-hide
-- [ ] Columns: name, size, status, date
+- [x] Columns: name, size, status, date
 
 ### Status bar and log
 - [x] Status line
@@ -119,7 +122,8 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
       remember filters, collapse on drag, icons on separators, profile-specific collapse
 - [x] Paths (instance settings): base, downloads, mods, profiles, overwrite, game
 - [ ] Paths: caches directory
-- [ ] Nexus
+- [x] Nexus: API key (OS credential store, or MO2's), account, requests left,
+      `nxm://` handler registration
 - [ ] Plugins: enable / configure tool plugins
 - [ ] Workarounds: force load libraries, lock GUI while running, archive invalidation …
 - [ ] Diagnostics: log level, crash dumps
@@ -133,13 +137,13 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 
 ### Profiles
 - [x] Create, copy, rename, remove, select
-- [ ] Profile-specific save games, profile-specific game INI files
-- [ ] Automatic archive invalidation
+- [x] Profile-specific save games, profile-specific game INI files
+- [x] Automatic archive invalidation
 - [ ] Transfer saves
 
 ### Mod information
-- [ ] Tabs: text files, INI files, images, optional plugins, conflicts, general (meta),
-      categories, Nexus info, notes, file tree; previous / next mod
+- [~] Tabs: conflicts and general (meta) done; text files, INI files, images, optional
+      plugins, categories, Nexus info, file tree, previous / next mod missing
 
 ### Instances
 - [x] Create (game, paths, MO2 import)
@@ -149,7 +153,7 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 
 ### Install
 - [x] Archive install with name guess, replace
-- [ ] FOMOD installer
+- [x] FOMOD installer
 - [ ] Merge / replace / rename choice when the mod exists
 
 ## Beyond MO2 (asked for by users)
@@ -157,7 +161,11 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [x] Grid columns: resize, reorder by dragging, show / hide; remembered
 - [x] Window place and size remembered; version in the title bar
 - [x] UI size (compact, normal, large)
-- [x] Translations (JSON with nested keys, English fallback; Japanese built in)
+- [x] Translations (JSON with nested keys, typed keys checked at build, English fallback,
+      Japanese built in; an edited translation file shows while the program runs)
 - [x] Side tabs that do not apply to the game are hidden (Plugins without plugins)
 - [x] "Use as is" for an MO2 instance: its directories in place, profiles copied
 - [x] Data tree: expand / collapse from the context menu, reveal files and folders
+- [x] Morrowind: plugins tab from `Morrowind.ini`, load order by file times (also for the
+      older games that order plugins by them)
+- [x] Packaging: `cargo xtask dist` ships the x64 / x86 usvfs DLLs and proxies
