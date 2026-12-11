@@ -18,14 +18,31 @@ pub(super) struct Applied {
 }
 
 impl App {
+    /// Where translations are looked for: the user's first, then (in a debug build) the
+    /// source tree's, so editing `locales/ja.json` shows in a running build.
+    pub(crate) fn locale_dirs(&self) -> Vec<std::path::PathBuf> {
+        let mut dirs = vec![self.home.root().join(LOCALES_DIR)];
+        dirs.extend(moon_i18n::DEV_DIR.map(std::path::PathBuf::from));
+        dirs
+    }
+
     pub(super) fn apply_display(&mut self, frame: &eframe::Frame) {
         if self.applied.language.as_deref() != Some(self.settings.language.as_str()) {
             let lang = self.settings.language.clone();
             let code = if lang == "system" { moon_i18n::system_language() } else { lang.clone() };
-            if let Err(e) = moon_i18n::load(&self.home.root().join(LOCALES_DIR), &code) {
+            if let Err(e) = moon_i18n::load(&self.locale_dirs(), &code) {
                 self.error(e);
             }
             self.applied.language = Some(lang);
+        }
+        // A translator's edit shows while the program runs.
+        match moon_i18n::reload_if_changed() {
+            Some(Err(e)) => self.error(e),
+            Some(Ok(())) => self.ctx.request_repaint(),
+            None => {}
+        }
+        if moon_i18n::watching() {
+            self.ctx.request_repaint_after(std::time::Duration::from_secs(1));
         }
         // A zoom scales text, rows and buttons alike, so a layout made at 1.0 stays balanced.
         let scale = self.settings.ui_scale.clamp(0.75, 2.0);

@@ -4,7 +4,7 @@
 use egui::{Align, Layout, RichText, Ui, vec2};
 use egui_glass::{Button, Palette, widgets};
 use moon_grid::can_drag;
-use moon_i18n::t;
+use moon_i18n::{k, t};
 
 use moon_core::{AppHome, BackupKind, Session};
 
@@ -21,7 +21,7 @@ impl App {
         let p = Palette::get(&self.ctx);
         let Some(session) = &self.session else { return };
         ui.horizontal(|ui| {
-            ui.label(t("ui.profile"));
+            ui.label(t(k::mods::PROFILE));
             // Profile names are read when the instance opens, not every frame.
             let current = session.profile.name.as_str();
             // Room for the buttons after the combo and the active counter on the right.
@@ -33,25 +33,25 @@ impl App {
                     }
                 }
             });
-            if ui.add(icons::small(Icon::Profiles)).on_hover_text(t("ui.manage_profiles")).clicked() {
+            if ui.add(icons::small(Icon::Profiles)).on_hover_text(t(k::mods::MANAGE_PROFILES)).clicked() {
                 self.actions.push(Action::Open(crate::ui::dialogs::Dialog::Profiles { selected: None, options: None }));
             }
             // MO2's buttons between the profile and the counter: list options, open folder,
             // restore backup, create backup.
-            icons::menu(ui, Icon::Menu, t("ui.list_options"), |ui| list_options(ui, session, &mut self.actions));
-            icons::menu(ui, Icon::Folder, t("ui.open_folder"), |ui| {
+            icons::menu(ui, Icon::Menu, t(k::mods::LIST_OPTIONS), |ui| list_options(ui, session, &mut self.actions));
+            icons::menu(ui, Icon::Folder, t(k::common::OPEN_FOLDER), |ui| {
                 open_folders(ui, session, &self.home, &mut self.actions);
             });
-            if ui.add(icons::small(Icon::Restore)).on_hover_text(t("ui.restore_a_mod_list_backup")).clicked() {
+            if ui.add(icons::small(Icon::Restore)).on_hover_text(t(k::mods::RESTORE_A_MOD_LIST_BACKUP)).clicked() {
                 self.actions.push(Action::Backups(BackupKind::Mods));
             }
-            if ui.add(icons::small(Icon::Save)).on_hover_text(t("ui.back_up_the_mod_list")).clicked() {
+            if ui.add(icons::small(Icon::Save)).on_hover_text(t(k::mods::BACK_UP_THE_MOD_LIST)).clicked() {
                 self.actions.push(Action::Manage(Manage::Backup(BackupKind::Mods)));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let active = session.mods().active_layers().count();
                 ui.label(RichText::new(active.to_string()).size(20.0).monospace().color(p.text));
-                ui.label(RichText::new(t("ui.active")).color(p.text2));
+                ui.label(RichText::new(t(k::mods::ACTIVE)).color(p.text2));
             });
         });
         ui.add_space(4.0);
@@ -61,11 +61,16 @@ impl App {
 
         ui.horizontal(|ui| {
             let view = &mut self.settings.view;
-            widgets::search_field(ui, &mut view.filter, t("ui.filter"), (ui.available_width() - 140.0).max(120.0));
+            widgets::search_field(
+                ui,
+                &mut view.filter,
+                t(k::common::FILTER),
+                (ui.available_width() - 140.0).max(120.0),
+            );
             if !can_drag(view)
                 && ui
-                    .add(Button::new(t("ui.unlock_order")).icon(Icon::Lock.image(), vec2(14.0, 14.0)).small())
-                    .on_hover_text(t("ui.clear_the_filter_and_sort_by_priority_to_drag_ro"))
+                    .add(Button::new(t(k::mods::UNLOCK_ORDER)).icon(Icon::Lock.image(), vec2(14.0, 14.0)).small())
+                    .on_hover_text(t(k::mods::CLEAR_THE_FILTER_AND_SORT_BY_PRIORITY_TO_DRAG_RO))
                     .clicked()
             {
                 view.reset_order();
@@ -86,8 +91,8 @@ fn entry(ui: &mut Ui, actions: &mut Vec<Action>, label: &str, action: Action) {
 fn list_options(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
     crate::ui::mod_menu::all_mods(ui, session, None, actions);
     ui.separator();
-    entry(ui, actions, t("ui.create_backup"), Action::Manage(Manage::Backup(BackupKind::Mods)));
-    entry(ui, actions, t("ui.restore_backup"), Action::Backups(BackupKind::Mods));
+    entry(ui, actions, t(k::mods::CREATE_BACKUP), Action::Manage(Manage::Backup(BackupKind::Mods)));
+    entry(ui, actions, t(k::mods::RESTORE_BACKUP), Action::Backups(BackupKind::Mods));
 }
 
 /// MO2's open folder menu: every directory the instance uses.
@@ -102,16 +107,16 @@ fn open_folders(ui: &mut Ui, session: &Session, home: &AppHome, actions: &mut Ve
             ui.close();
         }
     };
-    open(t("ui.game_folder"), instance.config.game_dir.clone());
-    open(t("ui.game_data_folder"), instance.target_dir());
+    open(t(k::common::GAME_FOLDER), instance.config.game_dir.clone());
+    open(t(k::mods::GAME_DATA_FOLDER), instance.target_dir());
     // Bethesda games keep their INIs and saves in Documents/My Games/<name>.
     if let (Some(rules), Some(docs)) = (&instance.game.plugins, moon_core::instance::documents_dir()) {
-        open(t("ui.my_games_folder"), docs.join("My Games").join(&rules.appdata));
+        open(t(k::mods::MY_GAMES_FOLDER), docs.join("My Games").join(&rules.appdata));
     }
-    open(t("ui.instance_folder"), instance.config.base(instance.dir()));
-    open(t("ui.mods_folder"), instance.mods_dir());
-    open(t("ui.profile_folder"), instance.profiles_dir().join(&session.profile.name));
-    open(t("ui.downloads_folder"), instance.downloads_dir());
-    open(t("ui.overwrite_folder"), instance.overwrite_dir());
+    open(t(k::mods::INSTANCE_FOLDER), instance.config.base(instance.dir()));
+    open(t(k::mods::MODS_FOLDER), instance.mods_dir());
+    open(t(k::mods::PROFILE_FOLDER), instance.profiles_dir().join(&session.profile.name));
+    open(t(k::mods::DOWNLOADS_FOLDER), instance.downloads_dir());
+    open(t(k::mods::OVERWRITE_FOLDER), instance.overwrite_dir());
     open("moon_vfs home folder", home.root().to_path_buf());
 }

@@ -4,7 +4,7 @@
 use egui::{RichText, Ui};
 use egui_glass::{Button, Palette, Switch, widgets};
 use moon_core::{Session, instance::ProfileSettings};
-use moon_i18n::{t, tf};
+use moon_i18n::{k, t, tf};
 
 /// One width for the action buttons, so they line up.
 const WIDE: egui::Vec2 = egui::vec2(110.0, 0.0);
@@ -31,7 +31,7 @@ pub(super) fn ui(
     ui.horizontal(|ui| {
         ui.vertical(|ui| {
             ui.set_width(240.0);
-            widgets::section_label(ui, t("ui.profiles"));
+            widgets::section_label(ui, t(k::profiles::PROFILES));
             egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
                 for name in names {
                     let on = selected.as_deref() == Some(name.as_str());
@@ -43,23 +43,23 @@ pub(super) fn ui(
         });
         ui.vertical(|ui| {
             let prompt = |title, text: String, then| Outcome::Open(Dialog::Prompt { title, text, then });
-            if ui.add(Button::new(t("ui.create")).min_size(WIDE)).clicked() {
+            if ui.add(Button::new(t(k::profiles::CREATE)).min_size(WIDE)).clicked() {
                 outcome = prompt("New profile", String::new(), Then::NewProfile);
             }
             let Some(name) = selected.clone() else {
-                ui.label(RichText::new(t("ui.select_a_profile")).color(p.text3));
+                ui.label(RichText::new(t(k::profiles::SELECT_A_PROFILE)).color(p.text3));
                 return;
             };
-            if ui.add(Button::new(t("ui.copy")).min_size(WIDE)).clicked() {
+            if ui.add(Button::new(t(k::profiles::COPY)).min_size(WIDE)).clicked() {
                 outcome = prompt("Copy profile", format!("{name} copy"), Then::CopyProfile(name.clone()));
             }
-            if ui.add(Button::new(t("ui.rename")).min_size(WIDE)).clicked() {
+            if ui.add(Button::new(t(k::profiles::RENAME)).min_size(WIDE)).clicked() {
                 outcome = prompt("Rename profile", name.clone(), Then::RenameProfile(name.clone()));
             }
-            if ui.add(Button::new(t("ui.delete_2")).danger().min_size(WIDE)).clicked() {
+            if ui.add(Button::new(t(k::profiles::DELETE_2)).danger().min_size(WIDE)).clicked() {
                 outcome = Outcome::Open(Dialog::Confirm {
-                    title: t("ui.delete_profile"),
-                    message: tf("ui.delete_profile_q", &[("name", &name)]),
+                    title: t(k::profiles::DELETE_PROFILE),
+                    message: tf(k::profiles::DELETE_PROFILE_Q, &[("name", &name)]),
                     then: Manage::RemoveProfile(name.clone()),
                 });
             }
@@ -69,18 +69,18 @@ pub(super) fn ui(
             }
             let Some((_, settings)) = options.as_mut() else { return };
             ui.add_space(10.0);
-            widgets::section_label(ui, t("ui.options"));
+            widgets::section_label(ui, t(k::common::OPTIONS));
             let mut edited = false;
             edited |= ui
-                .add(Switch::new(&mut settings.local_inis, t("ui.profile_specific_game_ini_files")))
-                .on_hover_text(t("ui.the_game_reads_the_inis_in_the_profile_folder_in"))
+                .add(Switch::new(&mut settings.local_inis, t(k::profiles::PROFILE_SPECIFIC_GAME_INI_FILES)))
+                .on_hover_text(t(k::profiles::THE_GAME_READS_THE_INIS_IN_THE_PROFILE_FOLDER_IN))
                 .changed();
             edited |= ui
-                .add(Switch::new(&mut settings.local_saves, t("ui.profile_specific_save_games")))
-                .on_hover_text(t("ui.the_game_saves_into_profile_saves_usvfs"))
+                .add(Switch::new(&mut settings.local_saves, t(k::profiles::PROFILE_SPECIFIC_SAVE_GAMES)))
+                .on_hover_text(t(k::profiles::THE_GAME_SAVES_INTO_PROFILE_SAVES_USVFS))
                 .changed();
             edited |= ui
-                .add(Switch::new(&mut settings.archive_invalidation, t("ui.automatic_archive_invalidation")))
+                .add(Switch::new(&mut settings.archive_invalidation, t(k::profiles::AUTOMATIC_ARCHIVE_INVALIDATION)))
                 .changed();
             if edited {
                 changed = Some((name.clone(), settings.clone()));

@@ -5,7 +5,7 @@
 use egui::{Key, RichText, Ui};
 use egui_glass::{Button, Palette};
 use moon_core::{ModId, Side};
-use moon_i18n::t;
+use moon_i18n::{k, t};
 
 use crate::app::{Action, App, Manage, SendTo};
 
@@ -70,10 +70,10 @@ impl App {
         let mut open = true;
         let title = match &dialog {
             Dialog::Prompt { title, .. } | Dialog::Confirm { title, .. } => *title,
-            Dialog::Profiles { .. } => t("ui.profiles_title"),
-            Dialog::Install { .. } => t("ui.install_mod"),
-            Dialog::Backups { kind: moon_core::BackupKind::Mods, .. } => t("ui.mod_list_backups"),
-            Dialog::Backups { .. } => t("ui.load_order_backups"),
+            Dialog::Profiles { .. } => t(k::dialog::PROFILES_TITLE),
+            Dialog::Install { .. } => t(k::dialog::INSTALL_MOD),
+            Dialog::Backups { kind: moon_core::BackupKind::Mods, .. } => t(k::dialog::MOD_LIST_BACKUPS),
+            Dialog::Backups { .. } => t(k::dialog::LOAD_ORDER_BACKUPS),
         };
         let mut outcome = Outcome::Stay;
         // Lists get a fixed height; prompts and confirmations fit their text.
@@ -147,24 +147,24 @@ fn install(
     let p = Palette::get(ui.ctx());
     ui.label(RichText::new(archive.display().to_string()).small().color(p.text3));
     egui::Grid::new("install").num_columns(2).show(ui, |ui| {
-        ui.label(t("ui.name"));
+        ui.label(t(k::common::NAME));
         ui.add(egui::TextEdit::singleline(&mut guess.name).desired_width(320.0));
         ui.end_row();
-        ui.label(t("ui.version"));
+        ui.label(t(k::common::VERSION));
         ui.add(egui::TextEdit::singleline(&mut guess.version));
         ui.end_row();
     });
     if exists {
-        ui.add(egui_glass::Switch::new(replace, t("ui.replace_installed")));
+        ui.add(egui_glass::Switch::new(replace, t(k::dialog::REPLACE_INSTALLED)));
     }
     let ok = !guess.name.trim().is_empty() && (!exists || *replace);
-    buttons(ui, ok, t("ui.install"))
+    buttons(ui, ok, t(k::common::INSTALL))
 }
 
 fn confirm(ui: &mut Ui, message: &str) -> Outcome {
     ui.label(message);
     ui.add_space(6.0);
-    buttons(ui, true, t("ui.yes"))
+    buttons(ui, true, t(k::dialog::YES))
 }
 
 fn buttons(ui: &mut Ui, can_ok: bool, ok_label: &str) -> Outcome {
@@ -174,7 +174,7 @@ fn buttons(ui: &mut Ui, can_ok: bool, ok_label: &str) -> Outcome {
         if ui.add_enabled(can_ok, Button::new(ok_label).primary()).clicked() {
             outcome = Outcome::Ok;
         }
-        if ui.add(Button::new(t("ui.cancel")).ghost()).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+        if ui.add(Button::new(t(k::common::CANCEL)).ghost()).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
             outcome = Outcome::Close;
         }
     });

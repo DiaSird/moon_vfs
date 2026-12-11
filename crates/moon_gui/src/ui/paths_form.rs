@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use egui::{RichText, Ui};
 use egui_glass::{Button, Palette};
 use moon_core::{InstanceConfig, instance::config::BASE_DIR};
-use moon_i18n::{t, tf};
+use moon_i18n::{k, t, tf};
 
 #[derive(Debug, Clone)]
 pub(crate) struct PathsForm {
@@ -54,22 +54,22 @@ impl PathsForm {
         self.apply(&mut config);
         let base = config.base(instance_dir);
 
-        row(ui, &p, t("ui.managed_game"), &mut self.game_dir, None, t("ui.game_folder"), None);
-        let hint = format!("{} ({})", instance_dir.display(), t("ui.portable"));
-        row(ui, &p, t("ui.base_directory"), &mut self.base, None, &hint, None);
+        row(ui, &p, t(k::paths::MANAGED_GAME), &mut self.game_dir, None, t(k::common::GAME_FOLDER), None);
+        let hint = format!("{} ({})", instance_dir.display(), t(k::paths::PORTABLE));
+        row(ui, &p, t(k::paths::BASE_DIRECTORY), &mut self.base, None, &hint, None);
         ui.add_space(4.0);
         for (label, value) in [
-            (t("ui.path_downloads"), &mut self.downloads),
-            (t("ui.path_mods"), &mut self.mods),
-            (t("ui.path_profiles"), &mut self.profiles),
-            (t("ui.path_overwrite"), &mut self.overwrite),
+            (t(k::paths::PATH_DOWNLOADS), &mut self.downloads),
+            (t(k::paths::PATH_MODS), &mut self.mods),
+            (t(k::paths::PATH_PROFILES), &mut self.profiles),
+            (t(k::paths::PATH_OVERWRITE), &mut self.overwrite),
         ] {
             let resolved = config.expand(value, instance_dir);
             row(ui, &p, label, value, Some(&base), &format!("{BASE_DIR}/{}", label.to_lowercase()), Some(resolved));
         }
         ui.add_space(4.0);
         ui.label(
-            RichText::new(tf("ui.base_dir_hint", &[("var", BASE_DIR), ("dir", &base.display().to_string())]))
+            RichText::new(tf(k::paths::BASE_DIR_HINT, &[("var", BASE_DIR), ("dir", &base.display().to_string())]))
                 .small()
                 .color(p.text3),
         );
@@ -94,7 +94,7 @@ fn row(
     ui.horizontal(|ui| {
         ui.add_sized([LABEL_W, 22.0], egui::Label::new(label).halign(egui::Align::Min));
         ui.add(egui::TextEdit::singleline(value).hint_text(hint).desired_width(FIELD_W));
-        if ui.add(Button::new(t("ui.browse")).small()).clicked()
+        if ui.add(Button::new(t(k::common::BROWSE)).small()).clicked()
             && let Some(dir) = rfd::FileDialog::new().set_title(label).pick_folder()
         {
             *value = template(&dir, base);

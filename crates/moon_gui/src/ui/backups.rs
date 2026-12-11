@@ -4,7 +4,7 @@
 use egui::{RichText, ScrollArea, Ui};
 use egui_glass::{Button, Palette};
 use moon_core::{BackupKind, backup_label};
-use moon_i18n::t;
+use moon_i18n::{k, t};
 
 use crate::app::Manage;
 
@@ -19,7 +19,7 @@ pub(crate) enum Picked {
 pub(crate) fn ui(ui: &mut Ui, kind: BackupKind, keys: &[String], selected: &mut Option<usize>) -> Picked {
     let p = Palette::get(ui.ctx());
     if keys.is_empty() {
-        ui.label(RichText::new(t("ui.no_backups_yet_create_one_with_the_save_button")).color(p.text3));
+        ui.label(RichText::new(t(k::backups::NO_BACKUPS_YET_CREATE_ONE_WITH_THE_SAVE_BUTTON)).color(p.text3));
     }
     ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
         for (i, key) in keys.iter().enumerate() {
@@ -32,17 +32,17 @@ pub(crate) fn ui(ui: &mut Ui, kind: BackupKind, keys: &[String], selected: &mut 
     let mut picked = Picked::None;
     ui.add_space(6.0);
     ui.horizontal(|ui| {
-        if ui.add_enabled(key.is_some(), Button::new(t("ui.restore")).primary()).clicked()
+        if ui.add_enabled(key.is_some(), Button::new(t(k::backups::RESTORE)).primary()).clicked()
             && let Some(key) = key
         {
             picked = Picked::Run(Manage::RestoreBackup(kind, key.clone()));
         }
-        if ui.add_enabled(key.is_some(), Button::new(t("ui.delete")).danger().ghost()).clicked()
+        if ui.add_enabled(key.is_some(), Button::new(t(k::backups::DELETE)).danger().ghost()).clicked()
             && let Some(key) = key
         {
             picked = Picked::Run(Manage::RemoveBackup(kind, key.clone()));
         }
-        if ui.add(Button::new(t("ui.close")).ghost()).clicked() {
+        if ui.add(Button::new(t(k::backups::CLOSE)).ghost()).clicked() {
             picked = Picked::Close;
         }
     });

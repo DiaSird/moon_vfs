@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use egui::{RichText, ScrollArea, Ui};
 use egui_glass::{Button, Palette, widgets};
 use moon_core::{GameDef, GameRegistry, mo2::instances::FoundInstance};
-use moon_i18n::{t, tf};
+use moon_i18n::{k, t, tf};
 use moon_steam::{AppInstall, Steam};
 use rustc_hash::FxHashMap;
 
@@ -59,8 +59,8 @@ impl Pick {
         let p = Palette::get(ui.ctx());
         let mut next = Next::Stay;
         let titles = [
-            tf("ui.steam_games_n", &[("n", &self.apps.len().to_string())]),
-            tf("ui.mo2_instances_n", &[("n", &self.mo2.len().to_string())]),
+            tf(k::new_game::STEAM_GAMES_N, &[("n", &self.apps.len().to_string())]),
+            tf(k::new_game::MO2_INSTANCES_N, &[("n", &self.mo2.len().to_string())]),
         ];
         widgets::segmented(ui, "pick_source", &mut self.source, &titles, false);
         ui.add_space(6.0);
@@ -68,16 +68,16 @@ impl Pick {
             return self.mo2_ui(ui, env);
         }
         ui.horizontal(|ui| {
-            widgets::search_field(ui, &mut self.filter, t("ui.filter_steam_games"), 260.0);
-            if ui.add(Button::new(t("ui.other_folder"))).clicked()
-                && let Some(dir) = rfd::FileDialog::new().set_title(t("ui.game_folder")).pick_folder()
+            widgets::search_field(ui, &mut self.filter, t(k::new_game::FILTER_STEAM_GAMES), 260.0);
+            if ui.add(Button::new(t(k::new_game::OTHER_FOLDER))).clicked()
+                && let Some(dir) = rfd::FileDialog::new().set_title(t(k::common::GAME_FOLDER)).pick_folder()
             {
                 let name = dir.file_name().map_or_else(|| "Game".to_owned(), |n| n.to_string_lossy().into_owned());
                 next = Next::Configure(Box::new(GameDef::guess(&name, None, &dir)), dir, false);
             }
         });
         if !self.steam_found {
-            ui.label(RichText::new(t("ui.steam_was_not_found_use_other_folder")).color(p.text3));
+            ui.label(RichText::new(t(k::new_game::STEAM_WAS_NOT_FOUND_USE_OTHER_FOLDER)).color(p.text3));
         }
         ui.add_space(6.0);
 
@@ -111,14 +111,14 @@ impl Pick {
         let p = Palette::get(ui.ctx());
         let mut next = Next::Stay;
         ui.horizontal(|ui| {
-            widgets::search_field(ui, &mut self.filter, t("ui.filter_mo2_instances"), 260.0);
+            widgets::search_field(ui, &mut self.filter, t(k::new_game::FILTER_MO2_INSTANCES), 260.0);
             let missing: Vec<FoundInstance> = self
                 .mo2
                 .iter()
                 .filter(|f| !existing.iter().any(|e| e.eq_ignore_ascii_case(&f.name)))
                 .cloned()
                 .collect();
-            let all = Button::new(tf("ui.import_all_n", &[("n", &missing.len().to_string())])).primary();
+            let all = Button::new(tf(k::new_game::IMPORT_ALL_N, &[("n", &missing.len().to_string())])).primary();
             let hover = "Move the whole MO2 setup over: every instance used as it is, profiles, backups \
                          and settings imported, nothing copied";
             if ui.add_enabled(!missing.is_empty(), all).on_hover_text(hover).clicked() {
@@ -126,14 +126,14 @@ impl Pick {
             }
             let hover = "A portable MO2 instance, or the data folder of an instance (mods, profiles…): \
                          the instance using it is found and opened as it is";
-            if ui.add(Button::new(t("ui.other_mo2_folder"))).on_hover_text(hover).clicked()
+            if ui.add(Button::new(t(k::common::OTHER_MO2_FOLDER))).on_hover_text(hover).clicked()
                 && let Some(picked) = super::pick_mo2_folder()
             {
                 next = picked;
             }
         });
         if self.mo2.is_empty() {
-            ui.label(RichText::new(t("ui.no_mo2_instance_in_localappdata_modorganizer_use")).color(p.text3));
+            ui.label(RichText::new(t(k::new_game::NO_MO2_INSTANCE_IN_LOCALAPPDATA_MODORGANIZER_USE)).color(p.text3));
         }
         ui.add_space(6.0);
         let needle = self.filter.trim().to_lowercase();
@@ -154,7 +154,11 @@ impl Pick {
                 let row = egui::vec2(ui.available_width(), ROW_H);
                 ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let review = Button::new("⚙").ghost().min_size(egui::vec2(30.0, 30.0));
-                    if ui.add(review).on_hover_text(t("ui.review_the_paths_before_creating_the_instance")).clicked() {
+                    if ui
+                        .add(review)
+                        .on_hover_text(t(k::new_game::REVIEW_THE_PATHS_BEFORE_CREATING_THE_INSTANCE))
+                        .clicked()
+                    {
                         next = Next::Mo2Dir(found.dir.clone());
                     }
                     let hover = "Use this MO2 instance as it is: mods, downloads and overwrite are used in \

@@ -2610,6 +2610,7 @@ dependencies = [
  "rustc-hash 2.1.4",
  "serde_json",
  "sys-locale",
+ "tempfile",
 ]
 
 [[package]]

@@ -3,7 +3,7 @@
 use egui::{ComboBox, RichText, Slider, Ui};
 use egui_glass::{Backdrop, PRESETS, Palette, Switch, WindowControls, palette, widgets};
 use moon_deploy::link::LinkMode;
-use moon_i18n::t;
+use moon_i18n::{k, t};
 
 use crate::{
     app::{Action, App},
@@ -18,7 +18,15 @@ pub(crate) mod tab {
     pub(crate) const PATHS: usize = 2;
     pub(crate) const NEXUS: usize = 3;
     pub(crate) const WORKAROUNDS: usize = 4;
-    pub(super) const TITLES: [&str; 5] = ["ui.general", "ui.theme", "ui.paths_tab", "ui.nexus_tab", "ui.workarounds"];
+    use moon_i18n::{Key, k};
+
+    pub(super) const TITLES: [Key; 5] = [
+        k::common::GENERAL,
+        k::settings::THEME,
+        k::settings::PATHS_TAB,
+        k::settings::NEXUS_TAB,
+        k::settings::WORKAROUNDS,
+    ];
 }
 
 impl App {
@@ -37,14 +45,14 @@ impl App {
         if self.theme_names.is_empty() {
             self.theme_names = PRESETS.iter().map(|s| (*s).to_owned()).collect();
             self.theme_names.extend(palette::user_themes(&self.home.themes_dir()));
-            self.language_names = moon_i18n::languages(&self.home.root().join(crate::app::LOCALES_DIR));
+            self.language_names = moon_i18n::languages(&self.locale_dirs());
         }
         let before = self.settings.clone();
         let mut open = true;
         let mut apply_paths = false;
         // A handle of its own: the tabs borrow `self` mutably.
         let ctx = self.ctx.clone();
-        egui_glass::GlassWindow::new("settings", t("ui.settings")).size(600.0, 0.0).tall().scroll().show(
+        egui_glass::GlassWindow::new("settings", t(k::settings::SETTINGS)).size(600.0, 0.0).tall().scroll().show(
             &ctx,
             &mut open,
             |ui| {
@@ -81,7 +89,7 @@ impl App {
     fn paths_tab(&mut self, ui: &mut Ui) -> bool {
         let p = Palette::get(ui.ctx());
         let Some(session) = &self.session else {
-            ui.label(RichText::new(t("ui.open_an_instance_to_set_its_paths")).color(p.text3));
+            ui.label(RichText::new(t(k::settings::OPEN_AN_INSTANCE_TO_SET_ITS_PATHS)).color(p.text3));
             return false;
         };
         if self.paths_first_run {
@@ -104,9 +112,9 @@ impl App {
         };
         let (apply, revert) = ui
             .horizontal(|ui| {
-                let apply = ui.add_enabled(changed, egui_glass::Button::new(t("ui.apply")).primary()).clicked();
-                let revert = ui.add_enabled(changed, egui_glass::Button::new(t("ui.revert")).ghost()).clicked();
-                ui.label(RichText::new(t("ui.applying_reopens_the_instance")).small().color(p.text3));
+                let apply = ui.add_enabled(changed, egui_glass::Button::new(t(k::settings::APPLY)).primary()).clicked();
+                let revert = ui.add_enabled(changed, egui_glass::Button::new(t(k::settings::REVERT)).ghost()).clicked();
+                ui.label(RichText::new(t(k::settings::APPLYING_REOPENS_THE_INSTANCE)).small().color(p.text3));
                 (apply, revert)
             })
             .inner;
@@ -118,22 +126,22 @@ impl App {
 }
 
 fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &[String]) {
-    widgets::section_label(ui, t("ui.appearance"));
-    ComboBox::from_label(t("ui.theme")).selected_text(s.theme.as_str()).show_ui(ui, |ui| {
+    widgets::section_label(ui, t(k::settings::APPEARANCE));
+    ComboBox::from_label(t(k::settings::THEME)).selected_text(s.theme.as_str()).show_ui(ui, |ui| {
         for name in themes {
             if ui.selectable_label(s.theme == *name, name.as_str()).clicked() {
                 s.theme.clone_from(name);
             }
         }
     });
-    ComboBox::from_label(t("ui.backdrop")).selected_text(s.backdrop.label()).show_ui(ui, |ui| {
+    ComboBox::from_label(t(k::settings::BACKDROP)).selected_text(s.backdrop.label()).show_ui(ui, |ui| {
         for b in Backdrop::ALL {
             ui.selectable_value(&mut s.backdrop, b, b.label());
         }
     });
     ui.add(Slider::new(&mut s.glass_opacity, 0.0..=2.0).text("Glass opacity"));
     ui.horizontal(|ui| {
-        ui.label(moon_i18n::t("settings.size"));
+        ui.label(moon_i18n::t(k::settings::SIZE));
         let titles = crate::settings::UI_SCALES.map(|(name, _)| name);
         let mut at = crate::settings::UI_SCALES.iter().position(|(_, v)| (*v - s.ui_scale).abs() < 0.01).unwrap_or(1);
         if widgets::segmented(ui, "ui_scale", &mut at, &titles, false).changed() {
@@ -144,33 +152,33 @@ fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &[String]) {
 
 fn general(ui: &mut Ui, s: &mut GuiSettings, languages: &[String]) {
     let p = Palette::get(ui.ctx());
-    widgets::section_label(ui, t("ui.language"));
-    let shown = if s.language == "system" { moon_i18n::t("settings.language_system") } else { s.language.as_str() };
-    ComboBox::from_label(moon_i18n::t("settings.language")).selected_text(shown).show_ui(ui, |ui| {
-        ui.selectable_value(&mut s.language, "system".to_owned(), moon_i18n::t("settings.language_system"));
+    widgets::section_label(ui, t(k::settings::LANGUAGE_HEADING));
+    let shown = if s.language == "system" { moon_i18n::t(k::settings::LANGUAGE_SYSTEM) } else { s.language.as_str() };
+    ComboBox::from_label(moon_i18n::t(k::settings::LANGUAGE)).selected_text(shown).show_ui(ui, |ui| {
+        ui.selectable_value(&mut s.language, "system".to_owned(), moon_i18n::t(k::settings::LANGUAGE_SYSTEM));
         for lang in languages {
             ui.selectable_value(&mut s.language, lang.clone(), lang.as_str());
         }
     });
-    ui.label(RichText::new(t("ui.more_languages_copy_locales_en_json_of_the_sourc")).size(11.5).color(p.text3));
-    widgets::section_label(ui, t("ui.window"));
-    ui.add(Switch::new(&mut s.transparent, t("ui.transparent_window")));
-    ui.add(Switch::new(&mut s.custom_title_bar, t("ui.custom_title_bar")));
+    ui.label(RichText::new(t(k::settings::MORE_LANGUAGES_COPY_LOCALES_EN_JSON_OF_THE_SOURC)).size(11.5).color(p.text3));
+    widgets::section_label(ui, t(k::settings::WINDOW));
+    ui.add(Switch::new(&mut s.transparent, t(k::settings::TRANSPARENT_WINDOW)));
+    ui.add(Switch::new(&mut s.custom_title_bar, t(k::settings::CUSTOM_TITLE_BAR)));
     let mut mac = s.window_controls == WindowControls::Mac;
-    if ui.add(Switch::new(&mut mac, t("ui.traffic_light_buttons"))).changed() {
+    if ui.add(Switch::new(&mut mac, t(k::settings::TRAFFIC_LIGHT_BUTTONS))).changed() {
         s.window_controls = if mac { WindowControls::Mac } else { WindowControls::Windows };
     }
-    ui.label(RichText::new(t("ui.window_changes_apply_after_a_restart")).size(11.5).color(p.text3));
+    ui.label(RichText::new(t(k::settings::WINDOW_CHANGES_APPLY_AFTER_A_RESTART)).size(11.5).color(p.text3));
 }
 
 fn launch(ui: &mut Ui, s: &mut GuiSettings) {
-    widgets::section_label(ui, t("ui.launch"));
-    ComboBox::from_label(t("ui.backend")).selected_text(backend_label(s.backend)).show_ui(ui, |ui| {
+    widgets::section_label(ui, t(k::settings::LAUNCH));
+    ComboBox::from_label(t(k::settings::BACKEND)).selected_text(backend_label(s.backend)).show_ui(ui, |ui| {
         for b in [BackendChoice::Auto, BackendChoice::Usvfs, BackendChoice::Link] {
             ui.selectable_value(&mut s.backend, b, backend_label(b));
         }
     });
-    ComboBox::from_label(t("ui.link_mode")).selected_text(link_label(s.link_mode)).show_ui(ui, |ui| {
+    ComboBox::from_label(t(k::settings::LINK_MODE)).selected_text(link_label(s.link_mode)).show_ui(ui, |ui| {
         for m in [LinkMode::Hardlink, LinkMode::Symlink, LinkMode::Copy] {
             ui.selectable_value(&mut s.link_mode, m, link_label(m));
         }
@@ -181,12 +189,12 @@ fn launch(ui: &mut Ui, s: &mut GuiSettings) {
             .as_ref()
             .map_or_else(|| "usvfs_x64.dll next to the program".to_owned(), |p| p.display().to_string());
         ui.label(text);
-        if ui.add(egui_glass::Button::new(t("ui.browse")).small()).clicked()
+        if ui.add(egui_glass::Button::new(t(k::common::BROWSE)).small()).clicked()
             && let Some(file) = rfd::FileDialog::new().add_filter("DLL", &["dll"]).pick_file()
         {
             s.usvfs_dll = Some(file);
         }
-        if s.usvfs_dll.is_some() && ui.add(egui_glass::Button::new(t("ui.reset")).small().ghost()).clicked() {
+        if s.usvfs_dll.is_some() && ui.add(egui_glass::Button::new(t(k::settings::RESET)).small().ghost()).clicked() {
             s.usvfs_dll = None;
         }
     });
@@ -202,8 +210,8 @@ const fn backend_label(b: BackendChoice) -> &'static str {
 
 fn link_label(m: LinkMode) -> &'static str {
     match m {
-        LinkMode::Hardlink => t("ui.hard_links"),
-        LinkMode::Symlink => t("ui.symbolic_links"),
+        LinkMode::Hardlink => t(k::settings::HARD_LINKS),
+        LinkMode::Symlink => t(k::settings::SYMBOLIC_LINKS),
         LinkMode::Copy => "Copies",
     }
 }

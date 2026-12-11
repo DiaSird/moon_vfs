@@ -18,7 +18,7 @@ use egui::{
 };
 use egui_glass::{Button, Palette, Switch, widgets::SortBy};
 use moon_core::Session;
-use moon_i18n::{t, tf};
+use moon_i18n::{k, t, tf};
 use moon_plugin::{Panel, PanelCtx, Request};
 use rustc_hash::FxHashSet;
 
@@ -68,10 +68,10 @@ fn menu_item(ui: &mut Ui, label: &str) -> bool {
 
 /// The whole-tree entries every row's menu has (tree views fold from anywhere).
 fn tree_menu(ui: &mut Ui, fold: &mut Option<Fold>) {
-    if menu_item(ui, t("tree.expand_all")) {
+    if menu_item(ui, t(k::tree::EXPAND_ALL)) {
         *fold = Some(Fold::All(true));
     }
-    if menu_item(ui, t("tree.collapse_all")) {
+    if menu_item(ui, t(k::tree::COLLAPSE_ALL)) {
         *fold = Some(Fold::All(false));
     }
 }
@@ -104,20 +104,20 @@ impl DataPanel {
         ui.horizontal_wrapped(|ui| {
             let icon = crate::ui::icons::Icon::Refresh.image();
             refresh = ui
-                .add(Button::new(t("tree.refresh")).icon(icon, egui::vec2(14.0, 14.0)).small())
-                .on_hover_text(t("tree.refresh_hint"))
+                .add(Button::new(t(k::tree::REFRESH)).icon(icon, egui::vec2(14.0, 14.0)).small())
+                .on_hover_text(t(k::tree::REFRESH_HINT))
                 .clicked();
-            if ui.add(Button::new(t("tree.expand_all")).small().ghost()).clicked() {
+            if ui.add(Button::new(t(k::tree::EXPAND_ALL)).small().ghost()).clicked() {
                 *fold = Some(Fold::All(true));
             }
-            if ui.add(Button::new(t("tree.collapse_all")).small().ghost()).clicked() {
+            if ui.add(Button::new(t(k::tree::COLLAPSE_ALL)).small().ghost()).clicked() {
                 *fold = Some(Fold::All(false));
             }
-            self.dirty |= ui.add(Switch::new(&mut self.only_conflicts, t("tree.only_conflicts"))).changed();
+            self.dirty |= ui.add(Switch::new(&mut self.only_conflicts, t(k::tree::ONLY_CONFLICTS))).changed();
         });
         // The clear button empties the text without a `changed` response: compare lengths.
         let n = session.overlay().len().to_string();
-        let hint = format!("{} ({})", t("tree.filter"), tf("tree.files", &[("n", &n)]));
+        let hint = format!("{} ({})", t(k::tree::FILTER), tf(k::tree::FILES, &[("n", &n)]));
         let before = self.filter.len();
         let edited =
             // The file count lives in the hint: the tool bar has no room left in a narrow pane.
@@ -152,7 +152,7 @@ impl Panel for DataPanel {
     }
 
     fn title(&self) -> &str {
-        t("ui.tab_data")
+        t(k::tree::TAB_DATA)
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
@@ -174,8 +174,8 @@ impl Panel for DataPanel {
             ctx.requests.push(Request::Rescan);
         }
         let columns = [
-            Col::new("name", t("ui.col_name"), Width::Fill),
-            Col::new("mod", t("ui.col_mod"), Width::Share(ORIGIN_SHARE)),
+            Col::new("name", t(k::common::COL_NAME), Width::Fill),
+            Col::new("mod", t(k::common::COL_MOD), Width::Share(ORIGIN_SHARE)),
         ];
         let view = ctx.lists.entry("data".to_owned()).or_default();
         let head = list::header(ui, &columns, view, SortBy::default());
@@ -193,7 +193,7 @@ impl Panel for DataPanel {
             self.dirty = false;
         }
         if self.rows.is_empty() {
-            ui.label(RichText::new(t("ui.no_files_from_mods")).color(p.text3));
+            ui.label(RichText::new(t(k::tree::NO_FILES_FROM_MODS)).color(p.text3));
             return;
         }
         ui.spacing_mut().item_spacing.y = 0.0;

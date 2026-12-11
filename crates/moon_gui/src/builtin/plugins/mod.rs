@@ -9,7 +9,7 @@ mod row;
 use egui::{Align, Layout, RichText, ScrollArea, Ui};
 use egui_glass::{Button, Palette, widgets::SortBy};
 use moon_core::Session;
-use moon_i18n::t;
+use moon_i18n::{k, t};
 use moon_plugin::{Panel, PanelCtx, Request};
 use rustc_hash::FxHashSet;
 
@@ -97,27 +97,30 @@ impl PluginsPanel {
             let loot = moon_loot::LootGame::for_id(&ctx.session.instance.game.id).is_some();
             if ctx.sorting_plugins {
                 ui.add(egui::Spinner::new().size(14.0));
-                ui.label(RichText::new(t("plugins.sorting")).size(12.0));
+                ui.label(RichText::new(t(k::plugins::SORTING)).size(12.0));
             } else {
-                let sort = Button::new(t("plugins.sort")).icon(Icon::Sort.image(), egui::vec2(14.0, 14.0)).small();
-                if ui.add_enabled(loot, sort).on_hover_text(t("plugins.sort_hint")).clicked() {
+                let sort = Button::new(t(k::plugins::SORT)).icon(Icon::Sort.image(), egui::vec2(14.0, 14.0)).small();
+                if ui.add_enabled(loot, sort).on_hover_text(t(k::plugins::SORT_HINT)).clicked() {
                     ctx.requests.push(Request::SortPlugins);
                 }
             }
-            if ui.add_enabled(any, Button::new(t("ui.enable")).small()).clicked() {
+            if ui.add_enabled(any, Button::new(t(k::plugins::ENABLE)).small()).clicked() {
                 self.push(ctx, Request::SetPluginsEnabled(names.clone(), true));
             }
-            if ui.add_enabled(any, Button::new(t("ui.disable")).small().ghost()).clicked() {
+            if ui.add_enabled(any, Button::new(t(k::plugins::DISABLE)).small().ghost()).clicked() {
                 self.push(ctx, Request::SetPluginsEnabled(names.clone(), false));
             }
             if let Some(first) = first {
-                if ui.add(crate::ui::icons::small(crate::ui::icons::Icon::Up)).on_hover_text(t("ui.move_up")).clicked()
+                if ui
+                    .add(crate::ui::icons::small(crate::ui::icons::Icon::Up))
+                    .on_hover_text(t(k::plugins::MOVE_UP))
+                    .clicked()
                 {
                     self.push(ctx, Request::MovePlugins(names.clone(), first.saturating_sub(1)));
                 }
                 if ui
                     .add(crate::ui::icons::small(crate::ui::icons::Icon::Down))
-                    .on_hover_text(t("ui.move_down"))
+                    .on_hover_text(t(k::plugins::MOVE_DOWN))
                     .clicked()
                 {
                     self.push(ctx, Request::MovePlugins(names, first + 1));
@@ -130,21 +133,21 @@ impl PluginsPanel {
                 // MO2's save / restore buttons of the plugins tab.
                 if ui
                     .add(crate::ui::icons::small(crate::ui::icons::Icon::Save))
-                    .on_hover_text(t("ui.back_up_the_load_order"))
+                    .on_hover_text(t(k::plugins::BACK_UP_THE_LOAD_ORDER))
                     .clicked()
                 {
                     ctx.requests.push(Request::BackupPlugins);
                 }
                 if ui
                     .add(crate::ui::icons::small(crate::ui::icons::Icon::Restore))
-                    .on_hover_text(t("ui.restore_a_load_order_backup"))
+                    .on_hover_text(t(k::plugins::RESTORE_A_LOAD_ORDER_BACKUP))
                     .clicked()
                 {
                     ctx.requests.push(Request::RestorePlugins);
                 }
             });
         });
-        egui_glass::widgets::search_field(ui, &mut self.filter, t("ui.filter"), ui.available_width());
+        egui_glass::widgets::search_field(ui, &mut self.filter, t(k::common::FILTER), ui.available_width());
     }
 }
 
@@ -177,13 +180,13 @@ impl Panel for PluginsPanel {
     }
 
     fn title(&self) -> &str {
-        t("ui.tab_plugins")
+        t(k::plugins::TAB_PLUGINS)
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
         let p = Palette::get(ui.ctx());
         if ctx.session.instance.game.plugins.is_none() {
-            ui.label(RichText::new(t("ui.this_game_has_no_plugin_load_order")).color(p.text3));
+            ui.label(RichText::new(t(k::plugins::THIS_GAME_HAS_NO_PLUGIN_LOAD_ORDER)).color(p.text3));
             return;
         }
         // The columns are by position: any change of the list (a restored backup, a LOOT sort,
@@ -206,16 +209,16 @@ impl Panel for PluginsPanel {
             .map(|(i, _)| i)
             .collect();
         if shown.is_empty() {
-            ui.label(RichText::new(t("ui.no_plugins")).color(p.text3));
+            ui.label(RichText::new(t(k::plugins::NO_PLUGINS)).color(p.text3));
             return;
         }
         let mut shown = shown;
         let columns = [
-            Col::new("name", t("ui.col_name"), Width::Fill),
-            Col::new("mod", t("ui.col_mod"), Width::Share(0.22)),
-            Col::new("flags", t("ui.col_flags"), Width::Fixed(34.0)),
-            Col::new("priority", t("ui.col_priority"), Width::Fixed(46.0)),
-            Col::new("index", t("ui.col_index"), Width::Fixed(48.0)),
+            Col::new("name", t(k::common::COL_NAME), Width::Fill),
+            Col::new("mod", t(k::common::COL_MOD), Width::Share(0.22)),
+            Col::new("flags", t(k::plugins::COL_FLAGS), Width::Fixed(34.0)),
+            Col::new("priority", t(k::common::COL_PRIORITY), Width::Fixed(46.0)),
+            Col::new("index", t(k::plugins::COL_INDEX), Width::Fixed(48.0)),
         ];
         let view = ctx.lists.entry("plugins".to_owned()).or_default();
         let head = list::header(ui, &columns, view, SortBy::new(row::PRIORITY, false));

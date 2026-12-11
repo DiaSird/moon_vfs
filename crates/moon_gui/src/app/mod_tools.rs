@@ -1,7 +1,7 @@
 //! The mod list's context menu commands beyond editing the list: install next to a mod,
 //! reinstall, back up a mod, export to CSV, fold every group but one.
 
-use moon_i18n::tf;
+use moon_i18n::{k, tf};
 use std::path::PathBuf;
 
 use moon_core::{ModId, ModKind, Side};
@@ -53,13 +53,13 @@ impl App {
             ModTool::Backup(id) => match session.backup_target(id) {
                 Ok((name, source, target)) => {
                     self.install_near = Some((id, Side::After));
-                    self.info(tf("ui.copying_to", &[("name", &name)]));
+                    self.info(tf(k::status::COPYING_TO, &[("name", &name)]));
                     self.jobs.copy_mod(source, target, name);
                 }
                 Err(e) => self.error(e.to_string()),
             },
             ModTool::ExportCsv(path) => match std::fs::write(&path, session.mods_csv()) {
-                Ok(()) => self.info(tf("ui.exported_to", &[("path", &path.display().to_string())])),
+                Ok(()) => self.info(tf(k::status::EXPORTED_TO, &[("path", &path.display().to_string())])),
                 Err(e) => self.error(format!("{}: {e}", path.display())),
             },
             ModTool::CollapseOthers(keep) => {

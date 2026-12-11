@@ -3,7 +3,7 @@
 
 use egui::{Margin, RichText, ScrollArea, vec2};
 use egui_glass::{Button, Palette, widgets};
-use moon_i18n::{t, tf};
+use moon_i18n::{k, t, tf};
 use moon_plugin::PanelCtx;
 
 use crate::{
@@ -39,7 +39,8 @@ impl App {
                     let current = visible.contains(&index).then(|| icon(&mut self.exe_icons, index)).flatten();
                     let image =
                         crate::ui::exe_icons::image(current.as_ref(), 20.0).unwrap_or_else(|| Icon::Program.image());
-                    let title = exes.get(index).filter(|e| !e.hidden).map_or(t("ui.no_program"), |e| e.title.as_str());
+                    let title =
+                        exes.get(index).filter(|e| !e.hidden).map_or(t(k::run::NO_PROGRAM), |e| e.title.as_str());
                     // A button and a popup list rather than a combo box: icons per entry, a
                     // bounded height, and the same menu style as everywhere else.
                     // Run and the shortcut button take about 150 points; the picker gets the
@@ -48,7 +49,7 @@ impl App {
                     let picker = Button::new(RichText::new(format!("{title}  ▾")).strong())
                         .icon(image, vec2(20.0, 20.0))
                         .min_size(vec2(width, 30.0));
-                    let response = ui.add(picker).on_hover_text(t("ui.program_to_run_right_click_one_to_pin_it"));
+                    let response = ui.add(picker).on_hover_text(t(k::run::PROGRAM_TO_RUN_RIGHT_CLICK_ONE_TO_PIN_IT));
                     egui::Popup::menu(&response).width(width).show(|ui| {
                         egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
                             for &i in &visible {
@@ -67,9 +68,9 @@ impl App {
                                 }
                                 row.context_menu(|ui| {
                                     let pin = if exe.toolbar {
-                                        t("ui.remove_from_tool_bar")
+                                        t(k::common::REMOVE_FROM_TOOL_BAR)
                                     } else {
-                                        t("ui.add_to_tool_bar")
+                                        t(k::run::ADD_TO_TOOL_BAR)
                                     };
                                     if egui_glass::widgets::menu_item(ui, egui_glass::MenuItem::new(pin)) {
                                         self.actions.push(Action::PinExecutable(i, !exe.toolbar));
@@ -78,7 +79,8 @@ impl App {
                             }
                         });
                         ui.separator();
-                        let edit = egui_glass::MenuItem::new(t("ui.edit_executables")).icon(Icon::Executables.image());
+                        let edit =
+                            egui_glass::MenuItem::new(t(k::run::EDIT_EXECUTABLES)).icon(Icon::Executables.image());
                         if egui_glass::widgets::menu_item(ui, edit) {
                             self.actions.push(Action::EditExecutables(index));
                         }
@@ -87,7 +89,7 @@ impl App {
                     if let Some((title, launched)) = &self.running {
                         // Running: MO2's lock window as a button: what runs, and Stop.
                         ui.add(egui::Spinner::new().size(16.0));
-                        let stop = Button::new(RichText::new(t("ui.stop")).size(15.0)).danger();
+                        let stop = Button::new(RichText::new(t(k::run::STOP)).size(15.0)).danger();
                         if ui
                             .add(stop)
                             .on_hover_text(format!("{title} is running: end it and what it started"))
@@ -97,7 +99,7 @@ impl App {
                         }
                     } else {
                         let can_run = !visible.is_empty() && !self.jobs.is_busy();
-                        let run = Button::new(RichText::new(t("ui.run")).size(15.0))
+                        let run = Button::new(RichText::new(t(k::run::RUN)).size(15.0))
                             .icon(Icon::Run.image(), vec2(18.0, 18.0))
                             .primary();
                         if ui.add_enabled(can_run, run).clicked() {
@@ -107,14 +109,18 @@ impl App {
                     // MO2's shortcut button: tool bar, desktop, Start menu.
                     if let Some(exe) = exes.get(index).filter(|_| !visible.is_empty()) {
                         crate::ui::icons::menu(ui, Icon::Link, "Shortcut", |ui| {
-                            let pin = if exe.toolbar { t("ui.remove_from_tool_bar") } else { t("ui.add_to_tool_bar") };
+                            let pin = if exe.toolbar {
+                                t(k::common::REMOVE_FROM_TOOL_BAR)
+                            } else {
+                                t(k::run::ADD_TO_TOOL_BAR)
+                            };
                             if ui.add(egui_glass::MenuItem::new(pin)).clicked() {
                                 self.actions.push(Action::PinExecutable(index, !exe.toolbar));
                                 ui.close();
                             }
                             for place in [Place::Desktop, Place::StartMenu] {
                                 let item =
-                                    egui_glass::MenuItem::new(tf("ui.create_shortcut", &[("place", place.label())]));
+                                    egui_glass::MenuItem::new(tf(k::run::CREATE_SHORTCUT, &[("place", place.label())]));
                                 if egui_glass::widgets::menu_item(ui, item) {
                                     self.actions.push(Action::Shortcut(index, place));
                                 }

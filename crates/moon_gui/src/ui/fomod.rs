@@ -4,7 +4,7 @@
 use egui::{Align, Layout, RichText, ScrollArea, Ui, vec2};
 use egui_glass::{Button, Palette, widgets};
 use moon_fomod::{ChoiceType, GroupKind, Wizard};
-use moon_i18n::{t, tf};
+use moon_i18n::{k, t, tf};
 
 use crate::{app::App, jobs::FomodReady};
 
@@ -32,7 +32,7 @@ impl App {
             .as_ref()
             .map_or_else(Vec::new, |s| s.plugins().plugins().iter().map(|p| (p.name.clone(), p.enabled)).collect());
         let wizard = Wizard::new(fomod.config.clone(), plugins);
-        self.info(tf("ui.choose_options_of", &[("name", &ready.guess.name)]));
+        self.info(tf(k::fomod::CHOOSE_OPTIONS_OF, &[("name", &ready.guess.name)]));
         self.fomod = Some(Box::new(FomodWindow { ready, wizard, focus: None }));
     }
 
@@ -70,7 +70,7 @@ impl FomodWindow {
         let p = Palette::get(ui.ctx());
         self.header(ui, &p);
         if !self.wizard.requirements_met() {
-            ui.label(RichText::new(t("ui.this_installer_s_requirements_are_not_met_it_may")).color(p.warn));
+            ui.label(RichText::new(t(k::fomod::THIS_INSTALLER_S_REQUIREMENTS_ARE_NOT_MET_IT_MAY)).color(p.warn));
         }
         let footer = 40.0;
         let body = (ui.available_height() - footer).max(120.0);
@@ -85,20 +85,20 @@ impl FomodWindow {
         ui.separator();
         ui.horizontal(|ui| {
             let mut step = Step::Stay;
-            if ui.add(Button::new(t("ui.cancel")).ghost()).clicked() {
+            if ui.add(Button::new(t(k::common::CANCEL)).ghost()).clicked() {
                 step = Step::Cancel;
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let ready = self.wizard.page_complete();
                 if self.wizard.has_next() {
-                    if ui.add_enabled(ready, Button::new(t("ui.next")).primary()).clicked() {
+                    if ui.add_enabled(ready, Button::new(t(k::fomod::NEXT)).primary()).clicked() {
                         self.wizard.next();
                         self.focus = None;
                     }
-                } else if ui.add_enabled(ready, Button::new(t("ui.install")).primary()).clicked() {
+                } else if ui.add_enabled(ready, Button::new(t(k::common::INSTALL)).primary()).clicked() {
                     step = Step::Install;
                 }
-                if ui.add_enabled(self.wizard.has_back(), Button::new(t("ui.back"))).clicked() {
+                if ui.add_enabled(self.wizard.has_back(), Button::new(t(k::fomod::BACK))).clicked() {
                     self.wizard.back();
                     self.focus = None;
                 }
@@ -131,7 +131,7 @@ impl FomodWindow {
     /// The groups of the current page.
     fn page(&mut self, ui: &mut Ui, p: &Palette) {
         let Some(step) = self.wizard.page() else {
-            ui.label(RichText::new(t("ui.nothing_to_choose_install_copies_the_installer_s")).color(p.text2));
+            ui.label(RichText::new(t(k::fomod::NOTHING_TO_CHOOSE_INSTALL_COPIES_THE_INSTALLER_S)).color(p.text2));
             return;
         };
         let groups = self.wizard.config().steps[step].groups.clone();
@@ -199,7 +199,7 @@ impl FomodWindow {
         let Some(choice) = focus.and_then(|(g, c)| groups.get(g)?.choices.get(c)) else { return };
         ScrollArea::vertical().id_salt("fomod_details").show(ui, |ui| {
             ui.label(RichText::new(&choice.name).strong());
-            let text = if choice.description.is_empty() { t("ui.no_description") } else { &choice.description };
+            let text = if choice.description.is_empty() { t(k::fomod::NO_DESCRIPTION) } else { &choice.description };
             ui.label(RichText::new(text).color(p.text2));
             if let Some(path) = choice.image.as_deref().and_then(|i| fomod.file(i)) {
                 ui.add_space(6.0);

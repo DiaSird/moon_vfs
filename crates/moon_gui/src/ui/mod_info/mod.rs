@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use egui::Ui;
 use egui_glass::{Button, Palette, widgets};
 use moon_core::{ModId, ModMeta, Session, session::FileConflicts};
-use moon_i18n::t;
+use moon_i18n::{k, t};
 
 use self::conflicts::{Clicked, conflicts_tab};
 use crate::app::{Action, App, Manage};
@@ -71,11 +71,17 @@ impl App {
         let mut go: Option<ModId> = None;
         let mut save = false;
         egui_glass::GlassWindow::new("mod_info", entry.name.as_str())
-            .subtitle(t("ui.mod_information"))
+            .subtitle(t(k::mod_info::MOD_INFORMATION))
             .size(660.0, 0.0)
             .tall()
             .show(&self.ctx, &mut open, |ui| {
-                widgets::segmented(ui, "mod_info_tab", &mut info.tab, &[t("ui.col_conflicts"), t("ui.general")], false);
+                widgets::segmented(
+                    ui,
+                    "mod_info_tab",
+                    &mut info.tab,
+                    &[t(k::common::COL_CONFLICTS), t(k::common::GENERAL)],
+                    false,
+                );
                 ui.add_space(6.0);
                 if info.tab == 0 {
                     for request in conflicts_tab(ui, session, &mut info, &p) {
@@ -95,10 +101,10 @@ impl App {
                     let at = ids.iter().position(|i| *i == info.id);
                     let prev = at.and_then(|a| a.checked_sub(1)).and_then(|a| ids.get(a));
                     let next = at.and_then(|a| ids.get(a + 1));
-                    if ui.add_enabled(prev.is_some(), Button::new(t("ui.previous")).ghost()).clicked() {
+                    if ui.add_enabled(prev.is_some(), Button::new(t(k::mod_info::PREVIOUS)).ghost()).clicked() {
                         go = prev.copied();
                     }
-                    if ui.add_enabled(next.is_some(), Button::new(t("ui.next_2")).ghost()).clicked() {
+                    if ui.add_enabled(next.is_some(), Button::new(t(k::common::NEXT_2)).ghost()).clicked() {
                         go = next.copied();
                     }
                 });
@@ -119,21 +125,21 @@ impl App {
 /// Returns whether Save was pressed.
 fn general_tab(ui: &mut Ui, meta: &mut ModMeta) -> bool {
     egui::Grid::new("mod_info_general").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
-        ui.label(t("ui.version"));
+        ui.label(t(k::common::VERSION));
         ui.add(egui::TextEdit::singleline(&mut meta.version).desired_width(200.0));
         ui.end_row();
-        ui.label(t("ui.nexus_id"));
+        ui.label(t(k::mod_info::NEXUS_ID));
         let mut id = meta.nexus_id.map(|n| n.to_string()).unwrap_or_default();
         if ui.add(egui::TextEdit::singleline(&mut id).desired_width(120.0)).changed() {
             meta.nexus_id = id.trim().parse().ok();
         }
         ui.end_row();
-        ui.label(t("ui.comments"));
+        ui.label(t(k::mod_info::COMMENTS));
         ui.add(egui::TextEdit::singleline(&mut meta.comments).desired_width(380.0));
         ui.end_row();
     });
-    ui.label(t("ui.notes"));
+    ui.label(t(k::mod_info::NOTES));
     ui.add(egui::TextEdit::multiline(&mut meta.notes).desired_width(f32::INFINITY).desired_rows(8));
     ui.add_space(4.0);
-    ui.add(Button::new(t("ui.save")).primary()).clicked()
+    ui.add(Button::new(t(k::common::SAVE)).primary()).clicked()
 }

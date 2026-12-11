@@ -9,7 +9,7 @@ use egui_glass::{
     Palette,
     widgets::{self, ToastLevel},
 };
-use moon_i18n::t;
+use moon_i18n::{k, t};
 
 use crate::app::App;
 
@@ -59,7 +59,7 @@ impl App {
                             let response = ui.add(label);
                             // An error stays until read: a click clears it.
                             if status.level == ToastLevel::Error
-                                && response.on_hover_text(t("ui.click_to_dismiss")).clicked()
+                                && response.on_hover_text(t(k::status::CLICK_TO_DISMISS)).clicked()
                             {
                                 dismiss = true;
                             }
@@ -107,5 +107,5 @@ fn api_counter(ui: &mut egui::Ui, p: &Palette, limit: moon_nexus::RateLimit) {
     ui.label(
         RichText::new(format!("API  D: {}  H: {}", left(limit.daily), left(limit.hourly))).size(11.5).color(color),
     )
-    .on_hover_text(t("ui.nexus_mods_requests_left_today_d_and_this_hour_h"));
+    .on_hover_text(t(k::status::NEXUS_MODS_REQUESTS_LEFT_TODAY_D_AND_THIS_HOUR_H));
 }

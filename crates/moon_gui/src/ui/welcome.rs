@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use egui::{Id, RichText, Ui};
 use egui_glass::{Button, Palette, widgets};
 use moon_core::{Instance, mo2::instances::FoundInstance};
-use moon_i18n::{t, tf};
+use moon_i18n::{k, t, tf};
 
 use crate::{
     app::{Action, App},
@@ -36,13 +36,13 @@ impl App {
                 ui.set_width(COLUMN.min(ui.available_width()));
                 title(ui);
                 ui.vertical_centered(|ui| {
-                    ui.label(RichText::new(t("ui.pick_an_instance_or_add_a_game")).color(p.text2));
+                    ui.label(RichText::new(t(k::instances::PICK_AN_INSTANCE_OR_ADD_A_GAME)).color(p.text2));
                 });
                 ui.add_space(18.0);
                 widgets::card(ui, |ui| {
-                    widgets::section_label(ui, t("ui.instances"));
+                    widgets::section_label(ui, t(k::instances::INSTANCES));
                     if self.instances.is_empty() {
-                        ui.label(RichText::new(t("ui.none_yet")).color(p.text3));
+                        ui.label(RichText::new(t(k::instances::NONE_YET)).color(p.text3));
                     }
                     for name in self.instances.clone() {
                         let icon = self.instance_icon(ui.ctx(), &name);
@@ -55,13 +55,13 @@ impl App {
                 self.mo2_card(ui, p);
                 ui.add_space(12.0);
                 ui.horizontal(|ui| {
-                    if ui.add(Button::new(t("ui.add_game")).primary()).clicked() {
+                    if ui.add(Button::new(t(k::instances::ADD_GAME)).primary()).clicked() {
                         self.new_game = Some(NewGame::start());
                     }
-                    if ui.add(Button::new(t("ui.detect_steam_games"))).clicked() {
+                    if ui.add(Button::new(t(k::common::DETECT_STEAM_GAMES))).clicked() {
                         self.actions.push(Action::DetectSteam);
                     }
-                    if ui.add(Button::new(t("ui.import_mo2_game_plugins"))).clicked() {
+                    if ui.add(Button::new(t(k::instances::IMPORT_MO2_GAME_PLUGINS))).clicked() {
                         self.actions.push(Action::ImportMo2Games);
                     }
                 });
@@ -81,18 +81,19 @@ impl App {
             found.iter().filter(|f| !self.instances.iter().any(|i| i.eq_ignore_ascii_case(&f.name))).collect();
         let mut next: Option<Next> = None;
         widgets::card(ui, |ui| {
-            widgets::section_label(ui, t("ui.move_from_mod_organizer_2"));
+            widgets::section_label(ui, t(k::instances::MOVE_FROM_MOD_ORGANIZER_2));
             let note = "Mods, downloads and overwrite are used in place (nothing copied); profiles, \
                         backups and settings are imported.";
             ui.label(RichText::new(note).small().color(p.text3));
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                let all = Button::new(tf("ui.import_all_mo2_n", &[("n", &missing.len().to_string())])).primary();
+                let all =
+                    Button::new(tf(k::instances::IMPORT_ALL_MO2_N, &[("n", &missing.len().to_string())])).primary();
                 if ui.add_enabled(!missing.is_empty(), all).clicked() {
                     next = Some(Next::Mo2All(missing.iter().map(|f| (*f).clone()).collect()));
                 }
-                let hover = t("ui.a_portable_mo2_instance_its_data_folder_or_a_fol");
-                if ui.add(Button::new(t("ui.other_mo2_folder"))).on_hover_text(hover).clicked() {
+                let hover = t(k::instances::A_PORTABLE_MO2_INSTANCE_ITS_DATA_FOLDER_OR_A_FOL);
+                if ui.add(Button::new(t(k::common::OTHER_MO2_FOLDER))).on_hover_text(hover).clicked() {
                     next = pick_mo2_folder();
                 }
             });

@@ -7,7 +7,7 @@ mod editor;
 
 use egui_glass::Button;
 use moon_core::{InstanceConfig, instance::Executable};
-use moon_i18n::t;
+use moon_i18n::{k, t};
 
 use crate::app::{Action, App};
 
@@ -43,8 +43,8 @@ impl App {
         let mut open = true;
         let (mut save, mut cancel) = (false, false);
         let instance = &session.instance;
-        let window = egui_glass::GlassWindow::new("executables", t("ui.executables"))
-            .subtitle(t("ui.programs_started_through_the_virtual_file_system"))
+        let window = egui_glass::GlassWindow::new("executables", t(k::executables::EXECUTABLES))
+            .subtitle(t(k::executables::PROGRAMS_STARTED_THROUGH_THE_VIRTUAL_FILE_SYSTEM))
             .size(720.0, 0.0)
             .tall();
         window.show(&self.ctx, &mut open, |ui| {
@@ -65,8 +65,8 @@ impl App {
             });
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                save = ui.add(Button::new(t("ui.save")).primary()).clicked();
-                cancel = ui.add(Button::new(t("ui.cancel")).ghost()).clicked();
+                save = ui.add(Button::new(t(k::common::SAVE)).primary()).clicked();
+                cancel = ui.add(Button::new(t(k::common::CANCEL)).ghost()).clicked();
             });
         });
         if save {

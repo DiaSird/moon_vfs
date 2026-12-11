@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use egui::{RichText, Ui};
 use egui_glass::{Button, Palette};
-use moon_i18n::t;
+use moon_i18n::{k, t};
 use moon_plugin::{PanelCtx, Request, Tool};
 
 #[derive(Debug, Default)]
@@ -72,7 +72,7 @@ impl Tool for IniEditor {
     fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
         let p = Palette::get(ui.ctx());
         if self.files.is_empty() {
-            ui.label(RichText::new(t("ui.no_game_inis_for_this_profile_yet_the_game_write")).color(p.text3));
+            ui.label(RichText::new(t(k::ini_editor::NO_GAME_INIS_FOR_THIS_PROFILE_YET_THE_GAME_WRITE)).color(p.text3));
             return;
         }
         ui.horizontal(|ui| {
@@ -92,12 +92,13 @@ impl Tool for IniEditor {
                 self.selected = picked;
                 self.load();
             }
-            let save = Button::new(if self.dirty { t("ui.save_dirty") } else { t("ui.save") }).primary();
+            let save =
+                Button::new(if self.dirty { t(k::ini_editor::SAVE_DIRTY) } else { t(k::common::SAVE) }).primary();
             if ui.add_enabled(self.dirty, save).clicked() {
                 ctx.requests.push(Request::WriteFile(self.files[self.selected].clone(), self.bytes()));
                 self.dirty = false;
             }
-            if ui.add(Button::new(t("ui.reload")).ghost()).clicked() {
+            if ui.add(Button::new(t(k::ini_editor::RELOAD)).ghost()).clicked() {
                 self.load();
             }
             ui.label(RichText::new(self.files[self.selected].display().to_string()).small().color(p.text3));

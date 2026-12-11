@@ -19,7 +19,7 @@ use std::path::PathBuf;
 
 use egui_glass::Palette;
 use moon_core::{GameDef, GameRegistry, Instance, mo2};
-use moon_i18n::t;
+use moon_i18n::{k, t};
 
 pub(super) use self::quick::pick_mo2_folder;
 
@@ -105,7 +105,10 @@ fn steps_header(ui: &mut egui::Ui, step: &Step, p: &Palette) {
         Step::Paths(_) => 2,
     };
     ui.horizontal(|ui| {
-        for (i, title) in [t("ui.step_game"), t("ui.step_folders"), t("ui.step_paths")].into_iter().enumerate() {
+        for (i, title) in [t(k::new_game::STEP_GAME), t(k::new_game::STEP_FOLDERS), t(k::new_game::STEP_PATHS)]
+            .into_iter()
+            .enumerate()
+        {
             if i > 0 {
                 ui.label(egui::RichText::new("›").color(p.text3));
             }
@@ -125,23 +128,23 @@ fn footer(ui: &mut egui::Ui, step: &Step) -> Option<Next> {
     ui.separator();
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| match step {
         Step::Configure(c) => {
-            if ui.add_enabled(c.can_continue(), Button::new(t("ui.next_2")).primary()).clicked() {
+            if ui.add_enabled(c.can_continue(), Button::new(t(k::common::NEXT_2)).primary()).clicked() {
                 next = Some(Next::Paths);
             }
-            if ui.add(Button::new(t("ui.back_2")).ghost()).clicked() {
+            if ui.add(Button::new(t(k::new_game::BACK_2)).ghost()).clicked() {
                 next = Some(Next::Back);
             }
         }
         Step::Paths(paths) => {
-            if ui.add_enabled(paths.ready(), Button::new(t("ui.create_instance")).primary()).clicked() {
+            if ui.add_enabled(paths.ready(), Button::new(t(k::new_game::CREATE_INSTANCE)).primary()).clicked() {
                 next = Some(Next::Create);
             }
-            if ui.add(Button::new(t("ui.back_2")).ghost()).clicked() {
+            if ui.add(Button::new(t(k::new_game::BACK_2)).ghost()).clicked() {
                 next = Some(Next::Back);
             }
         }
         Step::Pick(_) | Step::Moving => {
-            let hint = t("ui.click_mo2_hint");
+            let hint = t(k::new_game::CLICK_MO2_HINT);
             ui.label(egui::RichText::new(hint).small());
         }
     });
@@ -155,8 +158,8 @@ impl App {
         let mut open = true;
         let mut next = Next::Stay;
         // A fixed size: the window must not jump while moving between steps or as lists fill.
-        egui_glass::GlassWindow::new("new_game", t("ui.add_a_game"))
-            .subtitle(t("ui.a_steam_game_any_folder_or_an_mo2_instance"))
+        egui_glass::GlassWindow::new("new_game", t(k::new_game::ADD_A_GAME))
+            .subtitle(t(k::new_game::A_STEAM_GAME_ANY_FOLDER_OR_AN_MO2_INSTANCE))
             .size(WINDOW, 0.0)
             .tall()
             .show(&self.ctx, &mut open, |ui| {

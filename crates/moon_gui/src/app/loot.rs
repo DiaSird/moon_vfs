@@ -2,7 +2,7 @@
 //! result replaces the order after a backup of the old one (undo is "Restore backup").
 
 use egui_glass::widgets::ToastLevel;
-use moon_i18n::{t, tf};
+use moon_i18n::{k, t, tf};
 use moon_loot::{LootGame, Request};
 
 use super::App;
@@ -45,7 +45,7 @@ impl App {
         let local_dir =
             instance.game.plugins.as_ref().and_then(|rules| dirs::data_local_dir().map(|d| d.join(&rules.appdata)));
         let request = Request { game, game_dir: instance.config.game_dir.clone(), local_dir, plugins, data_dirs };
-        self.notify(ToastLevel::Busy, t("ui.sorting_with_loot").to_owned());
+        self.notify(ToastLevel::Busy, t(k::status::SORTING_WITH_LOOT).to_owned());
         self.sorting = true;
         self.jobs.loot_sort(request);
     }
@@ -65,7 +65,7 @@ impl App {
 
     /// Apply LOOT's order, keeping the old one as a backup; the message to show.
     fn loot_sorted(&mut self, order: &[String]) -> Result<String, String> {
-        let Some(session) = &mut self.session else { return Err(t("ui.no_open_profile").to_owned()) };
+        let Some(session) = &mut self.session else { return Err(t(k::status::NO_OPEN_PROFILE).to_owned()) };
         let before: Vec<String> = session.plugins().plugins().iter().map(|p| p.name.clone()).collect();
         let after: Vec<String> = {
             let mut list = session.plugins().clone();
@@ -75,14 +75,14 @@ impl App {
         let moved = before.iter().zip(&after).filter(|(b, a)| b != a).count();
         if moved == 0 {
             // Nothing to store: no backup either, or every press would add an identical one.
-            return Ok(t("ui.already_sorted").to_owned());
+            return Ok(t(k::status::ALREADY_SORTED).to_owned());
         }
         session
             .create_backup(moon_core::BackupKind::Plugins)
-            .map_err(|e| tf("ui.backup_before_sorting", &[("error", &e.to_string())]))?;
+            .map_err(|e| tf(k::status::BACKUP_BEFORE_SORTING, &[("error", &e.to_string())]))?;
         session.edit_plugins(|list| list.set_order(order)).map_err(|e| format!("Plugins: {e}"))?;
         // The plugins tab caches per-position columns by generation: make it recompute.
         self.rows.invalidate();
-        Ok(tf("ui.sorted_with_loot", &[("n", &moved.to_string())]))
+        Ok(tf(k::status::SORTED_WITH_LOOT, &[("n", &moved.to_string())]))
     }
 }

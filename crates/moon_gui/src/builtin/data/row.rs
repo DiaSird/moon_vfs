@@ -3,7 +3,7 @@
 
 use egui::{Align2, Rangef, Rect, RichText, Sense, TextStyle, Ui, pos2, vec2};
 use egui_glass::Palette;
-use moon_i18n::{t, tf};
+use moon_i18n::{k, t, tf};
 use moon_plugin::{PanelCtx, Request};
 
 use super::{DataPanel, Fold, INDENT, NAME, ORIGIN, ROW, elided, layer_name, menu_item, source_of, tree_menu};
@@ -42,14 +42,14 @@ impl DataPanel {
             *fold = Some(Fold::Toggle(node));
         }
         response.context_menu(|ui| {
-            let label = if n.open { t("tree.collapse") } else { t("tree.expand") };
+            let label = if n.open { t(k::tree::COLLAPSE) } else { t(k::tree::EXPAND) };
             if menu_item(ui, label) {
                 *fold = Some(Fold::Toggle(node));
             }
-            if menu_item(ui, t("tree.expand_below")) {
+            if menu_item(ui, t(k::tree::EXPAND_BELOW)) {
                 *fold = Some(Fold::Below(node, true));
             }
-            if menu_item(ui, t("tree.collapse_below")) {
+            if menu_item(ui, t(k::tree::COLLAPSE_BELOW)) {
                 *fold = Some(Fold::Below(node, false));
             }
             ui.separator();
@@ -57,10 +57,10 @@ impl DataPanel {
             ui.separator();
             // The folder as it is in the mod that wins one of its files.
             let path = source_of(ctx.session, n.sample, &n.rel);
-            if menu_item(ui, t("tree.open_folder")) {
+            if menu_item(ui, t(k::tree::OPEN_FOLDER)) {
                 ctx.requests.push(Request::OpenPath(path.clone()));
             }
-            if menu_item(ui, t("tree.reveal")) {
+            if menu_item(ui, t(k::tree::REVEAL)) {
                 ctx.requests.push(Request::Reveal(path));
             }
         });
@@ -108,23 +108,23 @@ impl DataPanel {
             ui.label(RichText::new(layer_name(session, it.winner)).color(p.text3));
             if !it.hidden.is_empty() {
                 let losers: Vec<&str> = it.hidden.iter().map(|&l| layer_name(session, l)).collect();
-                ui.label(RichText::new(tf("tree.also_in", &[("mods", &losers.join(", "))])).color(p.warn));
+                ui.label(RichText::new(tf(k::tree::ALSO_IN, &[("mods", &losers.join(", "))])).color(p.warn));
             }
         });
         let path = source_of(session, it.winner, &it.rel);
         let origin = session.mod_of_layer(it.winner);
         response.context_menu(|ui| {
-            if menu_item(ui, t("tree.open")) {
+            if menu_item(ui, t(k::tree::OPEN)) {
                 ctx.requests.push(Request::OpenPath(path.clone()));
             }
-            if menu_item(ui, t("tree.reveal")) {
+            if menu_item(ui, t(k::tree::REVEAL)) {
                 ctx.requests.push(Request::Reveal(path.clone()));
             }
             if let Some(origin) = origin {
-                if menu_item(ui, t("tree.select_origin")) {
+                if menu_item(ui, t(k::tree::SELECT_ORIGIN)) {
                     ctx.requests.push(Request::Select(origin));
                 }
-                if menu_item(ui, t("tree.hide")) {
+                if menu_item(ui, t(k::tree::HIDE)) {
                     ctx.requests.push(Request::HideFiles(origin, vec![it.rel.to_string()]));
                 }
             }

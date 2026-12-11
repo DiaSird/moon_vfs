@@ -10,7 +10,7 @@ use std::{path::PathBuf, sync::Arc};
 use egui::{RichText, ScrollArea, Sense, Ui, vec2};
 use egui_glass::{MenuItem, Palette, widgets::SortBy};
 use moon_core::{ModId, Session};
-use moon_i18n::{t, tf};
+use moon_i18n::{k, t, tf};
 use moon_plugin::{Panel, PanelCtx, Request};
 
 use super::list::{self, Cells, Col, Width};
@@ -35,11 +35,11 @@ enum State {
 impl State {
     fn label(self) -> &'static str {
         match self {
-            Self::Loses => t("ui.state_overwritten"),
-            Self::Wins => t("ui.state_overwrites"),
+            Self::Loses => t(k::mod_files::STATE_OVERWRITTEN),
+            Self::Wins => t(k::mod_files::STATE_OVERWRITES),
             Self::Unique => "",
-            Self::Hidden => t("ui.state_hidden"),
-            Self::Inactive => t("ui.state_inactive"),
+            Self::Hidden => t(k::mod_files::STATE_HIDDEN),
+            Self::Inactive => t(k::mod_files::STATE_INACTIVE),
         }
     }
 }
@@ -115,7 +115,7 @@ impl ModFilesPanel {
                 .small(),
         );
         for (title, layers, color) in
-            [(t("ui.wins_over"), &c.wins_over, p.ok), (t("ui.loses_to"), &c.loses_to, p.danger)]
+            [(t(k::mod_files::WINS_OVER), &c.wins_over, p.ok), (t(k::mod_files::LOSES_TO), &c.loses_to, p.danger)]
         {
             if layers.is_empty() {
                 continue;
@@ -137,13 +137,13 @@ fn path_menu(ui: &mut Ui, ctx: &mut PanelCtx<'_>, id: ModId, line: &Line) {
             ui.close();
         }
     };
-    item(ui, t("tree.open"), Request::OpenPath(mine.clone()));
-    item(ui, t("tree.reveal"), Request::Reveal(mine.clone()));
+    item(ui, t(k::tree::OPEN), Request::OpenPath(mine.clone()));
+    item(ui, t(k::tree::REVEAL), Request::Reveal(mine.clone()));
     let files = vec![line.path.to_string()];
     if line.state == State::Hidden {
-        item(ui, t("tree.unhide"), Request::UnhideFiles(id, files));
+        item(ui, t(k::tree::UNHIDE), Request::UnhideFiles(id, files));
     } else {
-        item(ui, t("tree.hide"), Request::HideFiles(id, files));
+        item(ui, t(k::tree::HIDE), Request::HideFiles(id, files));
     }
     if line.state == State::Loses
         && let Some(&winner) = line.others.first()
@@ -151,14 +151,14 @@ fn path_menu(ui: &mut Ui, ctx: &mut PanelCtx<'_>, id: ModId, line: &Line) {
         ui.separator();
         let theirs = moon_overlay::path::join(&dir_of(session, winner), &line.path);
         let name = name_of(session, winner);
-        item(ui, &tf("ui.open_winning_file", &[("name", name)]), Request::OpenPath(theirs.clone()));
-        item(ui, t("ui.reveal_the_winning_file"), Request::Reveal(theirs));
+        item(ui, &tf(k::common::OPEN_WINNING_FILE, &[("name", name)]), Request::OpenPath(theirs.clone()));
+        item(ui, t(k::common::REVEAL_THE_WINNING_FILE), Request::Reveal(theirs));
         if let Some(winner) = winner {
-            item(ui, &tf("ui.go_to", &[("name", name)]), Request::Select(winner));
+            item(ui, &tf(k::common::GO_TO, &[("name", name)]), Request::Select(winner));
         }
     }
     ui.separator();
-    if ui.add(MenuItem::new(t("tree.copy_path"))).clicked() {
+    if ui.add(MenuItem::new(t(k::tree::COPY_PATH))).clicked() {
         ui.ctx().copy_text(mine.display().to_string());
         ui.close();
     }
@@ -170,13 +170,13 @@ impl Panel for ModFilesPanel {
     }
 
     fn title(&self) -> &str {
-        t("ui.col_files")
+        t(k::common::COL_FILES)
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
         let p = Palette::get(ui.ctx());
         let Some(&id) = ctx.selection.first() else {
-            ui.label(RichText::new(t("ui.select_a_mod")).color(p.text3));
+            ui.label(RichText::new(t(k::mod_files::SELECT_A_MOD)).color(p.text3));
             return;
         };
         if self.key != Some((id, ctx.generation)) {
@@ -184,11 +184,11 @@ impl Panel for ModFilesPanel {
             self.key = Some((id, ctx.generation));
         }
         Self::summary(ui, ctx.session, id, &p);
-        egui_glass::widgets::search_field(ui, &mut self.filter, t("ui.filter"), ui.available_width());
+        egui_glass::widgets::search_field(ui, &mut self.filter, t(k::common::FILTER), ui.available_width());
         let columns = [
-            Col::new("path", t("ui.col_path"), Width::Fill),
-            Col::new("state", t("ui.col_state"), Width::Fixed(76.0)),
-            Col::new("others", t("ui.col_other_mods"), Width::Share(0.3)),
+            Col::new("path", t(k::mod_files::COL_PATH), Width::Fill),
+            Col::new("state", t(k::mod_files::COL_STATE), Width::Fixed(76.0)),
+            Col::new("others", t(k::mod_files::COL_OTHER_MODS), Width::Share(0.3)),
         ];
         let view = ctx.lists.entry("files".to_owned()).or_default();
         let head = list::header(ui, &columns, view, SortBy::new(PATH, false));
@@ -200,7 +200,7 @@ impl Panel for ModFilesPanel {
         let shown: Vec<&Line> =
             self.lines.iter().filter(|l| needle.is_empty() || l.path.to_lowercase().contains(&needle)).collect();
         if shown.is_empty() {
-            ui.label(RichText::new(t("ui.no_files")).color(p.text3));
+            ui.label(RichText::new(t(k::mod_files::NO_FILES)).color(p.text3));
             return;
         }
         ui.spacing_mut().item_spacing.y = 0.0;

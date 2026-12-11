@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use egui::{ComboBox, RichText, ScrollArea, Ui};
 use egui_glass::{Button, Palette, Switch, widgets};
 use moon_core::instance::{Executable, config::GAME_DIR};
-use moon_i18n::{t, tf};
+use moon_i18n::{k, t, tf};
 
 use crate::ui::{
     exe_icons::{self, ExeIcons},
@@ -45,7 +45,10 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
                 }
             });
             ui.horizontal(|ui| {
-                if ui.add(Button::new(t("ui.add")).small()).on_hover_text(t("ui.add_a_program_file")).clicked()
+                if ui
+                    .add(Button::new(t(k::executables::ADD)).small())
+                    .on_hover_text(t(k::executables::ADD_A_PROGRAM_FILE))
+                    .clicked()
                     && let Some(file) = rfd::FileDialog::new().set_directory(env.game_dir).pick_file()
                 {
                     let title = file.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
@@ -53,7 +56,7 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
                     *selected = exes.len() - 1;
                 }
                 let has = *selected < exes.len();
-                if ui.add_enabled(has, Button::new(t("ui.remove")).small().ghost()).clicked() {
+                if ui.add_enabled(has, Button::new(t(k::executables::REMOVE)).small().ghost()).clicked() {
                     exes.remove(*selected);
                     *selected = selected.saturating_sub(1);
                 }
@@ -72,37 +75,39 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
         // --- details -----------------------------------------------------------------------
         ui.vertical(|ui| {
             let Some(exe) = exes.get_mut(*selected) else {
-                ui.label(RichText::new(t("ui.no_program_add_one_with_add")).color(p.text3));
+                ui.label(RichText::new(t(k::executables::NO_PROGRAM_ADD_ONE_WITH_ADD)).color(p.text3));
                 return;
             };
             // Field widths are minimums, not desired widths: a grid's middle column keeps the
             // width of its first (narrow) sizing pass, and a desired width never grows it.
             egui::Grid::new("exe_fields").num_columns(3).spacing([8.0, 4.0]).show(ui, |ui| {
-                ui.label(t("ui.title"));
+                ui.label(t(k::executables::TITLE));
                 ui.add(egui::TextEdit::singleline(&mut exe.title).min_size(egui::vec2(300.0, 0.0)));
                 ui.end_row();
-                path_row(ui, t("ui.binary"), &mut exe.binary, env, false);
-                path_row(ui, t("ui.start_in"), &mut exe.working_dir, env, true);
-                ui.label(t("ui.arguments"));
+                path_row(ui, t(k::executables::BINARY), &mut exe.binary, env, false);
+                path_row(ui, t(k::executables::START_IN), &mut exe.working_dir, env, true);
+                ui.label(t(k::executables::ARGUMENTS));
                 ui.add(egui::TextEdit::singleline(&mut exe.arguments).min_size(egui::vec2(300.0, 0.0)));
                 ui.end_row();
-                ui.label(t("ui.steam_app_id"));
+                ui.label(t(k::executables::STEAM_APP_ID));
                 ui.add(
                     egui::TextEdit::singleline(&mut exe.steam_app_id)
-                        .hint_text(t("ui.game_default"))
+                        .hint_text(t(k::executables::GAME_DEFAULT))
                         .min_size(egui::vec2(120.0, 0.0)),
                 );
                 ui.end_row();
             });
             let resolved = (env.expand)(&exe.binary);
             if !exe.binary.is_empty() && !resolved.is_file() {
-                ui.colored_label(p.warn, tf("ui.not_found", &[("path", &resolved.display().to_string())]));
+                ui.colored_label(p.warn, tf(k::executables::NOT_FOUND, &[("path", &resolved.display().to_string())]));
             }
 
-            widgets::section_label(ui, t("ui.options"));
+            widgets::section_label(ui, t(k::common::OPTIONS));
             let mut to_mod = !exe.output_mod.is_empty();
             ui.horizontal(|ui| {
-                if ui.add(Switch::new(&mut to_mod, t("ui.create_files_in_mod_instead_of_overwrite"))).changed()
+                if ui
+                    .add(Switch::new(&mut to_mod, t(k::executables::CREATE_FILES_IN_MOD_INSTEAD_OF_OVERWRITE)))
+                    .changed()
                     && !to_mod
                 {
                     exe.output_mod.clear();
@@ -118,8 +123,8 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
                     });
                 }
             });
-            ui.add(Switch::new(&mut exe.toolbar, t("ui.show_in_the_tool_bar")));
-            ui.add(Switch::new(&mut exe.hidden, t("ui.hide_from_the_run_list")));
+            ui.add(Switch::new(&mut exe.toolbar, t(k::executables::SHOW_IN_THE_TOOL_BAR)));
+            ui.add(Switch::new(&mut exe.hidden, t(k::executables::HIDE_FROM_THE_RUN_LIST)));
         });
     });
 }
@@ -129,7 +134,7 @@ fn path_row(ui: &mut Ui, label: &str, value: &mut String, env: &Env<'_>, folder:
     ui.label(label);
     let hint = if folder { "the program's folder" } else { "%GAME_DIR%/game.exe" };
     ui.add(egui::TextEdit::singleline(value).hint_text(hint).min_size(egui::vec2(300.0, 0.0)));
-    if ui.add(Button::new(t("ui.browse")).small()).clicked() {
+    if ui.add(Button::new(t(k::common::BROWSE)).small()).clicked() {
         let dialog = rfd::FileDialog::new().set_directory(env.game_dir);
         let picked = if folder { dialog.pick_folder() } else { dialog.pick_file() };
         if let Some(path) = picked {

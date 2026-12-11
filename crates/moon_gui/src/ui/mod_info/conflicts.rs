@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use egui::{Align2, FontId, RichText, ScrollArea, Sense, Ui, vec2};
 use egui_glass::{MenuItem, Palette, widgets};
 use moon_core::{ModId, Session};
-use moon_i18n::{t, tf};
+use moon_i18n::{Key, k, t, tf};
 
 use super::{ModInfo, dir_of, name_of};
 use crate::app::Manage;
@@ -27,15 +27,20 @@ enum Line<'a> {
     Path { section: usize, path: &'a str, others: String, other: Option<Option<ModId>> },
 }
 
-const SECTIONS: [&str; 4] = ["ui.winning_conflicts", "ui.losing_conflicts", "ui.no_conflict", "ui.hidden_files"];
+const SECTIONS: [Key; 4] = [
+    k::mod_info::WINNING_CONFLICTS,
+    k::mod_info::LOSING_CONFLICTS,
+    k::mod_info::NO_CONFLICT,
+    k::mod_info::HIDDEN_FILES,
+];
 const HIDDEN: usize = 3;
 
 pub(super) fn conflicts_tab(ui: &mut Ui, session: &Session, info: &mut ModInfo, p: &Palette) -> Vec<Clicked> {
     let mut clicked = Vec::new();
     if session.layer_of(info.id).is_none() {
-        ui.label(RichText::new(t("ui.not_active_enable_the_mod_to_see_its_conflicts")).color(p.text3));
+        ui.label(RichText::new(t(k::mod_info::NOT_ACTIVE_ENABLE_THE_MOD_TO_SEE_ITS_CONFLICTS)).color(p.text3));
     }
-    widgets::search_field(ui, &mut info.filter, t("ui.filter_paths"), ui.available_width());
+    widgets::search_field(ui, &mut info.filter, t(k::mod_info::FILTER_PATHS), ui.available_width());
     ui.add_space(4.0);
     let needle = info.filter.trim().to_lowercase();
     let keep = |path: &str| needle.is_empty() || path.to_lowercase().contains(&needle);
@@ -163,25 +168,29 @@ fn path_menu(
                 ui.close();
             }
         };
-        item(ui, t("tree.open"), Clicked::Manage(Manage::OpenPath(mine.to_path_buf())));
-        item(ui, t("tree.reveal"), Clicked::Manage(Manage::Reveal(mine.to_path_buf())));
+        item(ui, t(k::tree::OPEN), Clicked::Manage(Manage::OpenPath(mine.to_path_buf())));
+        item(ui, t(k::tree::REVEAL), Clicked::Manage(Manage::Reveal(mine.to_path_buf())));
         let files = vec![target.rel.to_owned()];
         if target.hidden {
-            item(ui, t("tree.unhide"), Clicked::Manage(Manage::UnhideFiles(target.id, files)));
+            item(ui, t(k::tree::UNHIDE), Clicked::Manage(Manage::UnhideFiles(target.id, files)));
         } else {
-            item(ui, t("tree.hide"), Clicked::Manage(Manage::HideFiles(target.id, files)));
+            item(ui, t(k::tree::HIDE), Clicked::Manage(Manage::HideFiles(target.id, files)));
         }
         if let Some((other, path)) = theirs {
             ui.separator();
             let name = name_of(session, *other);
-            item(ui, &tf("ui.open_winning_file", &[("name", name)]), Clicked::Manage(Manage::OpenPath(path.clone())));
-            item(ui, t("ui.reveal_the_winning_file"), Clicked::Manage(Manage::Reveal(path.clone())));
+            item(
+                ui,
+                &tf(k::common::OPEN_WINNING_FILE, &[("name", name)]),
+                Clicked::Manage(Manage::OpenPath(path.clone())),
+            );
+            item(ui, t(k::common::REVEAL_THE_WINNING_FILE), Clicked::Manage(Manage::Reveal(path.clone())));
             if let Some(id) = other {
-                item(ui, &tf("ui.go_to", &[("name", name)]), Clicked::Select(*id));
+                item(ui, &tf(k::common::GO_TO, &[("name", name)]), Clicked::Select(*id));
             }
         }
         ui.separator();
-        if ui.add(MenuItem::new(t("tree.copy_path"))).clicked() {
+        if ui.add(MenuItem::new(t(k::tree::COPY_PATH))).clicked() {
             ui.ctx().copy_text(mine.display().to_string());
             ui.close();
         }

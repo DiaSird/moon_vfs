@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use egui::{RichText, Ui};
 use egui_glass::{Button, Palette, widgets};
 use moon_core::{AppHome, GameRegistry, InstanceConfig, game::ExecutableDef, instance::Executable, mo2};
-use moon_i18n::{t, tf};
+use moon_i18n::{k, t, tf};
 
 use super::configure::{Configure, Mo2Source};
 use crate::ui::paths_form::PathsForm;
@@ -77,39 +77,39 @@ impl Paths {
     pub(super) fn ui(&mut self, ui: &mut Ui, home: &AppHome, games: &GameRegistry) {
         let p = Palette::get(ui.ctx());
 
-        widgets::section_label(ui, t("ui.source"));
+        widgets::section_label(ui, t(k::new_game::SOURCE));
         ui.horizontal(|ui| {
             let mo2 = self.configure.mo2.is_some();
-            if ui.add(Button::new(t("ui.new_paths")).small().selected(!mo2)).clicked() && mo2 {
+            if ui.add(Button::new(t(k::new_game::NEW_PATHS)).small().selected(!mo2)).clicked() && mo2 {
                 self.configure.mo2 = None;
                 self.form = PathsForm::new(&InstanceConfig::new("", self.configure.game_dir()));
             }
-            if ui.add(Button::new(t("ui.existing_mo2_instance")).small().selected(mo2)).clicked()
+            if ui.add(Button::new(t(k::new_game::EXISTING_MO2_INSTANCE)).small().selected(mo2)).clicked()
                 && let Some(dir) = rfd::FileDialog::new().set_title("MO2 instance or its data folder").pick_folder()
             {
                 // The data folder of a global instance has no INI: find the instance using it.
                 match mo2::instances::find(&dir) {
                     Some(found) => self.use_mo2(games, found.dir),
-                    None => self.error = Some(tf("ui.no_mo2_uses", &[("dir", &dir.display().to_string())])),
+                    None => self.error = Some(tf(k::new_game::NO_MO2_USES, &[("dir", &dir.display().to_string())])),
                 }
             }
         });
         let note = match &self.configure.mo2 {
-            Some(m) => tf("ui.uses_in_place", &[("dir", &m.dir.display().to_string())]),
-            None => t("ui.choose_where_hint").to_owned(),
+            Some(m) => tf(k::new_game::USES_IN_PLACE, &[("dir", &m.dir.display().to_string())]),
+            None => t(k::new_game::CHOOSE_WHERE_HINT).to_owned(),
         };
         ui.label(RichText::new(note).small().color(p.text3));
         if let Some(error) = &self.error {
             ui.colored_label(p.danger, error);
         }
 
-        widgets::section_label(ui, t("ui.instance"));
+        widgets::section_label(ui, t(k::new_game::INSTANCE));
         ui.horizontal(|ui| {
-            ui.label(t("ui.name"));
+            ui.label(t(k::common::NAME));
             ui.add(egui::TextEdit::singleline(&mut self.instance_name));
         });
 
-        widgets::section_label(ui, t("ui.paths"));
+        widgets::section_label(ui, t(k::new_game::PATHS));
         let name = self.instance_name.trim();
         self.form.ui(ui, &home.instance_dir(if name.is_empty() { "_" } else { name }));
     }

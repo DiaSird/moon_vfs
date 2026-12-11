@@ -2,7 +2,7 @@
 
 use egui::{Align, Layout, RichText, Ui, vec2};
 use egui_glass::{Button, Palette};
-use moon_i18n::t;
+use moon_i18n::{k, t};
 
 use crate::{
     app::{Action, App},
@@ -22,22 +22,22 @@ impl App {
         let p = Palette::get(&self.ctx);
         ui.spacing_mut().item_spacing.x = 6.0;
         let open = self.session.is_some();
-        if open && tool(ui, Icon::Instance, t("ui.change_instance")) {
+        if open && tool(ui, Icon::Instance, t(k::toolbar::CHANGE_INSTANCE)) {
             self.actions.push(Action::CloseInstance);
         }
-        if open && tool(ui, Icon::Refresh, t("ui.refresh_mods")) {
+        if open && tool(ui, Icon::Refresh, t(k::toolbar::REFRESH_MODS)) {
             self.actions.push(Action::Rescan);
         }
-        if tool(ui, Icon::AddGame, t("ui.add_game_tip")) {
+        if tool(ui, Icon::AddGame, t(k::toolbar::ADD_GAME_TIP)) {
             self.new_game = Some(NewGame::start());
         }
-        if tool(ui, Icon::Search, t("ui.detect_steam_games")) {
+        if tool(ui, Icon::Search, t(k::common::DETECT_STEAM_GAMES)) {
             self.actions.push(Action::DetectSteam);
         }
-        if tool(ui, Icon::Import, t("ui.import_mo2_instance")) {
+        if tool(ui, Icon::Import, t(k::toolbar::IMPORT_MO2_INSTANCE)) {
             self.actions.push(Action::ImportMo2);
         }
-        if open && tool(ui, Icon::Export, t("ui.export_to_mo2")) {
+        if open && tool(ui, Icon::Export, t(k::toolbar::EXPORT_TO_MO2)) {
             self.actions.push(Action::ExportMo2);
         }
         if open && tool(ui, Icon::Executables, "Executables") {
@@ -50,7 +50,7 @@ impl App {
             // MO2 puts the pinned programs at the right, apart from the manager's own tools.
             self.pinned_programs(ui);
             if self.jobs.is_busy() {
-                ui.label(RichText::new(t("ui.running")).size(11.5).color(p.text2));
+                ui.label(RichText::new(t(k::toolbar::RUNNING)).size(11.5).color(p.text2));
             }
         });
     }
@@ -75,7 +75,7 @@ impl App {
                 self.actions.push(Action::Run(i));
             }
             response.context_menu(|ui| {
-                if ui.add(egui_glass::MenuItem::new(t("ui.remove_from_tool_bar"))).clicked() {
+                if ui.add(egui_glass::MenuItem::new(t(k::common::REMOVE_FROM_TOOL_BAR))).clicked() {
                     self.actions.push(Action::PinExecutable(i, false));
                     ui.close();
                 }

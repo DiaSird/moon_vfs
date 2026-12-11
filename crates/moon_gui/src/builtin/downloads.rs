@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use egui::{RichText, ScrollArea, Sense, Ui, vec2};
 use egui_glass::{Button, MenuItem, Palette, widgets::SortBy};
-use moon_i18n::{t, tf};
+use moon_i18n::{k, t, tf};
 
 use super::list::{self, Cells, Col, Width};
 use moon_plugin::{Panel, PanelCtx, Request};
@@ -21,7 +21,7 @@ struct Download {
     path: PathBuf,
     name: String,
     size: u64,
-    /// Seconds since the Unix epoch of the last write (MO2's t("ui.col_file_time")).
+    /// Seconds since the Unix epoch of the last write (MO2's t(k::downloads::COL_FILE_TIME)).
     modified: u64,
     installed: bool,
 }
@@ -84,7 +84,7 @@ impl Panel for DownloadsPanel {
     }
 
     fn title(&self) -> &str {
-        t("ui.tab_downloads")
+        t(k::downloads::TAB_DOWNLOADS)
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
@@ -94,17 +94,17 @@ impl Panel for DownloadsPanel {
         ui.horizontal(|ui| {
             refresh |= ui
                 .add(
-                    Button::new(t("ui.refresh"))
+                    Button::new(t(k::common::REFRESH))
                         .icon(crate::ui::icons::Icon::Refresh.image(), egui::vec2(14.0, 14.0))
                         .small(),
                 )
                 .clicked();
-            if ui.add(Button::new(t("ui.open_folder")).small().ghost()).clicked() {
+            if ui.add(Button::new(t(k::common::OPEN_FOLDER)).small().ghost()).clicked() {
                 ctx.requests.push(Request::OpenPath(dir.clone()));
             }
-            if ui.add(Button::new(t("ui.install_from_file")).small()).clicked()
+            if ui.add(Button::new(t(k::downloads::INSTALL_FROM_FILE)).small()).clicked()
                 && let Some(file) = rfd::FileDialog::new()
-                    .add_filter(t("ui.archives"), &["zip", "7z", "rar"])
+                    .add_filter(t(k::common::ARCHIVES), &["zip", "7z", "rar"])
                     .set_directory(&dir)
                     .pick_file()
             {
@@ -114,19 +114,21 @@ impl Panel for DownloadsPanel {
         if refresh {
             self.refresh(&dir, ctx);
         }
-        egui_glass::widgets::search_field(ui, &mut self.filter, t("ui.filter"), ui.available_width());
+        egui_glass::widgets::search_field(ui, &mut self.filter, t(k::common::FILTER), ui.available_width());
         if self.list.is_empty() {
-            ui.label(RichText::new(tf("ui.no_archives_in", &[("dir", &dir.display().to_string())])).color(p.text3));
+            ui.label(
+                RichText::new(tf(k::downloads::NO_ARCHIVES_IN, &[("dir", &dir.display().to_string())])).color(p.text3),
+            );
             return;
         }
         let needle = self.filter.to_lowercase();
         let mut shown: Vec<&Download> =
             self.list.iter().filter(|d| needle.is_empty() || d.name.to_lowercase().contains(&needle)).collect();
         let columns = [
-            Col::new("name", t("ui.col_name"), Width::Fill),
-            Col::new("size", t("ui.col_size"), Width::Fixed(64.0)),
-            Col::new("time", t("ui.col_file_time"), Width::Fixed(128.0)),
-            Col::new("status", t("ui.col_status"), Width::Fixed(78.0)),
+            Col::new("name", t(k::common::COL_NAME), Width::Fill),
+            Col::new("size", t(k::downloads::COL_SIZE), Width::Fixed(64.0)),
+            Col::new("time", t(k::downloads::COL_FILE_TIME), Width::Fixed(128.0)),
+            Col::new("status", t(k::downloads::COL_STATUS), Width::Fixed(78.0)),
         ];
         let view = ctx.lists.entry("downloads".to_owned()).or_default();
         let head = list::header(ui, &columns, view, SortBy::new(NAME, false));
@@ -153,7 +155,7 @@ impl Panel for DownloadsPanel {
                 let size = format!("{:.1} MB", d.size as f64 / 1_048_576.0);
                 cells.small(ui, head.cell(SIZE, rect), &size, p.text3, true);
                 cells.small(ui, head.cell(TIME, rect), &moon_core::utc_label(d.modified), p.text3, false);
-                let label = if d.installed { t("ui.reinstall") } else { t("ui.install") };
+                let label = if d.installed { t(k::downloads::REINSTALL) } else { t(k::common::INSTALL) };
                 if let Some(cell) = head.cell(STATUS, rect) {
                     let button =
                         if d.installed { Button::new(label).small().ghost() } else { Button::new(label).small() };
@@ -173,9 +175,9 @@ impl Panel for DownloadsPanel {
                         }
                     };
                     item(ui, label, Request::Install(d.path.clone()));
-                    item(ui, t("tree.reveal"), Request::Reveal(d.path.clone()));
+                    item(ui, t(k::tree::REVEAL), Request::Reveal(d.path.clone()));
                     ui.separator();
-                    if ui.add(MenuItem::new(t("saves.delete")).danger()).clicked() {
+                    if ui.add(MenuItem::new(t(k::saves::DELETE)).danger()).clicked() {
                         ctx.requests.push(Request::Trash(vec![d.path.clone()]));
                         reread = true;
                         ui.close();

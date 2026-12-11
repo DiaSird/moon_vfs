@@ -12,7 +12,7 @@ use std::{
 
 use egui::{RichText, ScrollArea, Sense, TextureHandle, Ui, vec2};
 use egui_glass::{Button, MenuItem, Palette, widgets::SortBy};
-use moon_i18n::t;
+use moon_i18n::{Key, k, t};
 
 use super::list::{self, Cells, Col, Header, Width};
 use moon_plugin::{Panel, PanelCtx, Request};
@@ -131,12 +131,12 @@ impl SavesPanel {
             None => cells.tooltip(response, false, |_| {}),
         };
         response.context_menu(|ui| {
-            if ui.add(MenuItem::new(t("tree.reveal"))).clicked() {
+            if ui.add(MenuItem::new(t(k::tree::REVEAL))).clicked() {
                 ctx.requests.push(Request::Reveal(path.clone()));
                 ui.close();
             }
             ui.separator();
-            if ui.add(MenuItem::new(t("saves.delete")).danger()).clicked() {
+            if ui.add(MenuItem::new(t(k::saves::DELETE)).danger()).clicked() {
                 ctx.requests.push(Request::Trash(vec![path.clone()]));
                 self.dir = None; // read the folder again
                 ui.close();
@@ -151,7 +151,7 @@ impl Panel for SavesPanel {
     }
 
     fn title(&self) -> &str {
-        t("saves.title")
+        t(k::saves::TITLE)
     }
 
     fn applies(&self, session: &moon_core::Session) -> bool {
@@ -161,27 +161,31 @@ impl Panel for SavesPanel {
     fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
         let p = Palette::get(ui.ctx());
         let Some(dir) = ctx.session.instance.saves_dir() else {
-            ui.label(RichText::new(t("saves.unknown_dir")).color(p.text3));
+            ui.label(RichText::new(t(k::saves::UNKNOWN_DIR)).color(p.text3));
             return;
         };
         let mut refresh = self.dir.as_ref() != Some(&dir);
         ui.horizontal(|ui| {
             let icon = crate::ui::icons::Icon::Refresh.image();
-            refresh |= ui.add(Button::new(t("saves.refresh")).icon(icon, vec2(14.0, 14.0)).small()).clicked();
-            if ui.add(Button::new(t("tree.open_folder")).small().ghost()).clicked() {
+            refresh |= ui.add(Button::new(t(k::saves::REFRESH)).icon(icon, vec2(14.0, 14.0)).small()).clicked();
+            if ui.add(Button::new(t(k::tree::OPEN_FOLDER)).small().ghost()).clicked() {
                 ctx.requests.push(Request::OpenPath(dir.clone()));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(RichText::new(moon_i18n::tf("saves.count", &[("n", &self.saves.len().to_string())])).small());
+                ui.label(
+                    RichText::new(moon_i18n::tf(k::saves::COUNT, &[("n", &self.saves.len().to_string())])).small(),
+                );
             });
         });
         if refresh {
             self.saves = read_saves(&dir, &ctx.session.instance.game.save_ext);
             self.dir = Some(dir.clone());
         }
-        egui_glass::widgets::search_field(ui, &mut self.filter, t("saves.filter"), ui.available_width());
+        egui_glass::widgets::search_field(ui, &mut self.filter, t(k::saves::FILTER), ui.available_width());
         if self.saves.is_empty() {
-            ui.label(RichText::new(moon_i18n::tf("saves.none", &[("dir", &dir.display().to_string())])).color(p.text3));
+            ui.label(
+                RichText::new(moon_i18n::tf(k::saves::NONE, &[("dir", &dir.display().to_string())])).color(p.text3),
+            );
             return;
         }
         let needle = self.filter.trim().to_lowercase();
@@ -196,11 +200,11 @@ impl Panel for SavesPanel {
             })
             .collect();
         let columns = [
-            Col::new("character", t("saves.character"), Width::Fill),
-            Col::new("location", t("saves.location"), Width::Share(0.28)),
-            Col::new("level", t("saves.level"), Width::Fixed(32.0)),
-            Col::new("date", t("saves.date"), Width::Fixed(128.0)),
-            Col::new("file", t("saves.file"), Width::Share(0.2)),
+            Col::new("character", t(k::saves::CHARACTER), Width::Fill),
+            Col::new("location", t(k::saves::LOCATION), Width::Share(0.28)),
+            Col::new("level", t(k::saves::LEVEL), Width::Fixed(32.0)),
+            Col::new("date", t(k::saves::DATE), Width::Fixed(128.0)),
+            Col::new("file", t(k::saves::FILE), Width::Share(0.2)),
         ];
         let view = ctx.lists.entry("saves".to_owned()).or_default();
         if view.columns.0.is_empty() {
@@ -246,26 +250,26 @@ fn tooltip(
     p: &Palette,
 ) {
     egui::Grid::new("save_tip").num_columns(2).spacing([12.0, 2.0]).show(ui, |ui| {
-        let mut row = |key: &str, value: String| {
+        let mut row = |key: Key, value: String| {
             ui.label(RichText::new(t(key)).color(p.text3));
             ui.label(value);
             ui.end_row();
         };
-        row("saves.number", header.save_number.to_string());
-        row("saves.character", header.player.clone());
-        row("saves.level", header.level.to_string());
-        row("saves.location", header.location.clone());
-        row("saves.date", moon_core::utc_label(modified));
-        row("saves.script_extender", t(if detail.script_extender { "saves.yes" } else { "saves.no" }).to_owned());
+        row(k::saves::NUMBER, header.save_number.to_string());
+        row(k::saves::CHARACTER, header.player.clone());
+        row(k::saves::LEVEL, header.level.to_string());
+        row(k::saves::LOCATION, header.location.clone());
+        row(k::saves::DATE, moon_core::utc_label(modified));
+        row(k::saves::SCRIPT_EXTENDER, t(if detail.script_extender { k::saves::YES } else { k::saves::NO }).to_owned());
     });
     if let Some(plugins) = &detail.plugins {
         let active: rustc_hash::FxHashSet<String> =
             session.plugins().plugins().iter().filter(|p| p.enabled).map(|p| p.name.to_lowercase()).collect();
         let missing: Vec<&str> = plugins.all().filter(|n| !active.contains(&n.to_lowercase())).collect();
         ui.add_space(4.0);
-        ui.label(RichText::new(t("saves.missing")).color(p.text3));
+        ui.label(RichText::new(t(k::saves::MISSING)).color(p.text3));
         if missing.is_empty() {
-            ui.label(t("saves.missing_none"));
+            ui.label(t(k::saves::MISSING_NONE));
         }
         for name in missing.iter().take(20) {
             ui.label(RichText::new(*name).color(p.danger));

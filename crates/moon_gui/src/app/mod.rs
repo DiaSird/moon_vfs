@@ -9,7 +9,6 @@ mod actions;
 mod collapsed;
 mod display;
 mod loot;
-pub(crate) use self::display::LOCALES_DIR;
 mod manage;
 mod mod_tools;
 pub(crate) mod nexus;
