@@ -67,6 +67,10 @@ impl App {
                     ui.colored_label(p.danger, error);
                 }
                 let Some(info) = &plugin.info else { return };
+                if super::lua_permissions::switches(ui, &mut lua.stored, &lua.host, &info.id, &info.permissions) {
+                    // Saved without a reload: the plugin thread has the new grant already.
+                    let _ = self.home.store().put(moon_core::home::ns::SETTINGS, "lua_plugins", &lua.stored);
+                }
                 if info.settings.is_empty() {
                     return;
                 }

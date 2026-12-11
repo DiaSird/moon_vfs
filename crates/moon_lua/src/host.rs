@@ -27,10 +27,26 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
     InstanceOpened,
-    ProfileChanged { old: String, new: String },
-    Installed { name: String },
-    ModToggled { names: Vec<String>, enabled: bool },
-    AfterRun { run: Run, exit_code: Option<i32> },
+    ProfileChanged {
+        old: String,
+        new: String,
+    },
+    Installed {
+        name: String,
+    },
+    ModToggled {
+        names: Vec<String>,
+        enabled: bool,
+    },
+    AfterRun {
+        run: Run,
+        exit_code: Option<i32>,
+    },
+    /// A program Moon VFS started is running (also one a launcher started, hooked).
+    Started {
+        run: Run,
+        pid: u32,
+    },
 }
 
 impl Event {
@@ -41,6 +57,7 @@ impl Event {
             Self::Installed { .. } => "installed",
             Self::ModToggled { .. } => "mod_toggled",
             Self::AfterRun { .. } => "after_run",
+            Self::Started { .. } => "started",
         }
     }
 }
@@ -48,6 +65,7 @@ impl Event {
 pub(crate) enum Job {
     Reload { enabled: BTreeSet<String>, settings: BTreeMap<String, Values> },
     Settings { id: String, values: Values },
+    Granted { id: String, permissions: BTreeSet<String> },
     Tool { id: String, snap: Box<Snapshot> },
     Event { event: Event, snap: Box<Snapshot> },
     BeforeRun { run: Run, snap: Box<Snapshot>, reply: Sender<Option<Run>> },
@@ -66,6 +84,8 @@ struct State {
     dir: PathBuf,
     loaded: Vec<Loaded>,
     settings: BTreeMap<String, Values>,
+    /// The permissions the user allowed, by plugin id.
+    granted: BTreeMap<String, BTreeSet<String>>,
     list: Arc<Mutex<Vec<Plugin>>>,
     /// Shared with the dialogs of the running call.
     notify: Rc<dyn Fn(Message)>,
@@ -78,7 +98,8 @@ pub(crate) fn run(
     notify: Box<dyn Fn(Message) + Send>,
 ) {
     let notify: Rc<dyn Fn(Message)> = Rc::new(notify);
-    let mut state = State { dir, loaded: Vec::new(), settings: BTreeMap::new(), list, notify };
+    let mut state =
+        State { dir, loaded: Vec::new(), settings: BTreeMap::new(), granted: BTreeMap::new(), list, notify };
     for job in jobs {
         match job {
             Job::Reload { enabled, settings } => {
@@ -88,6 +109,9 @@ pub(crate) fn run(
             }
             Job::Settings { id, values } => {
                 state.settings.insert(id, values);
+            }
+            Job::Granted { id, permissions } => {
+                state.granted.insert(id, permissions);
             }
             Job::Tool { id, snap } => state.tool(&id, &snap),
             Job::Event { event, snap } => state.event(&event, &snap),
@@ -135,7 +159,14 @@ impl State {
         let empty = Values::new();
         let stored = self.settings.get(&plugin.info.id).unwrap_or(&empty);
         let settings = plugin.info.settings_with(stored);
-        let result = ctx::build(lua, snap, &settings).and_then(|ctx| sandbox::timed(lua, || f(lua, ctx)));
+        // Only what the plugin asked for and the user allowed: an allowance outlives a plugin
+        // update that drops the request.
+        let granted: BTreeSet<String> = self
+            .granted
+            .get(&plugin.info.id)
+            .map(|g| plugin.info.permissions.iter().filter(|p| g.contains(*p)).cloned().collect())
+            .unwrap_or_default();
+        let result = ctx::build(lua, snap, &settings, &granted).and_then(|ctx| sandbox::timed(lua, || f(lua, ctx)));
         lua.remove_app_data::<Asker>();
         lua.remove_app_data::<Tr>();
         let effects = lua.remove_app_data::<Effects>().map(|e| e.0.into_inner()).unwrap_or_default();
@@ -171,6 +202,7 @@ impl State {
                 Event::Installed { name } => f.call::<()>((ctx, name.as_str())),
                 Event::ModToggled { names, enabled } => f.call::<()>((ctx, names.clone(), *enabled)),
                 Event::AfterRun { run, exit_code } => f.call::<()>((ctx, ctx::run_table(lua, run)?, *exit_code)),
+                Event::Started { run, pid } => f.call::<()>((ctx, ctx::run_table(lua, run)?, *pid)),
             });
         }
     }

@@ -46,6 +46,7 @@ function require(name) end
 ---- `mod_toggled`: Mods were checked or unchecked.
 ---- `before_run`: A program is about to start: change `run`; return `false` to cancel.
 ---- `after_run`: A program ended.
+---- `started`: A program Moon VFS started runs (also a game a launcher started): `ctx.unsafe.process` may change `pid`.
 ---@class moon.Plugin<S>
 ---@field id string? Unique; settings are stored under it. Default: the folder name.
 ---@field name string? Shown in Settings › Plugins. Default: the id.
@@ -57,7 +58,8 @@ function require(name) end
 ---@field settings moon.Field[]? Settings the user edits in Settings › Plugins; read as `ctx.settings`.
 ---@field installer { priority: integer?, supported: (fun(tree: moon.Tree, ctx: moon.Ctx<S>): boolean)?, install: fun(tree: moon.Tree, ctx: moon.Ctx<S>): moon.Tree? }? Installs archives the built-in installer gets wrong.
 ---@field tool { title: string?, run: fun(ctx: moon.Ctx<S>) }? An entry in the Tools menu.
----@field on { instance_opened: (fun(ctx: moon.Ctx<S>))?, profile_changed: (fun(ctx: moon.Ctx<S>, old: string, new: string))?, installed: (fun(ctx: moon.Ctx<S>, name: string))?, mod_toggled: (fun(ctx: moon.Ctx<S>, names: string[], enabled: boolean))?, before_run: (fun(ctx: moon.Ctx<S>, run: moon.Run): boolean?)?, after_run: (fun(ctx: moon.Ctx<S>, run: moon.Run, exit_code: integer?))? }? Functions called on events.
+---@field on { instance_opened: (fun(ctx: moon.Ctx<S>))?, profile_changed: (fun(ctx: moon.Ctx<S>, old: string, new: string))?, installed: (fun(ctx: moon.Ctx<S>, name: string))?, mod_toggled: (fun(ctx: moon.Ctx<S>, names: string[], enabled: boolean))?, before_run: (fun(ctx: moon.Ctx<S>, run: moon.Run): boolean?)?, after_run: (fun(ctx: moon.Ctx<S>, run: moon.Run, exit_code: integer?))?, started: (fun(ctx: moon.Ctx<S>, run: moon.Run, pid: integer))? }? Functions called on events.
+---@field permissions ("process")[]? `ctx.unsafe` modules it needs. The user is asked once; without the permission the module is absent.
 
 ---A setting, or a field of `ctx.ui.ask`.
 ---@class moon.Field
@@ -78,6 +80,7 @@ function require(name) end
 ---@field settings S The plugin's settings, by id: `S` of `moon.Plugin<S>`, a class the plugin declares.
 ---@field log moon.Log Lines for the log window.
 ---@field ui moon.Ui Messages and dialogs.
+---@field unsafe moon.Unsafe? What the sandbox cannot offer: only with the permission the plugin asked for.
 local Ctx = {}
 
 ---The text of `key` in the UI language, from the plugin's `locales/<lang>.json`; else English, else the key. `{name}` in it is replaced by `args.name`.
@@ -297,6 +300,46 @@ function Ui.confirm(question) end
 ---@return integer?
 ---@return string?
 function Ui.choose(question) end
+
+---Modules of the permissions the plugin has (`permissions` of the plugin table).
+---@class moon.Unsafe
+---@field process moon.Process? With the `process` permission.
+
+---Programs Moon VFS started (the `pid` of the `started` event), and no other.
+---@class moon.Process
+local Process = {}
+
+---Run the program only on these CPUs: bit `n` is logical CPU `n`.
+---
+---# Errors
+---When `pid` is not a program Moon VFS started, or the mask has no CPU.
+---
+---# Note
+---Applied when the call ends; a failure (the program ended) goes to the log.
+---
+---# Example
+---```lua
+---on = { started = function(ctx, run, pid) ctx.unsafe.process.set_affinity(pid, 0xF) end }
+---```
+---@param pid integer
+---@param mask integer
+function Process.set_affinity(pid, mask) end
+
+---The program's priority: `idle`, `below_normal`, `normal`, `above_normal` or `high`.
+---
+---# Errors
+---When `pid` is not a program Moon VFS started, or the level is not one of those.
+---
+---# Note
+---Applied when the call ends. There is no realtime: it can freeze the system.
+---
+---# Example
+---```lua
+---ctx.unsafe.process.set_priority(pid, "high")
+---```
+---@param pid integer
+---@param level "idle"|"below_normal"|"normal"|"above_normal"|"high"
+function Process.set_priority(pid, level) end
 
 ---A program about to start, or that ended.
 ---@class moon.Run
@@ -541,7 +584,7 @@ function Test.run(spec) end
 
 ---A `ctx` of `t.ctx`: nothing it asks for is done, it is listed in `calls`.
 ---@class moon.TestCtx: moon.Ctx
----@field calls (string|boolean|string[])[][] What the plugin asked for, in order: `{ "notify", text }`, `{ "log", level, text }`, `{ "set_enabled", names, on }`, `{ "ask", title }`.
+---@field calls (string|boolean|integer|string[])[][] What the plugin asked for, in order: `{ "notify", text }`, `{ "log", level, text }`, `{ "set_enabled", names, on }`, `{ "ask", title }`, `{ "tune", pid, mask?, level? }`.
 
 ---The made-up instance of `t.ctx`; everything is optional.
 ---@class moon.TestSpec
@@ -553,3 +596,5 @@ function Test.run(spec) end
 ---@field answers (table<string, string|boolean|number>|boolean|integer)[]? The dialogs' answers in order: a form's values, `true` for OK, a choice's index; `false` cancels.
 ---@field game_files string[]? What `ctx.game.glob` sees in the data folder.
 ---@field lang string? The UI language for `ctx.tr` and `@key` labels. Default: `en`.
+---@field permissions string[]? Permissions the test grants (the plugin must ask for them too).
+---@field started integer[]? Pids `ctx.unsafe.process` may change.

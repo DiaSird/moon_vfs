@@ -24,6 +24,10 @@ pub(crate) struct Stored {
     pub enabled: BTreeSet<String>,
     /// Settings by plugin id.
     pub settings: BTreeMap<String, Values>,
+    /// Permissions allowed, by plugin id.
+    pub granted: BTreeMap<String, BTreeSet<String>>,
+    /// Permissions the user answered for (allowed or not), by plugin id: not asked again.
+    pub asked: BTreeMap<String, BTreeSet<String>>,
 }
 
 #[derive(Debug)]
@@ -37,6 +41,8 @@ pub(crate) struct LuaPlugins {
     opened: Option<(String, String)>,
     /// Dialogs plugins wait on, shown one at a time.
     pub asks: std::collections::VecDeque<crate::ui::lua_ask::Pending>,
+    /// Plugin ids waiting for the user to allow their new permissions.
+    pub permission_asks: std::collections::VecDeque<String>,
 }
 
 impl App {
@@ -55,7 +61,17 @@ impl App {
         let host = Host::start(self.plugins_dir(), stored.enabled.clone(), stored.settings.clone(), move |m| {
             send(crate::jobs::Done::Lua(m));
         });
-        self.lua = Some(LuaPlugins { host, plugins: Vec::new(), stored, opened: None, asks: Default::default() });
+        for (id, permissions) in &stored.granted {
+            host.set_granted(id.clone(), permissions.clone());
+        }
+        self.lua = Some(LuaPlugins {
+            host,
+            plugins: Vec::new(),
+            stored,
+            opened: None,
+            asks: Default::default(),
+            permission_asks: Default::default(),
+        });
     }
 
     /// The UI language code (`system` resolved): what plugins translate into.
@@ -73,7 +89,10 @@ impl App {
     pub(super) fn lua_message(&mut self, message: Message) {
         let Some(lua) = &mut self.lua else { return };
         match message {
-            Message::Loaded => lua.plugins = lua.host.plugins(),
+            Message::Loaded => {
+                lua.plugins = lua.host.plugins();
+                lua.queue_permission_asks();
+            }
             Message::Ask(ask) => lua.asks.push_back(crate::ui::lua_ask::Pending::new(ask)),
             Message::Done(outcome) => {
                 let id = outcome.plugin;
@@ -102,6 +121,25 @@ impl App {
                 let Some(session) = &self.session else { return };
                 let ids: Vec<_> = names.iter().filter_map(|n| session.mods().find(n).map(|e| e.id)).collect();
                 self.actions.push(super::Action::SetEnabled(ids, on));
+            }
+            Effect::Tune { pid, affinity, priority } => {
+                // Checked again here: only a program of the current run, whatever the plugin
+                // thread was told.
+                if !self.running.as_ref().is_some_and(|(_, launched)| launched.has(pid)) {
+                    return self.error(format!("[{plugin}] process {pid} is not running from {}", crate::APP_NAME));
+                }
+                use moon_deploy::Priority;
+                let priority = priority.as_deref().and_then(|p| match p {
+                    "idle" => Some(Priority::Idle),
+                    "below_normal" => Some(Priority::BelowNormal),
+                    "normal" => Some(Priority::Normal),
+                    "above_normal" => Some(Priority::AboveNormal),
+                    "high" => Some(Priority::High),
+                    _ => None,
+                });
+                if let Err(e) = moon_deploy::tune(pid, affinity, priority) {
+                    self.error(format!("[{plugin}] process {pid}: {e}"));
+                }
             }
         }
     }
@@ -204,5 +242,6 @@ pub(crate) fn snapshot_of(session: &Session, lang: &str) -> Snapshot {
         mods,
         game_files: None,
         lang: lang.to_owned(),
+        started: Vec::new(),
     }
 }

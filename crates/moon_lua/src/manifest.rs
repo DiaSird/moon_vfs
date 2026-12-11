@@ -110,6 +110,8 @@ pub struct Info {
     pub tool: Option<String>,
     /// Names of the events it handles.
     pub events: Vec<String>,
+    /// The `ctx.unsafe` modules it asks for (see [`crate::PERMISSIONS`]).
+    pub permissions: Vec<String>,
 }
 
 impl Info {
@@ -122,6 +124,10 @@ impl Info {
             Some(i) => Some(i.get::<Option<i64>>("priority")?.unwrap_or(50)),
             None => None,
         };
+        let permissions: Vec<String> = t.get::<Option<Vec<String>>>("permissions")?.unwrap_or_default();
+        if let Some(unknown) = permissions.iter().find(|p| !crate::PERMISSIONS.iter().any(|(k, _)| k == *p)) {
+            return Err(mlua::Error::runtime(format!("permissions: no permission `{unknown}`")));
+        }
         let tool = match t.get::<Option<Table>>("tool")? {
             Some(tool) => Some(tool.get::<Option<String>>("title")?.unwrap_or_else(|| id.clone())),
             None => None,
@@ -148,6 +154,7 @@ impl Info {
             installer,
             tool,
             events,
+            permissions,
         })
     }
 

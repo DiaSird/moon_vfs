@@ -11,7 +11,13 @@
 //!   `{ "log", level, text }`, `{ "ask", title }`); dialogs take `spec.answers` in order.
 //! - `t.tree(files)`: an installer's tree; `t.run(spec?)`: a run table.
 
-use std::{cell::RefCell, collections::VecDeque, fmt::Write as _, path::Path, rc::Rc};
+use std::{
+    cell::RefCell,
+    collections::{BTreeSet, VecDeque},
+    fmt::Write as _,
+    path::Path,
+    rc::Rc,
+};
 
 use mlua::{Function, Lua, Table, Value as LuaValue};
 
@@ -52,6 +58,15 @@ pub(crate) fn record(lua: &Lua, effect: &Effect) {
             lua.create_sequence_from(["log", level, text.as_str()])
         }
         Effect::Notify(text) => lua.create_sequence_from(["notify", text.as_str()]),
+        Effect::Tune { pid, affinity, priority } => (|| {
+            let t = lua.create_table()?;
+            t.push("tune")?;
+            t.push(*pid)?;
+            // By index: a missing one stays a hole, so the priority is always [4].
+            t.set(3, *affinity)?;
+            t.set(4, priority.clone())?;
+            Ok(t)
+        })(),
         Effect::SetEnabled(names, on) => (|| {
             let t = lua.create_table()?;
             t.push("set_enabled")?;
@@ -238,6 +253,7 @@ fn fake_ctx(lua: &Lua, info: &Info, locales: &Rc<Locales>, spec: Option<Table>) 
         mods,
         game_files: Some(spec.get::<Option<Vec<String>>>("game_files")?.unwrap_or_default()),
         lang: spec.get::<Option<String>>("lang")?.unwrap_or_else(|| "en".to_owned()),
+        started: spec.get::<Option<Vec<u32>>>("started")?.unwrap_or_default(),
     };
     lua.set_app_data(Tr { lang: snap.lang.clone(), locales: Rc::clone(locales) });
     let mut given = Values::new();
@@ -249,7 +265,11 @@ fn fake_ctx(lua: &Lua, info: &Info, locales: &Rc<Locales>, spec: Option<Table>) 
             }
         }
     }
-    let ctx = ctx::build(lua, &snap, &info.settings_with(&given))?;
+    // A test grants what it names; the plugin must also ask for it, as in the app.
+    let named: BTreeSet<String> =
+        spec.get::<Option<Vec<String>>>("permissions")?.unwrap_or_default().into_iter().collect();
+    let granted = info.permissions.iter().filter(|p| named.contains(*p)).cloned().collect();
+    let ctx = ctx::build(lua, &snap, &info.settings_with(&given), &granted)?;
     let calls = lua.create_table()?;
     ctx.set("calls", &calls)?;
     lua.set_app_data(Recorder(calls.clone()));

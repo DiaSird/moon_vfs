@@ -11,7 +11,7 @@ mod display;
 mod downloads;
 mod instances;
 mod loot;
-mod lua;
+pub(crate) mod lua;
 mod manage;
 mod mod_tools;
 pub(crate) mod nexus;

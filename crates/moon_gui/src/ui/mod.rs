@@ -12,6 +12,7 @@ pub(crate) mod icons;
 pub(crate) mod instance_manager;
 pub(crate) mod log_window;
 pub(crate) mod lua_ask;
+pub(crate) mod lua_permissions;
 mod lua_settings;
 mod menu;
 pub(crate) mod mod_info;
@@ -65,6 +66,7 @@ impl App {
         self.fomod_window();
         self.place_ask_window();
         self.lua_ask_window();
+        self.lua_permission_window();
         self.theme_editor_window();
         self.tool_window();
         self.log_window();

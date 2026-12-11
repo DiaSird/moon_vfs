@@ -29,6 +29,7 @@ lua_ty! {
     String => "string",
     bool => "boolean",
     usize => "integer",
+    u32 => "integer",
     i64 => "integer",
     u64 => "integer",
     f64 => "number",
@@ -169,7 +170,9 @@ pub(crate) fn record() -> Vec<Record> {
     RECORDS.with_borrow_mut(|r| *r = Some(Vec::new()));
     let built = (|| -> mlua::Result<()> {
         let lua = Lua::new();
-        crate::ctx::build(&lua, &crate::Snapshot::default(), &crate::Values::new())?;
+        // Every permission granted: their modules are part of the API.
+        let all = crate::PERMISSIONS.iter().map(|(p, _)| (*p).to_owned()).collect();
+        crate::ctx::build(&lua, &crate::Snapshot::default(), &crate::Values::new(), &all)?;
         // The userdata types register their methods when the first value is made.
         let tree = crate::tree::Tree::new(&["a/b".to_owned()]);
         lua.globals().set("tree", crate::tree::userdata(&lua, &tree)?)?;

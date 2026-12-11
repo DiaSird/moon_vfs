@@ -29,13 +29,16 @@ pub enum Effect {
     Notify(String),
     /// Check or uncheck these mods of the open profile.
     SetEnabled(Vec<String>, bool),
+    /// Change a program Moon VFS started (`ctx.unsafe.process`): its CPUs (bit `n` = CPU `n`)
+    /// or its priority (one of [`crate::privileged::PRIORITIES`]).
+    Tune { pid: u32, affinity: Option<u64>, priority: Option<String> },
 }
 
 /// The effects of the running call (Lua app data).
 #[derive(Default)]
 pub(crate) struct Effects(pub(crate) RefCell<Vec<Effect>>);
 
-fn push(lua: &Lua, effect: Effect) {
+pub(crate) fn push(lua: &Lua, effect: Effect) {
     crate::testing::record(lua, &effect);
     if let Some(effects) = lua.app_data_ref::<Effects>() {
         effects.0.borrow_mut().push(effect);
@@ -43,7 +46,12 @@ fn push(lua: &Lua, effect: Effect) {
 }
 
 /// `ctx` for one call.
-pub(crate) fn build(lua: &Lua, snap: &Snapshot, settings: &Values) -> mlua::Result<Table> {
+pub(crate) fn build(
+    lua: &Lua,
+    snap: &Snapshot,
+    settings: &Values,
+    granted: &std::collections::BTreeSet<String>,
+) -> mlua::Result<Table> {
     let ctx = lua.create_table()?;
     let strings = |pairs: &[(&str, &str)]| -> mlua::Result<Table> {
         let t = lua.create_table()?;
@@ -101,6 +109,7 @@ pub(crate) fn build(lua: &Lua, snap: &Snapshot, settings: &Values) -> mlua::Resu
     })?;
     crate::dialog::add(lua, &ui)?;
     crate::locale::add(lua, &ctx)?;
+    crate::privileged::add(lua, &ctx, snap, granted)?;
     ctx.set("ui", ui)?;
     Ok(ctx)
 }
@@ -181,7 +190,7 @@ mod tests {
             mods: vec![Mod { name: "SkyUI".into(), enabled: true, kind: "regular", ..Mod::default() }],
             ..Snapshot::default()
         };
-        let ctx = build(&lua, &snap, &Values::new()).unwrap();
+        let ctx = build(&lua, &snap, &Values::new(), &std::collections::BTreeSet::new()).unwrap();
         lua.globals().set("ctx", ctx).unwrap();
         let n: i64 = lua
             .load(

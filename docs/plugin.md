@@ -338,12 +338,30 @@ reading the registry, calling a DLL. They live in `ctx.unsafe` and need a permis
 in the manifest:
 
 ```lua
-permissions = { "process" }   -- ctx.unsafe.process: affinity, priority, of programs moon_vfs started
+permissions = { "process" },
+on = {
+  -- A program Moon VFS started runs (also a game its launcher started).
+  started = function(ctx, run, pid)
+    if ctx.unsafe and ctx.unsafe.process then
+      ctx.unsafe.process.set_affinity(pid, 0xF)      -- CPUs 0-3
+      ctx.unsafe.process.set_priority(pid, "high")   -- idle .. high
+    end
+  end,
+},
 ```
 
-- Without the permission the module is absent, not an error at call time.
-- Turning on a plugin that asks for permissions shows them and asks once; Settings ›
-  Plugins shows them afterwards. A plugin update that asks for more asks again.
+| permission | gives                                                                   |
+| ---------- | ----------------------------------------------------------------------- |
+| `process`  | `ctx.unsafe.process.{set_affinity, set_priority}` for pids of `started` |
+
+- Without the permission the module is absent (`ctx.unsafe.process == nil`), not an error at
+  call time.
+- Loading a plugin that is on and asks for permissions not answered yet shows them and asks
+  once (Allow / Deny); Settings › Plugins has a switch per permission afterwards. A plugin
+  update that asks for more asks again, for the new ones only.
+- In tests, `t.ctx { permissions = { "process" }, started = { 42 } }`; the calls are
+  `{ "tune", pid, mask, nil }` and `{ "tune", pid, nil, level }`.
+  `examples/plugins/game_tuning` uses it.
 - Each permission is narrow (`process` covers only processes moon_vfs started, not any pid).
 - Common needs become built-in instead: CPU affinity and priority per program belong in the
   program editor, with no plugin at all. `ctx.unsafe` is for the rest.

@@ -12,6 +12,7 @@ mod game_files;
 mod host;
 mod locale;
 mod manifest;
+mod privileged;
 mod sandbox;
 pub mod snapshot;
 pub mod testing;
@@ -32,6 +33,7 @@ pub use self::{
     host::Event,
     locale::Locales,
     manifest::{Field, FieldKind, Info, Value, Values},
+    privileged::{PERMISSIONS, PRIORITIES},
     snapshot::{Run, Snapshot},
 };
 
@@ -123,6 +125,11 @@ impl Host {
     /// New settings of plugin `id`, used from the next call.
     pub fn set_settings(&self, id: String, values: Values) {
         let _ = self.jobs.send(Job::Settings { id, values });
+    }
+
+    /// The permissions the user allowed plugin `id` (of those it asks for), from the next call.
+    pub fn set_granted(&self, id: String, permissions: BTreeSet<String>) {
+        let _ = self.jobs.send(Job::Granted { id, permissions });
     }
 
     /// Run plugin `id`'s tool.

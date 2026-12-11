@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use mlua::{Lua, Table, Value};
 
 use super::{bind::Record, *};
@@ -25,7 +27,9 @@ fn every_binding_has_prose_and_the_other_way() {
         for (prop, derived) in shaped.filter(|(p, _)| !p.ty.is_empty()) {
             // A written type only where the binding cannot tell: elsewhere it would drift.
             assert!(
-                ["table", "any", "function"].iter().any(|bare| derived.contains(bare)),
+                ["table", "any", "function"].iter().any(|bare| derived.contains(bare))
+                    // A string narrowed to the texts the binding accepts.
+                    || (derived == "string" && prop.ty.split('|').all(|t| t.starts_with('"') && t.ends_with('"'))),
                 "{}.{}: `{}` comes from the binding ({derived}); leave its type empty",
                 r.class,
                 r.name,
@@ -43,34 +47,39 @@ fn every_binding_has_prose_and_the_other_way() {
     }
 }
 
-/// The type of `ctx.<field>` the `moon.Ctx` class gives.
-fn ctx_field(name: &str) -> &'static str {
-    let ctx = classes().iter().find(|c| c.name == "moon.Ctx").unwrap();
-    ctx.fields.iter().find(|f| f.name == name).map_or("", |f| f.ty)
+/// The class a field of class `class` holds (`moon.Mods` for `ctx.mods`).
+fn field_class(class: &str, name: &str) -> String {
+    let class = classes().iter().find(|c| c.name == class).unwrap();
+    class.fields.iter().find(|f| f.name == name).map_or_else(String::new, |f| f.ty.trim_end_matches('?').to_owned())
+}
+
+/// Every function in `t` (of class `class`) and the tables below it went through `bind`.
+fn all_bound(class: &str, path: &str, t: &Table, records: &[Record]) {
+    for pair in t.pairs::<String, Value>() {
+        let (key, value) = pair.unwrap();
+        match value {
+            Value::Function(_) => assert!(
+                records.iter().any(|r| r.class == class && r.name == key),
+                "{path}.{key}: register it with api::bind::function"
+            ),
+            Value::Table(inner) => {
+                let inner_class = field_class(class, &key);
+                if classes().iter().any(|c| c.name == inner_class) {
+                    all_bound(&inner_class, &format!("{path}.{key}"), &inner, records);
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 #[test]
 fn every_function_in_ctx_went_through_bind() {
     let lua = Lua::new();
-    let ctx = ctx::build(&lua, &Snapshot::default(), &Values::new()).unwrap();
-    let records = records();
-    for pair in ctx.pairs::<String, Value>() {
-        let (key, value) = pair.unwrap();
-        if value.is_function() {
-            assert!(records.iter().any(|r| r.class == "moon.Ctx" && r.name == key), "ctx.{key}: use api::bind");
-        }
-        let Value::Table(t) = value else { continue };
-        for inner in t.pairs::<String, Value>() {
-            let (name, value) = inner.unwrap();
-            if value.is_function() {
-                let class = ctx_field(&key);
-                assert!(
-                    records.iter().any(|r| r.class == class && r.name == name),
-                    "ctx.{key}.{name}: register it with api::bind::function"
-                );
-            }
-        }
-    }
+    let all: BTreeSet<String> = crate::PERMISSIONS.iter().map(|(p, _)| (*p).to_owned()).collect();
+    let ctx = ctx::build(&lua, &Snapshot::default(), &Values::new(), &all).unwrap();
+    assert!(ctx.get::<Table>("unsafe").is_ok(), "every permission granted: ctx.unsafe is there");
+    all_bound("moon.Ctx", "ctx", &ctx, &records());
 }
 
 /// The Lua type name the first part of a definition type stands for.
@@ -109,7 +118,7 @@ fn the_classes_of_ctx_match_what_ctx_holds() {
         mods: vec![Mod { name: "M".into(), nexus_id: Some(1), kind: "regular", ..Mod::default() }],
         ..Snapshot::default()
     };
-    let ctx = ctx::build(&lua, &snap, &Values::new()).unwrap();
+    let ctx = ctx::build(&lua, &snap, &Values::new(), &BTreeSet::new()).unwrap();
     for (key, class) in [("game", "moon.Game"), ("instance", "moon.Instance"), ("profile", "moon.Profile")] {
         same_fields(class, &ctx.get(key).unwrap());
     }
@@ -127,6 +136,7 @@ fn the_events_class_lists_every_event() {
         Event::Installed { name: String::new() },
         Event::ModToggled { names: Vec::new(), enabled: true },
         Event::AfterRun { run: Run::default(), exit_code: None },
+        Event::Started { run: Run::default(), pid: 1 },
     ];
     let mut names: Vec<&str> = events.iter().map(Event::name).chain(["before_run"]).collect();
     names.sort_unstable();

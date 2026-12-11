@@ -130,6 +130,11 @@ impl Launched {
         *self.pids.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = pids;
     }
 
+    /// Whether `pid` is one of the programs running: what a plugin may change.
+    pub(crate) fn has(&self, pid: u32) -> bool {
+        self.pids.lock().unwrap_or_else(std::sync::PoisonError::into_inner).contains(&pid)
+    }
+
     fn stopped(&self) -> bool {
         self.stop.load(std::sync::atomic::Ordering::Relaxed)
     }
@@ -334,8 +339,19 @@ impl Jobs {
                         return Err(e.to_string());
                     }
                 }
+                // Each program of the run once, for the plugins' `started`.
+                let mut seen = std::collections::BTreeSet::new();
+                let mut started = |pid: u32| {
+                    if let Some((host, snap)) = &lua
+                        && seen.insert(pid)
+                    {
+                        let snap = moon_lua::Snapshot { started: vec![pid], ..snap.clone() };
+                        host.event(moon_lua::Event::Started { run: lua_run(&spec), pid }, snap);
+                    }
+                };
                 let run = backend.launch(&spec).and_then(|mut running| {
                     launched.set(vec![running.pid()]);
+                    started(running.pid());
                     // Not fatal: the game runs as it would without the option.
                     if let Err(e) = moon_deploy::tune(running.pid(), tuning.0, tuning.1) {
                         tune_error = Some(e.to_string());
@@ -350,6 +366,7 @@ impl Jobs {
                         break;
                     }
                     launched.set(pids.clone());
+                    pids.iter().for_each(|&pid| started(pid));
                     moon_deploy::wait_any(&pids, std::time::Duration::from_millis(500));
                 }
                 let unmounted = backend.unmount().and(early.unmount());
