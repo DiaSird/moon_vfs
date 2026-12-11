@@ -46,6 +46,10 @@
     "language_system": "システム",
     "size": "サイズ"
   },
+  "plugins": {
+    "sort": "ソート",
+    "sort_hint": "LOOT でロード順をソート (LOOT 本体がダウンロードした masterlist を使用。元の順序はバックアップされる)"
+  },
   "tree": {
     "open": "開く",
     "open_folder": "フォルダを開く",

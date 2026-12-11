@@ -25,6 +25,8 @@ pub(crate) enum Done {
         title: String,
         result: Result<(Option<i32>, bool), String>,
     },
+    /// LOOT sorted the load order: the plugin names in their new order, or the error.
+    Sorted(Result<Vec<String>, String>),
 }
 
 /// What a launch needs; built on the UI thread from the current session.
@@ -123,6 +125,11 @@ impl Jobs {
                     .map_err(|e| format!("{}: {e}", archive.display())),
             )
         });
+    }
+
+    /// Sort the load order with LOOT: it reads every plugin whole, seconds for a big list.
+    pub(crate) fn loot_sort(&mut self, request: moon_loot::Request) {
+        self.spawn("loot", move || Done::Sorted(moon_loot::sort(&request).map_err(|e| e.to_string())));
     }
 
     /// Open a profile: scanning every mod is the slow part (parallel inside).

@@ -47,6 +47,10 @@
     "language_system": "System",
     "size": "Size"
   },
+  "plugins": {
+    "sort": "Sort",
+    "sort_hint": "Sort the load order with LOOT (uses the masterlist the LOOT app downloaded; the old order is backed up)"
+  },
   "tree": {
     "open": "Open",
     "open_folder": "Open folder",

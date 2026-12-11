@@ -87,6 +87,8 @@ pub enum Request {
     SetPluginsEnabled(Vec<String>, bool),
     /// Move plugins (by name) to an index of the load order.
     MovePlugins(Vec<String>, usize),
+    /// Sort the load order with LOOT (MO2's "Sort" button).
+    SortPlugins,
     /// Back up the plugin load order of the open profile.
     BackupPlugins,
     /// Show the load order backups to restore one.

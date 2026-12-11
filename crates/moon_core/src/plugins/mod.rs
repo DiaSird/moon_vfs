@@ -122,6 +122,15 @@ impl PluginList {
         self.plugins = rest;
     }
 
+    /// Put the plugins in `order` (names, any case), as a sorter (LOOT) computed it. Plugins
+    /// not named keep their relative order after the named ones; primaries stay first and
+    /// masters above regular plugins whatever the order says.
+    pub fn set_order(&mut self, order: &[String]) {
+        let rank: FxHashMap<String, usize> = order.iter().enumerate().map(|(i, n)| (n.to_lowercase(), i)).collect();
+        self.plugins.sort_by_key(|p| rank.get(&p.name.to_lowercase()).copied().unwrap_or(usize::MAX));
+        self.plugins.sort_by_key(|p| (!p.primary, !p.is_master()));
+    }
+
     /// The load order index shown in the list: `0A` for regular slots, `FE:01F` for light
     /// plugins (which share slot FE), `None` for disabled plugins.
     pub fn indexes(&self, light_supported: bool) -> Vec<Option<String>> {
@@ -206,5 +215,21 @@ mod tests {
         );
         assert_eq!(list.indexes(true), [Some("00".into()), Some("FE:000".into())]);
         assert_eq!(list.missing_masters()[1], ["Absent.esm"]);
+    }
+
+    #[test]
+    fn set_order_follows_the_sorter_but_keeps_masters_first() {
+        let plugin = |name: &str, master| Plugin {
+            name: name.to_owned(),
+            enabled: true,
+            origin: None,
+            header: Header { master, ..Header::default() },
+            primary: false,
+        };
+        let mut list =
+            PluginList { plugins: vec![plugin("a.esm", true), plugin("b.esp", false), plugin("c.esp", false)] };
+        list.set_order(&["C.esp".to_owned(), "b.esp".to_owned(), "a.esm".to_owned()]);
+        let names: Vec<&str> = list.plugins().iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["a.esm", "c.esp", "b.esp"]);
     }
 }

@@ -8,6 +8,7 @@
 mod actions;
 mod collapsed;
 mod display;
+mod loot;
 pub(crate) use self::display::LOCALES_DIR;
 mod manage;
 pub(crate) mod reveal;

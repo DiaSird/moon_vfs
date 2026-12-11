@@ -9,10 +9,12 @@ mod row;
 use egui::{Align, Layout, RichText, ScrollArea, Ui};
 use egui_glass::{Button, Palette, widgets::SortBy};
 use moon_core::Session;
+use moon_i18n::t;
 use moon_plugin::{Panel, PanelCtx, Request};
 use rustc_hash::FxHashSet;
 
 use super::list::{self, Col, Width};
+use crate::ui::icons::Icon;
 
 const ROW: f32 = 22.0;
 
@@ -54,6 +56,18 @@ pub(super) struct PluginsPanel {
     /// Selected plugins, by lowercase name (names survive reordering, indexes do not).
     selected: FxHashSet<String>,
     filter: String,
+    /// [`order_hash`] of the list `derived` was computed for.
+    order: u64,
+}
+
+/// A fingerprint of the load order: names, enabled states and origins in order.
+fn order_hash(session: &Session) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = rustc_hash::FxHasher::default();
+    for p in session.plugins().plugins() {
+        (&p.name, p.enabled, p.origin).hash(&mut h);
+    }
+    h.finish()
 }
 
 impl PluginsPanel {
@@ -79,6 +93,12 @@ impl PluginsPanel {
             let any = !names.is_empty();
             let first =
                 ctx.session.plugins().plugins().iter().position(|p| self.selected.contains(&p.name.to_lowercase()));
+            // MO2's "Sort": LOOT's order, for the games LOOT knows.
+            let loot = moon_loot::LootGame::for_id(&ctx.session.instance.game.id).is_some();
+            let sort = Button::new(t("plugins.sort")).icon(Icon::Sort.image(), egui::vec2(14.0, 14.0)).small();
+            if ui.add_enabled(loot, sort).on_hover_text(t("plugins.sort_hint")).clicked() {
+                ctx.requests.push(Request::SortPlugins);
+            }
             if ui.add_enabled(any, Button::new("Enable").small()).clicked() {
                 self.push(ctx, Request::SetPluginsEnabled(names.clone(), true));
             }
@@ -156,9 +176,13 @@ impl Panel for PluginsPanel {
             ui.label(RichText::new("This game has no plugin load order.").color(p.text3));
             return;
         }
-        if self.key != Some(ctx.generation) || self.derived.index.len() != ctx.session.plugins().plugins().len() {
+        // The columns are by position: any change of the list (a restored backup, a LOOT sort,
+        // an edit elsewhere) must recompute them. Hashing ~100-2000 names per frame is cheap.
+        let order = order_hash(ctx.session);
+        if self.key != Some(ctx.generation) || self.order != order {
             self.derived = Derived::new(ctx.session);
             self.key = Some(ctx.generation);
+            self.order = order;
         }
         self.toolbar(ui, ctx);
         let needle = self.filter.to_lowercase();

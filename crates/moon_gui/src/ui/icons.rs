@@ -59,6 +59,7 @@ icons! {
     Save => "save",
     Search => "search",
     Settings => "settings",
+    Sort => "sort",
     Up => "up",
 }
 

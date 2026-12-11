@@ -245,6 +245,7 @@ impl App {
                 self.edit_plugins(|list| list.set_enabled(&names, enabled));
             }
             moon_plugin::Request::MovePlugins(names, index) => self.edit_plugins(|list| list.move_to(&names, index)),
+            moon_plugin::Request::SortPlugins => self.loot_sort(),
             moon_plugin::Request::BackupPlugins => self.manage(Manage::Backup(BackupKind::Plugins)),
             moon_plugin::Request::RestorePlugins => self.open_backups(BackupKind::Plugins),
             _ => {}
