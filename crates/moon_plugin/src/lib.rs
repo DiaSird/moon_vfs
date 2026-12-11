@@ -93,6 +93,8 @@ pub enum Request {
     BackupPlugins,
     /// Show the load order backups to restore one.
     RestorePlugins,
+    /// Write a file (a tool's edit, such as a game INI).
+    WriteFile(std::path::PathBuf, Vec<u8>),
 }
 
 /// What a panel may read, and where it puts its requests.
@@ -125,6 +127,23 @@ pub trait Panel {
     fn ui(&mut self, ui: &mut egui::Ui, ctx: &mut PanelCtx<'_>);
 }
 
+/// A tool of the Tools menu (MO2's tool plugins): a window opened on demand.
+pub trait Tool {
+    fn id(&self) -> &'static str;
+
+    fn title(&self) -> &str;
+
+    /// Whether the tool applies to the open instance; hidden from the menu otherwise.
+    fn applies(&self, _session: &Session) -> bool {
+        true
+    }
+
+    /// The tool was chosen in the menu: read what it shows.
+    fn open(&mut self, _session: &Session) {}
+
+    fn ui(&mut self, ui: &mut egui::Ui, ctx: &mut PanelCtx<'_>);
+}
+
 /// A bundle of contributions.
 pub trait Plugin {
     fn name(&self) -> &str;
@@ -136,6 +155,10 @@ pub trait Plugin {
     fn panels(&self) -> Vec<Box<dyn Panel>> {
         Vec::new()
     }
+
+    fn tools(&self) -> Vec<Box<dyn Tool>> {
+        Vec::new()
+    }
 }
 
 /// The contributions of every registered plugin, in registration order.
@@ -144,6 +167,7 @@ pub struct Registry {
     plugins: Vec<String>,
     columns: Vec<Box<dyn Column>>,
     panels: Vec<Box<dyn Panel>>,
+    tools: Vec<Box<dyn Tool>>,
 }
 
 impl std::fmt::Debug for Registry {
@@ -157,6 +181,7 @@ impl Registry {
         self.plugins.push(plugin.name().to_owned());
         self.columns.extend(plugin.columns());
         self.panels.extend(plugin.panels());
+        self.tools.extend(plugin.tools());
     }
 
     pub fn plugins(&self) -> &[String] {
@@ -173,5 +198,13 @@ impl Registry {
 
     pub fn panels_mut(&mut self) -> &mut [Box<dyn Panel>] {
         &mut self.panels
+    }
+
+    pub fn tools(&self) -> &[Box<dyn Tool>] {
+        &self.tools
+    }
+
+    pub fn tools_mut(&mut self) -> &mut [Box<dyn Tool>] {
+        &mut self.tools
     }
 }

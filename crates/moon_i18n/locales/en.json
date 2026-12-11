@@ -3,17 +3,20 @@
   "menu": {
     "file": {
       "title": "File",
-      "change_instance": "Change instance…",
+      "change_instance": "Manage instances…",
       "import_mo2": "Import MO2 instance…",
       "export_mo2": "Export to MO2…",
       "import_mo2_games": "Import MO2 game plugins…",
-      "exit": "Exit"
+      "exit": "Exit",
+      "install_mod": "Install mod…",
+      "visit_nexus": "Visit Nexus"
     },
     "view": {
       "title": "View",
       "relative": "Relative order (MO2)",
       "absolute": "Absolute priorities",
-      "reset": "Reset sort and filter"
+      "reset": "Reset sort and filter",
+      "refresh": "Refresh"
     },
     "tools": {
       "title": "Tools",
@@ -27,7 +30,8 @@
       "executables": "Executables…",
       "add_game": "Add game…",
       "detect_steam": "Detect Steam games",
-      "settings": "Settings…"
+      "settings": "Settings…",
+      "tool_plugins": "Tool plugins"
     },
     "run": {
       "title": "Run",

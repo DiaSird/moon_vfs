@@ -6,12 +6,13 @@
 mod columns;
 mod data;
 mod downloads;
+mod ini_editor;
 mod list;
 mod mod_files;
 mod plugins;
 mod saves;
 
-use moon_plugin::{Column, Panel, Plugin};
+use moon_plugin::{Column, Panel, Plugin, Tool};
 
 #[derive(Debug)]
 pub(crate) struct Builtin;
@@ -30,6 +31,10 @@ impl Plugin for Builtin {
             Box::new(columns::Priority),
             Box::new(columns::Version),
         ]
+    }
+
+    fn tools(&self) -> Vec<Box<dyn Tool>> {
+        vec![Box::new(ini_editor::IniEditor::default())]
     }
 
     fn panels(&self) -> Vec<Box<dyn Panel>> {

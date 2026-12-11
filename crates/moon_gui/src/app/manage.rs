@@ -248,6 +248,10 @@ impl App {
             moon_plugin::Request::SortPlugins => self.loot_sort(),
             moon_plugin::Request::BackupPlugins => self.manage(Manage::Backup(BackupKind::Plugins)),
             moon_plugin::Request::RestorePlugins => self.open_backups(BackupKind::Plugins),
+            moon_plugin::Request::WriteFile(path, bytes) => match std::fs::write(&path, bytes) {
+                Ok(()) => self.info(format!("Saved {}", path.display())),
+                Err(e) => self.error(format!("{}: {e}", path.display())),
+            },
             _ => {}
         }
     }

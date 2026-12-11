@@ -2,17 +2,20 @@
   "menu": {
     "file": {
       "title": "ファイル",
-      "change_instance": "インスタンスを変更…",
+      "change_instance": "インスタンスの管理…",
       "import_mo2": "MO2 インスタンスを取り込む…",
       "export_mo2": "MO2 へ書き出す…",
       "import_mo2_games": "MO2 のゲームプラグインを取り込む…",
-      "exit": "終了"
+      "exit": "終了",
+      "install_mod": "Modのインストール…",
+      "visit_nexus": "Nexusにアクセス"
     },
     "view": {
       "title": "表示",
       "relative": "相対順 (MO2)",
       "absolute": "絶対優先度",
-      "reset": "並び替えとフィルタを戻す"
+      "reset": "並び替えとフィルタを戻す",
+      "refresh": "表示内容を更新"
     },
     "tools": {
       "title": "ツール",
@@ -26,7 +29,8 @@
       "executables": "実行ファイル…",
       "add_game": "ゲームを追加…",
       "detect_steam": "Steam のゲームを検出",
-      "settings": "設定…"
+      "settings": "設定…",
+      "tool_plugins": "ツールプラグイン"
     },
     "run": {
       "title": "実行",

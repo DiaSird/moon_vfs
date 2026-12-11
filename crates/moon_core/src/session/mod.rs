@@ -208,6 +208,27 @@ impl Session {
         }
     }
 
+    /// The game INIs the game reads with this profile: the profile's own (MO2's "local game
+    /// settings") or the documents folder's, by name.
+    pub fn game_inis(&self) -> Vec<PathBuf> {
+        let settings = self.instance.profile_settings(&self.profile.name).unwrap_or_default();
+        let dir = if settings.local_inis { Some(self.profile.dir.clone()) } else { self.instance.game_documents_dir() };
+        let Some(dir) = dir else { return Vec::new() };
+        let mut inis: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .into_iter()
+            .flatten()
+            .filter_map(|e| e.ok())
+            .map(|e| e.path())
+            .filter(|p| {
+                let name = p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+                // MO2's own files in the profile folder are not game INIs.
+                p.is_file() && name.ends_with(".ini") && !matches!(name.as_str(), "settings.ini" | "initweaks.ini")
+            })
+            .collect();
+        inis.sort();
+        inis
+    }
+
     /// MO2's profile-local game INIs and saves: the profile folder's INIs over the game's
     /// documents folder, and `<profile>/saves` over the saves folder.
     pub fn profile_links(&self) -> Vec<ExtraLink> {

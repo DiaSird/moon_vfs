@@ -21,6 +21,7 @@ pub(crate) mod settings_window;
 mod side;
 mod status;
 mod title_bar;
+mod tool_window;
 mod toolbar;
 mod welcome;
 
@@ -52,6 +53,7 @@ impl App {
         self.mod_info_window();
         self.dialog_window();
         self.fomod_window();
+        self.tool_window();
     }
 
     fn grid(&mut self, ui: &mut Ui) {
