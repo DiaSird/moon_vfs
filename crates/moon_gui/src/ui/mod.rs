@@ -48,8 +48,6 @@ impl App {
         self.executables_window();
         self.mod_info_window();
         self.dialog_window();
-        // Above the status bar, over everything else.
-        self.toasts.show(&self.ctx, egui::vec2(12.0, 34.0));
     }
 
     fn grid(&mut self, ui: &mut Ui) {

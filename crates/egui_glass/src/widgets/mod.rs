@@ -16,5 +16,5 @@ pub use self::{
     list_header::*,
     menu_item::*,
     misc::*,
-    toast::{Level as ToastLevel, Toasts},
+    toast::{Level as ToastLevel, Toasts, notice_icon_sized},
 };

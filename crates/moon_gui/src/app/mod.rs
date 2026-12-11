@@ -33,7 +33,7 @@ use crate::{jobs::Jobs, settings::GuiSettings, ui::new_game::NewGame};
 #[derive(Debug, Clone)]
 pub(crate) struct Status {
     pub text: String,
-    pub error: bool,
+    pub level: ToastLevel,
     pub at: Instant,
 }
 
@@ -62,8 +62,6 @@ pub(crate) struct App {
     pub drag: Option<Drag>,
     pub jobs: Jobs,
     pub status: Option<Status>,
-    /// The same messages as cards in the corner: the status line alone was easy to miss.
-    pub toasts: egui_glass::widgets::Toasts,
     /// A LOOT sort is running: its button waits.
     pub sorting: bool,
     pub new_game: Option<NewGame>,
@@ -127,7 +125,6 @@ impl App {
             selection: Selection::default(),
             drag: None,
             status: None,
-            toasts: egui_glass::widgets::Toasts::default(),
             sorting: false,
             new_game: None,
             show_settings: false,
@@ -156,21 +153,17 @@ impl App {
     }
 
     pub(crate) fn info(&mut self, text: impl Into<String>) {
-        self.notify(None, ToastLevel::Info, text.into());
+        self.notify(ToastLevel::Info, text.into());
     }
 
     pub(crate) fn error(&mut self, text: impl Into<String>) {
-        self.notify(None, ToastLevel::Error, text.into());
+        self.notify(ToastLevel::Error, text.into());
     }
 
-    /// Show a message in the status line and as a toast; a keyed toast replaces the last one
-    /// with that key (a "working…" notice turning into its result).
-    pub(crate) fn notify(&mut self, key: Option<&'static str>, level: ToastLevel, text: String) {
-        match key {
-            Some(key) => self.toasts.keyed(key, level, text.clone()),
-            None => self.toasts.push(level, text.clone()),
-        }
-        self.status = Some(Status { text, error: level == ToastLevel::Error, at: Instant::now() });
+    /// Show a message in the status bar. Not a toast: scans and installs report often, and
+    /// cards popping over the list for each would get in the way.
+    pub(crate) fn notify(&mut self, level: ToastLevel, text: String) {
+        self.status = Some(Status { text, level, at: Instant::now() });
     }
 
     fn poll_jobs(&mut self) {

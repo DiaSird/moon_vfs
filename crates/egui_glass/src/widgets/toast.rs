@@ -141,7 +141,7 @@ fn card(ui: &mut Ui, p: &Palette, toast: &Toast) -> egui::Response {
                 if toast.level == Level::Busy {
                     ui.add(egui::Spinner::new().size(18.0).color(color));
                 } else {
-                    icon(ui, toast.level, color.gamma_multiply(alpha));
+                    notice_icon(ui, toast.level, color.gamma_multiply(alpha));
                 }
                 let text = RichText::new(&toast.text).size(12.5).color(p.text.gamma_multiply(alpha));
                 ui.add(egui::Label::new(text).wrap().selectable(false));
@@ -152,20 +152,28 @@ fn card(ui: &mut Ui, p: &Palette, toast: &Toast) -> egui::Response {
     if toast.level == Level::Busy { response } else { response.on_hover_cursor(egui::CursorIcon::PointingHand) }
 }
 
-/// A colored disc with a check, "!" or "i".
-fn icon(ui: &mut Ui, level: Level, color: Color32) {
-    let (rect, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+/// A toast's icon.
+fn notice_icon(ui: &mut Ui, level: Level, color: Color32) {
+    notice_icon_sized(ui, level, color, 18.0);
+}
+
+/// A colored disc with a check, "!" or "i", `size` points wide: a notice's icon, also for a
+/// status line.
+pub fn notice_icon_sized(ui: &mut Ui, level: Level, color: Color32, size: f32) {
+    let (rect, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
     let painter = ui.painter();
     let c = rect.center();
-    painter.circle_filled(c, 9.0, color);
+    let k = size / 18.0;
+    painter.circle_filled(c, size / 2.0, color);
     let white = Color32::WHITE.gamma_multiply(f32::from(color.a()) / 255.0);
     if level == Level::Success {
-        let stroke = Stroke::new(2.0, white);
-        painter.line_segment([pos2(c.x - 4.0, c.y), pos2(c.x - 1.0, c.y + 3.0)], stroke);
-        painter.line_segment([pos2(c.x - 1.0, c.y + 3.0), pos2(c.x + 4.5, c.y - 3.5)], stroke);
+        let stroke = Stroke::new(2.0 * k, white);
+        let at = |x: f32, y: f32| pos2(c.x + x * k, c.y + y * k);
+        painter.line_segment([at(-4.0, 0.0), at(-1.0, 3.0)], stroke);
+        painter.line_segment([at(-1.0, 3.0), at(4.5, -3.5)], stroke);
     } else {
         let glyph = if level == Level::Error { "!" } else { "i" };
-        painter.text(c, Align2::CENTER_CENTER, glyph, FontId::proportional(12.0), white);
+        painter.text(c, Align2::CENTER_CENTER, glyph, FontId::proportional(12.0 * k), white);
     }
 }
 

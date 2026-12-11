@@ -6,9 +6,6 @@ use moon_loot::{LootGame, Request};
 
 use super::App;
 
-/// The key of the sort's toast: "sorting…" turns into the result.
-const TOAST: &str = "loot";
-
 impl App {
     /// Start sorting the open profile's plugins.
     pub(super) fn loot_sort(&mut self) {
@@ -47,7 +44,7 @@ impl App {
         let local_dir =
             instance.game.plugins.as_ref().and_then(|rules| dirs::data_local_dir().map(|d| d.join(&rules.appdata)));
         let request = Request { game, game_dir: instance.config.game_dir.clone(), local_dir, plugins, data_dirs };
-        self.notify(Some(TOAST), ToastLevel::Busy, "Sorting plugins with LOOT…".to_owned());
+        self.notify(ToastLevel::Busy, "Sorting plugins with LOOT…".to_owned());
         self.sorting = true;
         self.jobs.loot_sort(request);
     }
@@ -60,8 +57,8 @@ impl App {
             Err(e) => Err(format!("LOOT: {e}")),
         };
         match message {
-            Ok(text) => self.notify(Some(TOAST), ToastLevel::Success, text),
-            Err(text) => self.notify(Some(TOAST), ToastLevel::Error, text),
+            Ok(text) => self.notify(ToastLevel::Success, text),
+            Err(text) => self.notify(ToastLevel::Error, text),
         }
     }
 
