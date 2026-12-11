@@ -4,6 +4,7 @@
 use egui::{Align, Layout, RichText, Ui, vec2};
 use egui_glass::{Button, Palette, widgets};
 use moon_grid::can_drag;
+use moon_i18n::t;
 
 use moon_core::{AppHome, BackupKind, Session};
 
@@ -20,7 +21,7 @@ impl App {
         let p = Palette::get(&self.ctx);
         let Some(session) = &self.session else { return };
         ui.horizontal(|ui| {
-            ui.label("Profile");
+            ui.label(t("ui.profile"));
             // Profile names are read when the instance opens, not every frame.
             let current = session.profile.name.as_str();
             // Room for the buttons after the combo and the active counter on the right.
@@ -32,23 +33,23 @@ impl App {
                     }
                 }
             });
-            if ui.add(icons::small(Icon::Profiles)).on_hover_text("Manage profiles").clicked() {
+            if ui.add(icons::small(Icon::Profiles)).on_hover_text(t("ui.manage_profiles")).clicked() {
                 self.actions.push(Action::Open(crate::ui::dialogs::Dialog::Profiles { selected: None, options: None }));
             }
             // MO2's buttons between the profile and the counter: list options, open folder,
             // restore backup, create backup.
             icons::menu(ui, Icon::Menu, "List options", |ui| list_options(ui, session, &mut self.actions));
             icons::menu(ui, Icon::Folder, "Open folder", |ui| open_folders(ui, session, &self.home, &mut self.actions));
-            if ui.add(icons::small(Icon::Restore)).on_hover_text("Restore a mod list backup").clicked() {
+            if ui.add(icons::small(Icon::Restore)).on_hover_text(t("ui.restore_a_mod_list_backup")).clicked() {
                 self.actions.push(Action::Backups(BackupKind::Mods));
             }
-            if ui.add(icons::small(Icon::Save)).on_hover_text("Back up the mod list").clicked() {
+            if ui.add(icons::small(Icon::Save)).on_hover_text(t("ui.back_up_the_mod_list")).clicked() {
                 self.actions.push(Action::Manage(Manage::Backup(BackupKind::Mods)));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let active = session.mods().active_layers().count();
                 ui.label(RichText::new(active.to_string()).size(20.0).monospace().color(p.text));
-                ui.label(RichText::new("Active:").color(p.text2));
+                ui.label(RichText::new(t("ui.active")).color(p.text2));
             });
         });
         ui.add_space(4.0);
@@ -58,11 +59,11 @@ impl App {
 
         ui.horizontal(|ui| {
             let view = &mut self.settings.view;
-            widgets::search_field(ui, &mut view.filter, "Filter", (ui.available_width() - 140.0).max(120.0));
+            widgets::search_field(ui, &mut view.filter, t("ui.filter"), (ui.available_width() - 140.0).max(120.0));
             if !can_drag(view)
                 && ui
-                    .add(Button::new("Unlock order").icon(Icon::Lock.image(), vec2(14.0, 14.0)).small())
-                    .on_hover_text("Clear the filter and sort by priority to drag rows")
+                    .add(Button::new(t("ui.unlock_order")).icon(Icon::Lock.image(), vec2(14.0, 14.0)).small())
+                    .on_hover_text(t("ui.clear_the_filter_and_sort_by_priority_to_drag_ro"))
                     .clicked()
             {
                 view.reset_order();
@@ -83,8 +84,8 @@ fn entry(ui: &mut Ui, actions: &mut Vec<Action>, label: &str, action: Action) {
 fn list_options(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
     crate::ui::mod_menu::all_mods(ui, session, None, actions);
     ui.separator();
-    entry(ui, actions, "Create backup", Action::Manage(Manage::Backup(BackupKind::Mods)));
-    entry(ui, actions, "Restore backup…", Action::Backups(BackupKind::Mods));
+    entry(ui, actions, t("ui.create_backup"), Action::Manage(Manage::Backup(BackupKind::Mods)));
+    entry(ui, actions, t("ui.restore_backup"), Action::Backups(BackupKind::Mods));
 }
 
 /// MO2's open folder menu: every directory the instance uses.

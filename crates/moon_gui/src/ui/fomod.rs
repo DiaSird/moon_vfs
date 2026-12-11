@@ -4,6 +4,7 @@
 use egui::{Align, Layout, RichText, ScrollArea, Ui, vec2};
 use egui_glass::{Button, Palette, widgets};
 use moon_fomod::{ChoiceType, GroupKind, Wizard};
+use moon_i18n::t;
 
 use crate::{app::App, jobs::FomodReady};
 
@@ -69,7 +70,7 @@ impl FomodWindow {
         let p = Palette::get(ui.ctx());
         self.header(ui, &p);
         if !self.wizard.requirements_met() {
-            ui.label(RichText::new("This installer's requirements are not met; it may not work.").color(p.warn));
+            ui.label(RichText::new(t("ui.this_installer_s_requirements_are_not_met_it_may")).color(p.warn));
         }
         let footer = 40.0;
         let body = (ui.available_height() - footer).max(120.0);
@@ -84,20 +85,20 @@ impl FomodWindow {
         ui.separator();
         ui.horizontal(|ui| {
             let mut step = Step::Stay;
-            if ui.add(Button::new("Cancel").ghost()).clicked() {
+            if ui.add(Button::new(t("ui.cancel")).ghost()).clicked() {
                 step = Step::Cancel;
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let ready = self.wizard.page_complete();
                 if self.wizard.has_next() {
-                    if ui.add_enabled(ready, Button::new("Next").primary()).clicked() {
+                    if ui.add_enabled(ready, Button::new(t("ui.next")).primary()).clicked() {
                         self.wizard.next();
                         self.focus = None;
                     }
-                } else if ui.add_enabled(ready, Button::new("Install").primary()).clicked() {
+                } else if ui.add_enabled(ready, Button::new(t("ui.install")).primary()).clicked() {
                     step = Step::Install;
                 }
-                if ui.add_enabled(self.wizard.has_back(), Button::new("Back")).clicked() {
+                if ui.add_enabled(self.wizard.has_back(), Button::new(t("ui.back"))).clicked() {
                     self.wizard.back();
                     self.focus = None;
                 }
@@ -130,7 +131,7 @@ impl FomodWindow {
     /// The groups of the current page.
     fn page(&mut self, ui: &mut Ui, p: &Palette) {
         let Some(step) = self.wizard.page() else {
-            ui.label(RichText::new("Nothing to choose: Install copies the installer's files.").color(p.text2));
+            ui.label(RichText::new(t("ui.nothing_to_choose_install_copies_the_installer_s")).color(p.text2));
             return;
         };
         let groups = self.wizard.config().steps[step].groups.clone();

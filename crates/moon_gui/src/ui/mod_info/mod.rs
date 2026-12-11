@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use egui::Ui;
 use egui_glass::{Button, Palette, widgets};
 use moon_core::{ModId, ModMeta, Session, session::FileConflicts};
+use moon_i18n::t;
 
 use self::conflicts::{Clicked, conflicts_tab};
 use crate::app::{Action, App, Manage};
@@ -70,7 +71,7 @@ impl App {
         let mut go: Option<ModId> = None;
         let mut save = false;
         egui_glass::GlassWindow::new("mod_info", entry.name.as_str())
-            .subtitle("Mod information")
+            .subtitle(t("ui.mod_information"))
             .size(660.0, 0.0)
             .tall()
             .show(&self.ctx, &mut open, |ui| {
@@ -94,10 +95,10 @@ impl App {
                     let at = ids.iter().position(|i| *i == info.id);
                     let prev = at.and_then(|a| a.checked_sub(1)).and_then(|a| ids.get(a));
                     let next = at.and_then(|a| ids.get(a + 1));
-                    if ui.add_enabled(prev.is_some(), Button::new("‹ Previous").ghost()).clicked() {
+                    if ui.add_enabled(prev.is_some(), Button::new(t("ui.previous")).ghost()).clicked() {
                         go = prev.copied();
                     }
-                    if ui.add_enabled(next.is_some(), Button::new("Next ›").ghost()).clicked() {
+                    if ui.add_enabled(next.is_some(), Button::new(t("ui.next_2")).ghost()).clicked() {
                         go = next.copied();
                     }
                 });
@@ -118,21 +119,21 @@ impl App {
 /// Returns whether Save was pressed.
 fn general_tab(ui: &mut Ui, meta: &mut ModMeta) -> bool {
     egui::Grid::new("mod_info_general").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
-        ui.label("Version");
+        ui.label(t("ui.version"));
         ui.add(egui::TextEdit::singleline(&mut meta.version).desired_width(200.0));
         ui.end_row();
-        ui.label("Nexus ID");
+        ui.label(t("ui.nexus_id"));
         let mut id = meta.nexus_id.map(|n| n.to_string()).unwrap_or_default();
         if ui.add(egui::TextEdit::singleline(&mut id).desired_width(120.0)).changed() {
             meta.nexus_id = id.trim().parse().ok();
         }
         ui.end_row();
-        ui.label("Comments");
+        ui.label(t("ui.comments"));
         ui.add(egui::TextEdit::singleline(&mut meta.comments).desired_width(380.0));
         ui.end_row();
     });
-    ui.label("Notes");
+    ui.label(t("ui.notes"));
     ui.add(egui::TextEdit::multiline(&mut meta.notes).desired_width(f32::INFINITY).desired_rows(8));
     ui.add_space(4.0);
-    ui.add(Button::new("Save").primary()).clicked()
+    ui.add(Button::new(t("ui.save")).primary()).clicked()
 }

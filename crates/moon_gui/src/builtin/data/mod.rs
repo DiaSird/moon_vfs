@@ -190,7 +190,7 @@ impl Panel for DataPanel {
             self.dirty = false;
         }
         if self.rows.is_empty() {
-            ui.label(RichText::new("No files from mods.").color(p.text3));
+            ui.label(RichText::new(t("ui.no_files_from_mods")).color(p.text3));
             return;
         }
         ui.spacing_mut().item_spacing.y = 0.0;

@@ -39,7 +39,8 @@ impl App {
                     .filter(|p| !file.is_empty() && p.is_absolute())
                     .unwrap_or_else(|| session.instance.downloads_dir().join(&file));
                 if file.is_empty() || !archive.is_file() {
-                    let shown = if file.is_empty() { "none recorded".to_owned() } else { archive.display().to_string() };
+                    let shown =
+                        if file.is_empty() { "none recorded".to_owned() } else { archive.display().to_string() };
                     self.error(format!("{}: the archive it was installed from is missing ({shown})", entry.name));
                     return;
                 }

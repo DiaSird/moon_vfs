@@ -104,17 +104,22 @@ impl PluginsPanel {
                     ctx.requests.push(Request::SortPlugins);
                 }
             }
-            if ui.add_enabled(any, Button::new("Enable").small()).clicked() {
+            if ui.add_enabled(any, Button::new(t("ui.enable")).small()).clicked() {
                 self.push(ctx, Request::SetPluginsEnabled(names.clone(), true));
             }
-            if ui.add_enabled(any, Button::new("Disable").small().ghost()).clicked() {
+            if ui.add_enabled(any, Button::new(t("ui.disable")).small().ghost()).clicked() {
                 self.push(ctx, Request::SetPluginsEnabled(names.clone(), false));
             }
             if let Some(first) = first {
-                if ui.add(crate::ui::icons::small(crate::ui::icons::Icon::Up)).on_hover_text("Move up").clicked() {
+                if ui.add(crate::ui::icons::small(crate::ui::icons::Icon::Up)).on_hover_text(t("ui.move_up")).clicked()
+                {
                     self.push(ctx, Request::MovePlugins(names.clone(), first.saturating_sub(1)));
                 }
-                if ui.add(crate::ui::icons::small(crate::ui::icons::Icon::Down)).on_hover_text("Move down").clicked() {
+                if ui
+                    .add(crate::ui::icons::small(crate::ui::icons::Icon::Down))
+                    .on_hover_text(t("ui.move_down"))
+                    .clicked()
+                {
                     self.push(ctx, Request::MovePlugins(names, first + 1));
                 }
             }
@@ -125,21 +130,21 @@ impl PluginsPanel {
                 // MO2's save / restore buttons of the plugins tab.
                 if ui
                     .add(crate::ui::icons::small(crate::ui::icons::Icon::Save))
-                    .on_hover_text("Back up the load order")
+                    .on_hover_text(t("ui.back_up_the_load_order"))
                     .clicked()
                 {
                     ctx.requests.push(Request::BackupPlugins);
                 }
                 if ui
                     .add(crate::ui::icons::small(crate::ui::icons::Icon::Restore))
-                    .on_hover_text("Restore a load order backup")
+                    .on_hover_text(t("ui.restore_a_load_order_backup"))
                     .clicked()
                 {
                     ctx.requests.push(Request::RestorePlugins);
                 }
             });
         });
-        egui_glass::widgets::search_field(ui, &mut self.filter, "Filter", ui.available_width());
+        egui_glass::widgets::search_field(ui, &mut self.filter, t("ui.filter"), ui.available_width());
     }
 }
 
@@ -178,7 +183,7 @@ impl Panel for PluginsPanel {
     fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
         let p = Palette::get(ui.ctx());
         if ctx.session.instance.game.plugins.is_none() {
-            ui.label(RichText::new("This game has no plugin load order.").color(p.text3));
+            ui.label(RichText::new(t("ui.this_game_has_no_plugin_load_order")).color(p.text3));
             return;
         }
         // The columns are by position: any change of the list (a restored backup, a LOOT sort,
@@ -201,7 +206,7 @@ impl Panel for PluginsPanel {
             .map(|(i, _)| i)
             .collect();
         if shown.is_empty() {
-            ui.label(RichText::new("No plugins").color(p.text3));
+            ui.label(RichText::new(t("ui.no_plugins")).color(p.text3));
             return;
         }
         let mut shown = shown;

@@ -94,15 +94,15 @@ impl Panel for DownloadsPanel {
         ui.horizontal(|ui| {
             refresh |= ui
                 .add(
-                    Button::new("Refresh")
+                    Button::new(t("ui.refresh"))
                         .icon(crate::ui::icons::Icon::Refresh.image(), egui::vec2(14.0, 14.0))
                         .small(),
                 )
                 .clicked();
-            if ui.add(Button::new("Open folder").small().ghost()).clicked() {
+            if ui.add(Button::new(t("ui.open_folder")).small().ghost()).clicked() {
                 ctx.requests.push(Request::OpenPath(dir.clone()));
             }
-            if ui.add(Button::new("Install from file…").small()).clicked()
+            if ui.add(Button::new(t("ui.install_from_file")).small()).clicked()
                 && let Some(file) =
                     rfd::FileDialog::new().add_filter("Archives", &["zip", "7z", "rar"]).set_directory(&dir).pick_file()
             {
@@ -112,7 +112,7 @@ impl Panel for DownloadsPanel {
         if refresh {
             self.refresh(&dir, ctx);
         }
-        egui_glass::widgets::search_field(ui, &mut self.filter, "Filter", ui.available_width());
+        egui_glass::widgets::search_field(ui, &mut self.filter, t("ui.filter"), ui.available_width());
         if self.list.is_empty() {
             ui.label(RichText::new(format!("No archives in {}", dir.display())).color(p.text3));
             return;

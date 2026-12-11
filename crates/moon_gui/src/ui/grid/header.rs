@@ -5,6 +5,7 @@
 use egui::{Align2, CursorIcon, Rect, Sense, Stroke, TextStyle, Ui, pos2, vec2};
 use egui_glass::{MenuItem, Palette};
 use moon_grid::{SortBy, ViewState};
+use moon_i18n::t;
 use moon_plugin::Registry;
 
 const HEADER_H: f32 = 26.0;
@@ -61,7 +62,7 @@ pub(super) fn show(
                 .layout(egui::Layout::left_to_right(egui::Align::Center));
             let mut child = ui.new_child(builder);
             let check = egui::Checkbox::without_text(&mut checked).indeterminate(indeterminate);
-            if child.add(check).on_hover_text("Enable or disable all visible mods").changed() {
+            if child.add(check).on_hover_text(t("ui.enable_or_disable_all_visible_mods")).changed() {
                 set_all = Some(checked);
             }
         } else {
@@ -175,7 +176,7 @@ fn column_menu(ui: &mut Ui, registry: &Registry, view: &mut ViewState) {
         }
     }
     ui.separator();
-    if ui.add(MenuItem::new("Reset columns")).clicked() {
+    if ui.add(MenuItem::new(t("ui.reset_columns"))).clicked() {
         view.columns = moon_grid::ColumnLayout::default();
         ui.close();
     }

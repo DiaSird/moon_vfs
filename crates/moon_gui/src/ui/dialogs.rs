@@ -5,6 +5,7 @@
 use egui::{Key, RichText, Ui};
 use egui_glass::{Button, Palette};
 use moon_core::{ModId, Side};
+use moon_i18n::t;
 
 use crate::app::{Action, App, Manage, SendTo};
 
@@ -146,10 +147,10 @@ fn install(
     let p = Palette::get(ui.ctx());
     ui.label(RichText::new(archive.display().to_string()).small().color(p.text3));
     egui::Grid::new("install").num_columns(2).show(ui, |ui| {
-        ui.label("Name");
+        ui.label(t("ui.name"));
         ui.add(egui::TextEdit::singleline(&mut guess.name).desired_width(320.0));
         ui.end_row();
-        ui.label("Version");
+        ui.label(t("ui.version"));
         ui.add(egui::TextEdit::singleline(&mut guess.version));
         ui.end_row();
     });
@@ -173,7 +174,7 @@ fn buttons(ui: &mut Ui, can_ok: bool, ok_label: &str) -> Outcome {
         if ui.add_enabled(can_ok, Button::new(ok_label).primary()).clicked() {
             outcome = Outcome::Ok;
         }
-        if ui.add(Button::new("Cancel").ghost()).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+        if ui.add(Button::new(t("ui.cancel")).ghost()).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
             outcome = Outcome::Close;
         }
     });

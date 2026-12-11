@@ -3,6 +3,7 @@
 use egui::{ComboBox, RichText, Slider, Ui};
 use egui_glass::{Backdrop, PRESETS, Palette, Switch, WindowControls, palette, widgets};
 use moon_deploy::link::LinkMode;
+use moon_i18n::t;
 
 use crate::{
     app::{Action, App},
@@ -43,7 +44,7 @@ impl App {
         let mut apply_paths = false;
         // A handle of its own: the tabs borrow `self` mutably.
         let ctx = self.ctx.clone();
-        egui_glass::GlassWindow::new("settings", "Settings").size(600.0, 0.0).tall().scroll().show(
+        egui_glass::GlassWindow::new("settings", t("ui.settings")).size(600.0, 0.0).tall().scroll().show(
             &ctx,
             &mut open,
             |ui| {
@@ -80,7 +81,7 @@ impl App {
     fn paths_tab(&mut self, ui: &mut Ui) -> bool {
         let p = Palette::get(ui.ctx());
         let Some(session) = &self.session else {
-            ui.label(RichText::new("Open an instance to set its paths.").color(p.text3));
+            ui.label(RichText::new(t("ui.open_an_instance_to_set_its_paths")).color(p.text3));
             return false;
         };
         if self.paths_first_run {
@@ -103,9 +104,9 @@ impl App {
         };
         let (apply, revert) = ui
             .horizontal(|ui| {
-                let apply = ui.add_enabled(changed, egui_glass::Button::new("Apply").primary()).clicked();
-                let revert = ui.add_enabled(changed, egui_glass::Button::new("Revert").ghost()).clicked();
-                ui.label(RichText::new("Applying reopens the instance.").small().color(p.text3));
+                let apply = ui.add_enabled(changed, egui_glass::Button::new(t("ui.apply")).primary()).clicked();
+                let revert = ui.add_enabled(changed, egui_glass::Button::new(t("ui.revert")).ghost()).clicked();
+                ui.label(RichText::new(t("ui.applying_reopens_the_instance")).small().color(p.text3));
                 (apply, revert)
             })
             .inner;
@@ -117,7 +118,7 @@ impl App {
 }
 
 fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &[String]) {
-    widgets::section_label(ui, "APPEARANCE");
+    widgets::section_label(ui, t("ui.appearance"));
     ComboBox::from_label("Theme").selected_text(s.theme.as_str()).show_ui(ui, |ui| {
         for name in themes {
             if ui.selectable_label(s.theme == *name, name.as_str()).clicked() {
@@ -143,7 +144,7 @@ fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &[String]) {
 
 fn general(ui: &mut Ui, s: &mut GuiSettings, languages: &[String]) {
     let p = Palette::get(ui.ctx());
-    widgets::section_label(ui, "LANGUAGE");
+    widgets::section_label(ui, t("ui.language"));
     let shown = if s.language == "system" { moon_i18n::t("settings.language_system") } else { s.language.as_str() };
     ComboBox::from_label(moon_i18n::t("settings.language")).selected_text(shown).show_ui(ui, |ui| {
         ui.selectable_value(&mut s.language, "system".to_owned(), moon_i18n::t("settings.language_system"));
@@ -151,25 +152,19 @@ fn general(ui: &mut Ui, s: &mut GuiSettings, languages: &[String]) {
             ui.selectable_value(&mut s.language, lang.clone(), lang.as_str());
         }
     });
-    ui.label(
-        RichText::new(
-            "More languages: copy locales/en.json of the source to <home>/locales/<code>.json and translate it.",
-        )
-        .size(11.5)
-        .color(p.text3),
-    );
-    widgets::section_label(ui, "WINDOW");
-    ui.add(Switch::new(&mut s.transparent, "Transparent window"));
-    ui.add(Switch::new(&mut s.custom_title_bar, "Custom title bar"));
+    ui.label(RichText::new(t("ui.more_languages_copy_locales_en_json_of_the_sourc")).size(11.5).color(p.text3));
+    widgets::section_label(ui, t("ui.window"));
+    ui.add(Switch::new(&mut s.transparent, t("ui.transparent_window")));
+    ui.add(Switch::new(&mut s.custom_title_bar, t("ui.custom_title_bar")));
     let mut mac = s.window_controls == WindowControls::Mac;
-    if ui.add(Switch::new(&mut mac, "Traffic-light buttons")).changed() {
+    if ui.add(Switch::new(&mut mac, t("ui.traffic_light_buttons"))).changed() {
         s.window_controls = if mac { WindowControls::Mac } else { WindowControls::Windows };
     }
-    ui.label(RichText::new("Window changes apply after a restart.").size(11.5).color(p.text3));
+    ui.label(RichText::new(t("ui.window_changes_apply_after_a_restart")).size(11.5).color(p.text3));
 }
 
 fn launch(ui: &mut Ui, s: &mut GuiSettings) {
-    widgets::section_label(ui, "LAUNCH");
+    widgets::section_label(ui, t("ui.launch"));
     ComboBox::from_label("Backend").selected_text(backend_label(s.backend)).show_ui(ui, |ui| {
         for b in [BackendChoice::Auto, BackendChoice::Usvfs, BackendChoice::Link] {
             ui.selectable_value(&mut s.backend, b, backend_label(b));
@@ -186,12 +181,12 @@ fn launch(ui: &mut Ui, s: &mut GuiSettings) {
             .as_ref()
             .map_or_else(|| "usvfs_x64.dll next to the program".to_owned(), |p| p.display().to_string());
         ui.label(text);
-        if ui.add(egui_glass::Button::new("Browse…").small()).clicked()
+        if ui.add(egui_glass::Button::new(t("ui.browse")).small()).clicked()
             && let Some(file) = rfd::FileDialog::new().add_filter("DLL", &["dll"]).pick_file()
         {
             s.usvfs_dll = Some(file);
         }
-        if s.usvfs_dll.is_some() && ui.add(egui_glass::Button::new("Reset").small().ghost()).clicked() {
+        if s.usvfs_dll.is_some() && ui.add(egui_glass::Button::new(t("ui.reset")).small().ghost()).clicked() {
             s.usvfs_dll = None;
         }
     });

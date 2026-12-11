@@ -8,6 +8,7 @@ use moon_core::{
     GameDef,
     game::{ExecutableDef, author},
 };
+use moon_i18n::t;
 
 #[derive(Debug)]
 pub(super) struct Configure {
@@ -89,14 +90,14 @@ impl Configure {
         let p = Palette::get(ui.ctx());
         ui.label(RichText::new(self.game_dir.display().to_string()).size(11.5).color(p.text3));
         ui.horizontal(|ui| {
-            ui.label("Game name");
+            ui.label(t("ui.game_name"));
             ui.add(egui::TextEdit::singleline(&mut self.name));
         });
 
-        widgets::section_label(ui, "DIRECTORY TO VIRTUALIZE");
+        widgets::section_label(ui, t("ui.directory_to_virtualize"));
         ui.horizontal_wrapped(|ui| {
             let mut cut = None;
-            if ui.add(Button::new("game root").small().selected(self.data.is_empty())).clicked() {
+            if ui.add(Button::new(t("ui.game_root")).small().selected(self.data.is_empty())).clicked() {
                 cut = Some(0);
             }
             for (i, part) in self.data.iter().enumerate() {
@@ -123,7 +124,7 @@ impl Configure {
             self.reload_subdirs();
         }
 
-        widgets::section_label(ui, "PROGRAMS TO START");
+        widgets::section_label(ui, t("ui.programs_to_start"));
         ScrollArea::vertical().id_salt("programs").max_height(120.0).show(ui, |ui| {
             for (program, on) in &mut self.programs {
                 ui.add(Switch::new(on, program.as_str()));

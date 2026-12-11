@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use egui::{RichText, Ui};
 use egui_glass::{Button, Palette};
 use moon_core::{InstanceConfig, instance::config::BASE_DIR};
+use moon_i18n::t;
 
 #[derive(Debug, Clone)]
 pub(crate) struct PathsForm {
@@ -93,7 +94,7 @@ fn row(
     ui.horizontal(|ui| {
         ui.add_sized([LABEL_W, 22.0], egui::Label::new(label).halign(egui::Align::Min));
         ui.add(egui::TextEdit::singleline(value).hint_text(hint).desired_width(FIELD_W));
-        if ui.add(Button::new("Browse…").small()).clicked()
+        if ui.add(Button::new(t("ui.browse")).small()).clicked()
             && let Some(dir) = rfd::FileDialog::new().set_title(label).pick_folder()
         {
             *value = template(&dir, base);

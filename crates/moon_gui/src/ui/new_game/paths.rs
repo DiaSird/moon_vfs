@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use egui::{RichText, Ui};
 use egui_glass::{Button, Palette, widgets};
 use moon_core::{AppHome, GameRegistry, InstanceConfig, game::ExecutableDef, instance::Executable, mo2};
+use moon_i18n::t;
 
 use super::configure::{Configure, Mo2Source};
 use crate::ui::paths_form::PathsForm;
@@ -76,14 +77,14 @@ impl Paths {
     pub(super) fn ui(&mut self, ui: &mut Ui, home: &AppHome, games: &GameRegistry) {
         let p = Palette::get(ui.ctx());
 
-        widgets::section_label(ui, "SOURCE");
+        widgets::section_label(ui, t("ui.source"));
         ui.horizontal(|ui| {
             let mo2 = self.configure.mo2.is_some();
-            if ui.add(Button::new("New paths").small().selected(!mo2)).clicked() && mo2 {
+            if ui.add(Button::new(t("ui.new_paths")).small().selected(!mo2)).clicked() && mo2 {
                 self.configure.mo2 = None;
                 self.form = PathsForm::new(&InstanceConfig::new("", self.configure.game_dir()));
             }
-            if ui.add(Button::new("Existing MO2 instance…").small().selected(mo2)).clicked()
+            if ui.add(Button::new(t("ui.existing_mo2_instance")).small().selected(mo2)).clicked()
                 && let Some(dir) = rfd::FileDialog::new().set_title("MO2 instance or its data folder").pick_folder()
             {
                 // The data folder of a global instance has no INI: find the instance using it.
@@ -105,13 +106,13 @@ impl Paths {
             ui.colored_label(p.danger, error);
         }
 
-        widgets::section_label(ui, "INSTANCE");
+        widgets::section_label(ui, t("ui.instance"));
         ui.horizontal(|ui| {
-            ui.label("Name");
+            ui.label(t("ui.name"));
             ui.add(egui::TextEdit::singleline(&mut self.instance_name));
         });
 
-        widgets::section_label(ui, "PATHS");
+        widgets::section_label(ui, t("ui.paths"));
         let name = self.instance_name.trim();
         self.form.ui(ui, &home.instance_dir(if name.is_empty() { "_" } else { name }));
     }

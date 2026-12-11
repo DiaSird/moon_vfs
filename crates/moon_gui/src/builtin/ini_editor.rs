@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 use egui::{RichText, Ui};
 use egui_glass::{Button, Palette};
+use moon_i18n::t;
 use moon_plugin::{PanelCtx, Request, Tool};
 
 #[derive(Debug, Default)]
@@ -71,17 +72,20 @@ impl Tool for IniEditor {
     fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
         let p = Palette::get(ui.ctx());
         if self.files.is_empty() {
-            ui.label(RichText::new("No game INIs for this profile yet (the game writes them on its first start).").color(p.text3));
+            ui.label(RichText::new(t("ui.no_game_inis_for_this_profile_yet_the_game_write")).color(p.text3));
             return;
         }
         ui.horizontal(|ui| {
             let name = |p: &PathBuf| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let mut picked = self.selected;
-            egui::ComboBox::from_id_salt("ini_file").selected_text(name(&self.files[self.selected])).show_ui(ui, |ui| {
-                for (i, file) in self.files.iter().enumerate() {
-                    ui.selectable_value(&mut picked, i, name(file));
-                }
-            });
+            egui::ComboBox::from_id_salt("ini_file").selected_text(name(&self.files[self.selected])).show_ui(
+                ui,
+                |ui| {
+                    for (i, file) in self.files.iter().enumerate() {
+                        ui.selectable_value(&mut picked, i, name(file));
+                    }
+                },
+            );
             // Switching files drops unsaved edits, as MO2's editor asks first; here the Save
             // button stays highlighted while there are edits.
             if picked != self.selected {
@@ -93,7 +97,7 @@ impl Tool for IniEditor {
                 ctx.requests.push(Request::WriteFile(self.files[self.selected].clone(), self.bytes()));
                 self.dirty = false;
             }
-            if ui.add(Button::new("Reload").ghost()).clicked() {
+            if ui.add(Button::new(t("ui.reload")).ghost()).clicked() {
                 self.load();
             }
             ui.label(RichText::new(self.files[self.selected].display().to_string()).small().color(p.text3));

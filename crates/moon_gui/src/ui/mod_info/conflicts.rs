@@ -33,9 +33,9 @@ const HIDDEN: usize = 3;
 pub(super) fn conflicts_tab(ui: &mut Ui, session: &Session, info: &mut ModInfo, p: &Palette) -> Vec<Clicked> {
     let mut clicked = Vec::new();
     if session.layer_of(info.id).is_none() {
-        ui.label(RichText::new("Not active: enable the mod to see its conflicts.").color(p.text3));
+        ui.label(RichText::new(t("ui.not_active_enable_the_mod_to_see_its_conflicts")).color(p.text3));
     }
-    widgets::search_field(ui, &mut info.filter, "Filter paths", ui.available_width());
+    widgets::search_field(ui, &mut info.filter, t("ui.filter_paths"), ui.available_width());
     ui.add_space(4.0);
     let needle = info.filter.trim().to_lowercase();
     let keep = |path: &str| needle.is_empty() || path.to_lowercase().contains(&needle);
@@ -175,7 +175,7 @@ fn path_menu(
             ui.separator();
             let name = name_of(session, *other);
             item(ui, &format!("Open the winning file ({name})"), Clicked::Manage(Manage::OpenPath(path.clone())));
-            item(ui, "Reveal the winning file", Clicked::Manage(Manage::Reveal(path.clone())));
+            item(ui, t("ui.reveal_the_winning_file"), Clicked::Manage(Manage::Reveal(path.clone())));
             if let Some(id) = other {
                 item(ui, &format!("Go to {name}"), Clicked::Select(*id));
             }

@@ -3,6 +3,7 @@
 
 use egui::{Margin, RichText, ScrollArea, vec2};
 use egui_glass::{Button, Palette, widgets};
+use moon_i18n::t;
 use moon_plugin::PanelCtx;
 
 use crate::{
@@ -47,7 +48,7 @@ impl App {
                     let picker = Button::new(RichText::new(format!("{title}  ▾")).strong())
                         .icon(image, vec2(20.0, 20.0))
                         .min_size(vec2(width, 30.0));
-                    let response = ui.add(picker).on_hover_text("Program to run (right-click one to pin it)");
+                    let response = ui.add(picker).on_hover_text(t("ui.program_to_run_right_click_one_to_pin_it"));
                     egui::Popup::menu(&response).width(width).show(|ui| {
                         egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
                             for &i in &visible {
@@ -73,7 +74,7 @@ impl App {
                             }
                         });
                         ui.separator();
-                        let edit = egui_glass::MenuItem::new("Edit executables…").icon(Icon::Executables.image());
+                        let edit = egui_glass::MenuItem::new(t("ui.edit_executables")).icon(Icon::Executables.image());
                         if egui_glass::widgets::menu_item(ui, edit) {
                             self.actions.push(Action::EditExecutables(index));
                         }
@@ -82,7 +83,7 @@ impl App {
                     if let Some((title, launched)) = &self.running {
                         // Running: MO2's lock window as a button: what runs, and Stop.
                         ui.add(egui::Spinner::new().size(16.0));
-                        let stop = Button::new(RichText::new("Stop").size(15.0)).danger();
+                        let stop = Button::new(RichText::new(t("ui.stop")).size(15.0)).danger();
                         if ui
                             .add(stop)
                             .on_hover_text(format!("{title} is running: end it and what it started"))
@@ -92,7 +93,7 @@ impl App {
                         }
                     } else {
                         let can_run = !visible.is_empty() && !self.jobs.is_busy();
-                        let run = Button::new(RichText::new("Run").size(15.0))
+                        let run = Button::new(RichText::new(t("ui.run")).size(15.0))
                             .icon(Icon::Run.image(), vec2(18.0, 18.0))
                             .primary();
                         if ui.add_enabled(can_run, run).clicked() {

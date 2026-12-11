@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use egui::{RichText, ScrollArea, Ui};
 use egui_glass::{Button, Palette, widgets};
 use moon_core::{GameDef, GameRegistry, mo2::instances::FoundInstance};
+use moon_i18n::t;
 use moon_steam::{AppInstall, Steam};
 use rustc_hash::FxHashMap;
 
@@ -64,8 +65,8 @@ impl Pick {
             return self.mo2_ui(ui, env);
         }
         ui.horizontal(|ui| {
-            widgets::search_field(ui, &mut self.filter, "Filter Steam games", 260.0);
-            if ui.add(Button::new("Other folder…")).clicked()
+            widgets::search_field(ui, &mut self.filter, t("ui.filter_steam_games"), 260.0);
+            if ui.add(Button::new(t("ui.other_folder"))).clicked()
                 && let Some(dir) = rfd::FileDialog::new().set_title("Game folder").pick_folder()
             {
                 let name = dir.file_name().map_or_else(|| "Game".to_owned(), |n| n.to_string_lossy().into_owned());
@@ -73,7 +74,7 @@ impl Pick {
             }
         });
         if !self.steam_found {
-            ui.label(RichText::new("Steam was not found; use “Other folder…”.").color(p.text3));
+            ui.label(RichText::new(t("ui.steam_was_not_found_use_other_folder")).color(p.text3));
         }
         ui.add_space(6.0);
 
@@ -107,7 +108,7 @@ impl Pick {
         let p = Palette::get(ui.ctx());
         let mut next = Next::Stay;
         ui.horizontal(|ui| {
-            widgets::search_field(ui, &mut self.filter, "Filter MO2 instances", 260.0);
+            widgets::search_field(ui, &mut self.filter, t("ui.filter_mo2_instances"), 260.0);
             let missing: Vec<FoundInstance> = self
                 .mo2
                 .iter()
@@ -122,17 +123,14 @@ impl Pick {
             }
             let hover = "A portable MO2 instance, or the data folder of an instance (mods, profiles…): \
                          the instance using it is found and opened as it is";
-            if ui.add(Button::new("Other MO2 folder…")).on_hover_text(hover).clicked()
+            if ui.add(Button::new(t("ui.other_mo2_folder"))).on_hover_text(hover).clicked()
                 && let Some(picked) = super::pick_mo2_folder()
             {
                 next = picked;
             }
         });
         if self.mo2.is_empty() {
-            ui.label(
-                RichText::new("No MO2 instance in %LOCALAPPDATA%/ModOrganizer; use “Other MO2 folder…”.")
-                    .color(p.text3),
-            );
+            ui.label(RichText::new(t("ui.no_mo2_instance_in_localappdata_modorganizer_use")).color(p.text3));
         }
         ui.add_space(6.0);
         let needle = self.filter.trim().to_lowercase();
@@ -153,7 +151,7 @@ impl Pick {
                 let row = egui::vec2(ui.available_width(), ROW_H);
                 ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let review = Button::new("⚙").ghost().min_size(egui::vec2(30.0, 30.0));
-                    if ui.add(review).on_hover_text("Review the paths before creating the instance").clicked() {
+                    if ui.add(review).on_hover_text(t("ui.review_the_paths_before_creating_the_instance")).clicked() {
                         next = Next::Mo2Dir(found.dir.clone());
                     }
                     let hover = "Use this MO2 instance as it is: mods, downloads and overwrite are used in \

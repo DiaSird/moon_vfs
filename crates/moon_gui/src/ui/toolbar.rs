@@ -2,6 +2,7 @@
 
 use egui::{Align, Layout, RichText, Ui, vec2};
 use egui_glass::{Button, Palette};
+use moon_i18n::t;
 
 use crate::{
     app::{Action, App},
@@ -49,7 +50,7 @@ impl App {
             // MO2 puts the pinned programs at the right, apart from the manager's own tools.
             self.pinned_programs(ui);
             if self.jobs.is_busy() {
-                ui.label(RichText::new("running…").size(11.5).color(p.text2));
+                ui.label(RichText::new(t("ui.running")).size(11.5).color(p.text2));
             }
         });
     }
@@ -74,7 +75,7 @@ impl App {
                 self.actions.push(Action::Run(i));
             }
             response.context_menu(|ui| {
-                if ui.add(egui_glass::MenuItem::new("Remove from tool bar")).clicked() {
+                if ui.add(egui_glass::MenuItem::new(t("ui.remove_from_tool_bar"))).clicked() {
                     self.actions.push(Action::PinExecutable(i, false));
                     ui.close();
                 }

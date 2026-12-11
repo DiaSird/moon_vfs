@@ -150,7 +150,7 @@ fn path_menu(ui: &mut Ui, ctx: &mut PanelCtx<'_>, id: ModId, line: &Line) {
         let theirs = moon_overlay::path::join(&dir_of(session, winner), &line.path);
         let name = name_of(session, winner);
         item(ui, &format!("Open the winning file ({name})"), Request::OpenPath(theirs.clone()));
-        item(ui, "Reveal the winning file", Request::Reveal(theirs));
+        item(ui, t("ui.reveal_the_winning_file"), Request::Reveal(theirs));
         if let Some(winner) = winner {
             item(ui, &format!("Go to {name}"), Request::Select(winner));
         }
@@ -174,7 +174,7 @@ impl Panel for ModFilesPanel {
     fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
         let p = Palette::get(ui.ctx());
         let Some(&id) = ctx.selection.first() else {
-            ui.label(RichText::new("Select a mod.").color(p.text3));
+            ui.label(RichText::new(t("ui.select_a_mod")).color(p.text3));
             return;
         };
         if self.key != Some((id, ctx.generation)) {
@@ -182,7 +182,7 @@ impl Panel for ModFilesPanel {
             self.key = Some((id, ctx.generation));
         }
         Self::summary(ui, ctx.session, id, &p);
-        egui_glass::widgets::search_field(ui, &mut self.filter, "Filter", ui.available_width());
+        egui_glass::widgets::search_field(ui, &mut self.filter, t("ui.filter"), ui.available_width());
         let columns = [
             Col::new("path", "Path", Width::Fill),
             Col::new("state", "State", Width::Fixed(76.0)),
@@ -198,7 +198,7 @@ impl Panel for ModFilesPanel {
         let shown: Vec<&Line> =
             self.lines.iter().filter(|l| needle.is_empty() || l.path.to_lowercase().contains(&needle)).collect();
         if shown.is_empty() {
-            ui.label(RichText::new("No files.").color(p.text3));
+            ui.label(RichText::new(t("ui.no_files")).color(p.text3));
             return;
         }
         ui.spacing_mut().item_spacing.y = 0.0;

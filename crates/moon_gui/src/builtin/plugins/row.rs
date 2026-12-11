@@ -4,6 +4,7 @@
 
 use egui::{Rect, RichText, Sense, Ui, pos2, vec2};
 use egui_glass::Palette;
+use moon_i18n::t;
 use moon_plugin::{PanelCtx, Request};
 
 use super::{PluginsPanel, ROW};
@@ -122,7 +123,7 @@ impl PluginsPanel {
         push(self, ui, "Enable all", Request::SetPluginsEnabled(all.clone(), true));
         push(self, ui, "Disable all", Request::SetPluginsEnabled(all, false));
         ui.separator();
-        ui.menu_button("Send to", |ui| {
+        ui.menu_button(t("ui.send_to"), |ui| {
             push(self, ui, "Top", Request::MovePlugins(names.clone(), 0));
             push(self, ui, "Bottom", Request::MovePlugins(names.clone(), usize::MAX));
         });

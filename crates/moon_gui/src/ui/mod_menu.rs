@@ -46,7 +46,9 @@ pub(crate) fn all_mods(ui: &mut Ui, session: &Session, near: Option<ModId>, out:
         let dialog = rfd::FileDialog::new().add_filter("Archives", &["zip", "7z", "rar"]);
         let dialog = if downloads.is_dir() { dialog.set_directory(downloads) } else { dialog };
         if let Some(file) = dialog.pick_file() {
-            out.push(Action::ModTool(near.map_or(ModTool::Install(file.clone()), |id| ModTool::InstallAbove(file, id))));
+            out.push(Action::ModTool(
+                near.map_or(ModTool::Install(file.clone()), |id| ModTool::InstallAbove(file, id)),
+            ));
         }
     }
     let place = near.map(|id| (id, Side::Before));
@@ -58,14 +60,14 @@ pub(crate) fn all_mods(ui: &mut Ui, session: &Session, near: Option<ModId>, out:
     act(ui, out, mod_label, prompt(t("dialog.new_mod"), String::new(), Then::NewMod(place)));
     act(ui, out, sep_label, prompt(t("dialog.new_separator"), String::new(), Then::NewSeparator(place)));
     ui.separator();
-    act(ui, out, "Collapse all", Action::Manage(Manage::SetAllCollapsed(true)));
-    act(ui, out, "Expand all", Action::Manage(Manage::SetAllCollapsed(false)));
+    act(ui, out, t("ui.collapse_all"), Action::Manage(Manage::SetAllCollapsed(true)));
+    act(ui, out, t("ui.expand_all"), Action::Manage(Manage::SetAllCollapsed(false)));
     ui.separator();
-    act(ui, out, "Enable all visible", Action::Manage(Manage::SetAllVisible(true)));
-    act(ui, out, "Disable all visible", Action::Manage(Manage::SetAllVisible(false)));
+    act(ui, out, t("ui.enable_all_visible"), Action::Manage(Manage::SetAllVisible(true)));
+    act(ui, out, t("ui.disable_all_visible"), Action::Manage(Manage::SetAllVisible(false)));
     ui.separator();
-    act(ui, out, "Refresh", Action::Rescan);
-    if ui.add(MenuItem::new("Export to CSV…")).clicked() {
+    act(ui, out, t("ui.refresh"), Action::Rescan);
+    if ui.add(MenuItem::new(t("ui.export_to_csv"))).clicked() {
         ui.close();
         let file = format!("{}.csv", session.profile.name);
         if let Some(path) = rfd::FileDialog::new().add_filter("CSV", &["csv"]).set_file_name(file).save_file() {
@@ -79,46 +81,46 @@ pub(crate) fn row(ui: &mut Ui, session: &Session, selection: &Selection, id: Mod
     let entry = session.mods().get(id)?;
     let ids = if selection.contains(id) { selection.ids().to_vec() } else { vec![id] };
     let mut out = Vec::new();
-    ui.menu_button("All mods", |ui| all_mods(ui, session, Some(id), &mut out));
+    ui.menu_button(t("ui.all_mods"), |ui| all_mods(ui, session, Some(id), &mut out));
     ui.separator();
     let open = Action::Manage(Manage::OpenPath(session.mod_dir(&entry.dir_name())));
     match entry.kind {
         ModKind::Regular => {
-            act(ui, &mut out, "Enable selected", Action::SetEnabled(ids.clone(), true));
-            act(ui, &mut out, "Disable selected", Action::SetEnabled(ids.clone(), false));
+            act(ui, &mut out, t("ui.enable_selected"), Action::SetEnabled(ids.clone(), true));
+            act(ui, &mut out, t("ui.disable_selected"), Action::SetEnabled(ids.clone(), false));
             ui.separator();
             send_to(ui, session, &ids, &mut out);
             ui.separator();
-            act(ui, &mut out, "Rename mod…", prompt("Rename", entry.name.clone(), Then::Rename(id)));
-            act(ui, &mut out, "Reinstall mod", Action::ModTool(ModTool::Reinstall(id)));
-            remove(ui, &ids, &entry.name, "Remove mod…", &mut out);
-            act(ui, &mut out, "Create backup", Action::ModTool(ModTool::Backup(id)));
+            act(ui, &mut out, t("ui.rename_mod"), prompt("Rename", entry.name.clone(), Then::Rename(id)));
+            act(ui, &mut out, t("ui.reinstall_mod"), Action::ModTool(ModTool::Reinstall(id)));
+            remove(ui, &ids, &entry.name, t("ui.remove_mod"), &mut out);
+            act(ui, &mut out, t("ui.create_backup"), Action::ModTool(ModTool::Backup(id)));
             // Only offered when there is something to restore, as MO2 does.
             if ids.iter().any(|&m| session.files(m).is_some_and(|f| !f.hidden().is_empty())) {
-                act(ui, &mut out, "Restore hidden files", Action::Manage(Manage::RestoreHidden(ids.clone())));
+                act(ui, &mut out, t("ui.restore_hidden_files"), Action::Manage(Manage::RestoreHidden(ids.clone())));
             }
             ui.separator();
-            act(ui, &mut out, "Open in explorer", open);
-            act(ui, &mut out, "Information…", Action::ModInfo(id));
+            act(ui, &mut out, t("ui.open_in_explorer"), open);
+            act(ui, &mut out, t("ui.information"), Action::ModInfo(id));
         }
         ModKind::Separator => {
-            act(ui, &mut out, "Collapse all", Action::Manage(Manage::SetAllCollapsed(true)));
-            act(ui, &mut out, "Collapse others", Action::ModTool(ModTool::CollapseOthers(id)));
-            act(ui, &mut out, "Expand all", Action::Manage(Manage::SetAllCollapsed(false)));
+            act(ui, &mut out, t("ui.collapse_all"), Action::Manage(Manage::SetAllCollapsed(true)));
+            act(ui, &mut out, t("ui.collapse_others"), Action::ModTool(ModTool::CollapseOthers(id)));
+            act(ui, &mut out, t("ui.expand_all"), Action::Manage(Manage::SetAllCollapsed(false)));
             ui.separator();
-            act(ui, &mut out, "Rename separator…", prompt("Rename", entry.name.clone(), Then::Rename(id)));
-            remove(ui, &ids, &entry.name, "Remove separator…", &mut out);
+            act(ui, &mut out, t("ui.rename_separator"), prompt("Rename", entry.name.clone(), Then::Rename(id)));
+            remove(ui, &ids, &entry.name, t("ui.remove_separator"), &mut out);
             ui.separator();
             send_to(ui, session, &ids, &mut out);
             ui.separator();
-            ui.menu_button("Select color", |ui| colors(ui, id, &mut out));
-            act(ui, &mut out, "Reset color", Action::Manage(Manage::SetColor(id, None)));
+            ui.menu_button(t("ui.select_color"), |ui| colors(ui, id, &mut out));
+            act(ui, &mut out, t("ui.reset_color"), Action::Manage(Manage::SetColor(id, None)));
         }
         // Not ours to edit (DLC, hand-installed files): it can only be moved and looked at.
         ModKind::Foreign => {
             send_to(ui, session, &ids, &mut out);
             ui.separator();
-            act(ui, &mut out, "Open in explorer", open);
+            act(ui, &mut out, t("ui.open_in_explorer"), open);
         }
     }
     out.pop()
@@ -127,7 +129,7 @@ pub(crate) fn row(ui: &mut Ui, session: &Session, selection: &Selection, id: Mod
 fn remove(ui: &mut Ui, ids: &[ModId], name: &str, label: &str, out: &mut Vec<Action>) {
     let what = if ids.len() == 1 { format!("`{name}`") } else { format!("{} mods", ids.len()) };
     let confirm = Dialog::Confirm {
-        title: "Remove mods",
+        title: t("ui.remove_mods"),
         message: format!("Move {what} to the recycle bin?"),
         then: Manage::Remove(ids.to_vec()),
     };
@@ -150,13 +152,14 @@ fn colors(ui: &mut Ui, id: ModId, out: &mut Vec<Action>) {
 
 /// MO2's "Send to" submenu: top, bottom, a priority, a separator's group.
 fn send_to(ui: &mut Ui, session: &Session, ids: &[ModId], out: &mut Vec<Action>) {
-    ui.menu_button("Send to", |ui| {
+    ui.menu_button(t("ui.send_to"), |ui| {
         let send = |to| Action::Manage(Manage::SendTo(ids.to_vec(), to));
-        act(ui, out, "Top", send(SendTo::Top));
-        act(ui, out, "Bottom", send(SendTo::Bottom));
-        let ask = Dialog::Prompt { title: "Set priority", text: String::new(), then: Then::Priority(ids.to_vec()) };
-        act(ui, out, "Priority…", Action::Open(ask));
-        ui.menu_button("Separator", |ui| {
+        act(ui, out, t("ui.top"), send(SendTo::Top));
+        act(ui, out, t("ui.bottom"), send(SendTo::Bottom));
+        let ask =
+            Dialog::Prompt { title: t("ui.set_priority"), text: String::new(), then: Then::Priority(ids.to_vec()) };
+        act(ui, out, t("ui.priority"), Action::Open(ask));
+        ui.menu_button(t("ui.separator"), |ui| {
             egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
                 for sep in session.mods().entries().iter().filter(|e| e.kind == ModKind::Separator) {
                     act(ui, out, &sep.name, send(SendTo::Separator(sep.id)));

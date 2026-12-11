@@ -19,6 +19,7 @@ use std::path::PathBuf;
 
 use egui_glass::Palette;
 use moon_core::{GameDef, GameRegistry, Instance, mo2};
+use moon_i18n::t;
 
 pub(super) use self::quick::pick_mo2_folder;
 
@@ -124,18 +125,18 @@ fn footer(ui: &mut egui::Ui, step: &Step) -> Option<Next> {
     ui.separator();
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| match step {
         Step::Configure(c) => {
-            if ui.add_enabled(c.can_continue(), Button::new("Next ›").primary()).clicked() {
+            if ui.add_enabled(c.can_continue(), Button::new(t("ui.next_2")).primary()).clicked() {
                 next = Some(Next::Paths);
             }
-            if ui.add(Button::new("‹ Back").ghost()).clicked() {
+            if ui.add(Button::new(t("ui.back_2")).ghost()).clicked() {
                 next = Some(Next::Back);
             }
         }
         Step::Paths(paths) => {
-            if ui.add_enabled(paths.ready(), Button::new("Create instance").primary()).clicked() {
+            if ui.add_enabled(paths.ready(), Button::new(t("ui.create_instance")).primary()).clicked() {
                 next = Some(Next::Create);
             }
-            if ui.add(Button::new("‹ Back").ghost()).clicked() {
+            if ui.add(Button::new(t("ui.back_2")).ghost()).clicked() {
                 next = Some(Next::Back);
             }
         }
@@ -154,8 +155,8 @@ impl App {
         let mut open = true;
         let mut next = Next::Stay;
         // A fixed size: the window must not jump while moving between steps or as lists fill.
-        egui_glass::GlassWindow::new("new_game", "Add a game")
-            .subtitle("A Steam game, any folder, or an MO2 instance")
+        egui_glass::GlassWindow::new("new_game", t("ui.add_a_game"))
+            .subtitle(t("ui.a_steam_game_any_folder_or_an_mo2_instance"))
             .size(WINDOW, 0.0)
             .tall()
             .show(&self.ctx, &mut open, |ui| {

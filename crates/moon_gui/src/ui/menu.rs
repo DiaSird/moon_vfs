@@ -139,7 +139,7 @@ impl App {
             .map(|tool| (tool.id(), tool.title().to_owned()))
             .collect();
         if tools.is_empty() {
-            ui.label("None for this game");
+            ui.label(t("ui.none_for_this_game"));
         }
         for (id, title) in tools {
             if ui.add(MenuItem::new(title)).clicked() {

@@ -13,6 +13,7 @@ use egui::{
 };
 use egui_glass::{MenuItem, Palette, widgets::SortBy};
 use moon_grid::{ListView, SortKey};
+use moon_i18n::t;
 
 const HEADER_H: f32 = 24.0;
 const EDGE: f32 = 6.0;
@@ -179,7 +180,7 @@ fn menu(ui: &mut Ui, columns: &[Col<'_>], view: &mut ListView) {
         }
     }
     ui.separator();
-    if ui.add(MenuItem::new("Reset columns")).clicked() {
+    if ui.add(MenuItem::new(t("ui.reset_columns"))).clicked() {
         *view = ListView::default();
         ui.close();
     }
