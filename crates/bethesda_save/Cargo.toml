@@ -1,12 +1,15 @@
 [package]
 name = "bethesda_save"
-description = "Read the header of Bethesda save files (character, level, location, screenshot)"
+description = "Read the header of Bethesda save files (character, level, location, screenshot, plugins)"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[dependencies]
+lz4_flex.workspace = true
 
 [lints]
 workspace = true

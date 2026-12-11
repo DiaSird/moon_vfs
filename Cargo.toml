@@ -38,6 +38,8 @@ egui_extras = { version = "0.38.0", default-features = false, features = ["file"
 crossbeam-channel = "0.5.17"
 dirs = "7.0.0"
 libloading = "0.9.1"
+# Skyrim SE saves compress their body with LZ4 blocks.
+lz4_flex = { version = "0.14.2", default-features = false, features = ["safe-decode", "std"] }
 # LOOT's sorting (masterlist rules, plugin overlaps); GPL-3.0-or-later like this project.
 libloot = "0.29.8"
 mslnk = "0.1.8"

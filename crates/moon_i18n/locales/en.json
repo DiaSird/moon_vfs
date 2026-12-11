@@ -87,6 +87,12 @@
     "filter": "Filter saves",
     "count": "{n} saves",
     "none": "No saves in {dir}",
-    "unknown_dir": "The save folder of this game is not known (documents folder missing?)."
+    "unknown_dir": "The save folder of this game is not known (documents folder missing?).",
+    "number": "Save #",
+    "script_extender": "Script extender data",
+    "yes": "Yes",
+    "no": "No",
+    "missing": "Missing plugins",
+    "missing_none": "None"
   }
 }

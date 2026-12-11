@@ -5,7 +5,8 @@
 // - Fallout 4 Mod:Save File Format
 
 //! The header of a Bethesda save: who, where, when, and the screenshot. What a save list
-//! shows, read without touching the (compressed) game state that follows.
+//! shows, read without touching the (compressed) game state that follows; on request also
+//! the plugins the save was made with, from the start of that state.
 //!
 //! Supported: Skyrim (LE, SE, VR, Enderal: `TESV_SAVEGAME`) and Fallout 4 (`FO4_SAVEGAME`).
 //! Other games' saves are reported as [`Error::Unknown`], so a list can still show the file.
@@ -15,6 +16,10 @@ use std::{
     io::{self, Read},
     path::Path,
 };
+
+mod plugins;
+
+pub use self::plugins::SavePlugins;
 
 /// The game a save is from, by its magic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,6 +58,8 @@ pub struct SaveHeader {
     pub filetime: u64,
     /// Only when asked for: it is most of the header's size.
     pub screenshot: Option<Screenshot>,
+    /// Only when asked for, with the screenshot; `None` also when they do not parse.
+    pub plugins: Option<SavePlugins>,
 }
 
 #[derive(Debug)]
@@ -85,20 +92,21 @@ impl From<io::Error> for Error {
 /// Screenshots larger than this are rejected as corrupt (the games write at most ~1920x1080).
 const MAX_PIXELS: u64 = 4096 * 4096;
 
-/// Read the header of the save at `path`.
+/// Read the header of the save at `path`; with `details` also the screenshot and plugins
+/// (the whole save is read: for one save at a time, not a list).
 ///
 /// # Errors
 /// On I/O errors, saves of other games, or a damaged header.
-pub fn read_file(path: &Path, screenshot: bool) -> Result<SaveHeader, Error> {
+pub fn read_file(path: &Path, details: bool) -> Result<SaveHeader, Error> {
     let file = std::fs::File::open(path)?;
-    read(&mut io::BufReader::new(file), screenshot)
+    read(&mut io::BufReader::new(file), details)
 }
 
 /// Read a save header from the start of a save.
 ///
 /// # Errors
 /// See [`read_file`].
-pub fn read(r: &mut impl Read, screenshot: bool) -> Result<SaveHeader, Error> {
+pub fn read(r: &mut impl Read, details: bool) -> Result<SaveHeader, Error> {
     let mut magic = [0u8; 12];
     r.read_exact(&mut magic)?;
     let game = match &magic {
@@ -128,10 +136,8 @@ pub fn read(r: &mut impl Read, screenshot: bool) -> Result<SaveHeader, Error> {
     let width = u32(r)?;
     let height = u32(r)?;
     // Skyrim SE (version 12) adds the compression of the body here.
-    if game == SaveGame::Skyrim && version >= 12 {
-        let _compression = u16(r)?;
-    }
-    let screenshot = if screenshot {
+    let compression = if game == SaveGame::Skyrim && version >= 12 { Some(u16(r)?) } else { None };
+    let screenshot = if details {
         // Skyrim LE writes RGB; Skyrim SE and Fallout 4 write RGBA.
         let channels: u64 = if game == SaveGame::Skyrim && version < 12 { 3 } else { 4 };
         let pixels = u64::from(width) * u64::from(height);
@@ -149,16 +155,29 @@ pub fn read(r: &mut impl Read, screenshot: bool) -> Result<SaveHeader, Error> {
     } else {
         None
     };
-    Ok(SaveHeader { game, version, save_number, player, level, location, game_time, race, filetime, screenshot })
+    let plugins = if details { plugins::read(r, game, compression).ok() } else { None };
+    Ok(SaveHeader {
+        game,
+        version,
+        save_number,
+        player,
+        level,
+        location,
+        game_time,
+        race,
+        filetime,
+        screenshot,
+        plugins,
+    })
 }
 
-fn u16(r: &mut impl Read) -> io::Result<u16> {
+pub(crate) fn u16(r: &mut impl Read) -> io::Result<u16> {
     let mut b = [0u8; 2];
     r.read_exact(&mut b)?;
     Ok(u16::from_le_bytes(b))
 }
 
-fn u32(r: &mut impl Read) -> io::Result<u32> {
+pub(crate) fn u32(r: &mut impl Read) -> io::Result<u32> {
     let mut b = [0u8; 4];
     r.read_exact(&mut b)?;
     Ok(u32::from_le_bytes(b))
@@ -172,7 +191,7 @@ fn u64(r: &mut impl Read) -> io::Result<u64> {
 
 /// A length-prefixed string. The games write the system code page; names are mostly ASCII,
 /// and anything else is kept as Latin-1 (each byte one character) rather than failing.
-fn wstring(r: &mut impl Read) -> io::Result<String> {
+pub(crate) fn wstring(r: &mut impl Read) -> io::Result<String> {
     let len = u16(r)?;
     let mut bytes = vec![0u8; usize::from(len)];
     r.read_exact(&mut bytes)?;

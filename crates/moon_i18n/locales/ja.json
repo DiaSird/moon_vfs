@@ -86,6 +86,12 @@
     "filter": "セーブを絞り込む",
     "count": "{n} 件",
     "none": "{dir} にセーブなし",
-    "unknown_dir": "このゲームのセーブフォルダが不明 (ドキュメントフォルダがない?)"
+    "unknown_dir": "このゲームのセーブフォルダが不明 (ドキュメントフォルダがない?)",
+    "number": "セーブ#",
+    "script_extender": "Script Extenderデータ",
+    "yes": "あり",
+    "no": "なし",
+    "missing": "行方不明なESP/ESL",
+    "missing_none": "なし"
   }
 }

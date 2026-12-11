@@ -42,8 +42,17 @@ pub(super) struct SavesPanel {
     dir: Option<PathBuf>,
     saves: Vec<Save>,
     filter: String,
-    /// The screenshot of the last hovered save.
-    shot: Option<(PathBuf, Option<TextureHandle>)>,
+    /// The screenshot and plugins of the last hovered save.
+    detail: Option<(PathBuf, Detail)>,
+}
+
+/// What the tooltip shows beyond the row, read when a save is hovered (the whole file).
+#[derive(Default)]
+struct Detail {
+    shot: Option<TextureHandle>,
+    plugins: Option<bethesda_save::SavePlugins>,
+    /// A co-save of the script extender (`.skse`, `.f4se`) is next to the save.
+    script_extender: bool,
 }
 
 impl std::fmt::Debug for SavesPanel {
@@ -76,16 +85,21 @@ fn read_saves(dir: &Path, ext: &str) -> Vec<Save> {
 }
 
 impl SavesPanel {
-    fn screenshot(&mut self, ui: &Ui, path: &Path) -> Option<TextureHandle> {
-        if self.shot.as_ref().is_none_or(|(p, _)| p != path) {
-            let texture = bethesda_save::read_file(path, true).ok().and_then(|h| h.screenshot).map(|s| {
+    fn detail(&mut self, ui: &Ui, path: &Path) -> &Detail {
+        if self.detail.as_ref().is_some_and(|(p, _)| p != path) {
+            self.detail = None;
+        }
+        let (_, detail) = self.detail.get_or_insert_with(|| {
+            let header = bethesda_save::read_file(path, true).ok();
+            let shot = header.as_ref().and_then(|h| h.screenshot.as_ref()).map(|s| {
                 let size = [s.width as usize, s.height as usize];
                 let image = egui::ColorImage::from_rgba_unmultiplied(size, &s.rgba);
                 ui.ctx().load_texture("save_shot", image, egui::TextureOptions::LINEAR)
             });
-            self.shot = Some((path.to_path_buf(), texture));
-        }
-        self.shot.as_ref().and_then(|(_, t)| t.clone())
+            let script_extender = ["skse", "f4se"].iter().any(|ext| path.with_extension(ext).is_file());
+            (path.to_path_buf(), Detail { shot, plugins: header.and_then(|h| h.plugins), script_extender })
+        });
+        detail
     }
 
     fn row(&mut self, ui: &mut Ui, at: usize, ctx: &mut PanelCtx<'_>, head: &Header, p: &Palette) {
@@ -106,15 +120,16 @@ impl SavesPanel {
         cells.small(ui, head.cell(DATE, rect), &moon_core::utc_label(save.modified), p.text3, false);
         cells.small(ui, head.cell(FILE, rect), &save.name, p.text3, false);
         let path = save.path.clone();
-        let has_shot = save.header.is_some();
-        let texture = if response.hovered() && has_shot { self.screenshot(ui, &path) } else { None };
-        let response = cells.tooltip(response, texture.is_some(), |ui| {
-            if let Some(texture) = &texture {
-                let size = texture.resolution_vec2();
-                let scale = (320.0 / size.x).min(1.0);
-                ui.image((texture.id(), size * scale));
+        // Cloned only for the hovered row: the tooltip reads the panel while showing it.
+        let header = if response.hovered() { save.header.clone() } else { None };
+        let modified = save.modified;
+        let response = match header {
+            Some(header) => {
+                let detail = self.detail(ui, &path);
+                cells.tooltip(response, true, |ui| tooltip(ui, &header, modified, detail, ctx.session, p))
             }
-        });
+            None => cells.tooltip(response, false, |_| {}),
+        };
         response.context_menu(|ui| {
             if ui.add(MenuItem::new(t("tree.reveal"))).clicked() {
                 ctx.requests.push(Request::Reveal(path.clone()));
@@ -217,5 +232,52 @@ impl Panel for SavesPanel {
                 self.row(ui, at, ctx, &head, &p);
             }
         });
+    }
+}
+
+/// MO2's save tooltip: number, character, level, location, date, script extender data, the
+/// plugins the save needs that the load order lacks, and the screenshot.
+fn tooltip(
+    ui: &mut Ui,
+    header: &bethesda_save::SaveHeader,
+    modified: u64,
+    detail: &Detail,
+    session: &moon_core::Session,
+    p: &Palette,
+) {
+    egui::Grid::new("save_tip").num_columns(2).spacing([12.0, 2.0]).show(ui, |ui| {
+        let mut row = |key: &str, value: String| {
+            ui.label(RichText::new(t(key)).color(p.text3));
+            ui.label(value);
+            ui.end_row();
+        };
+        row("saves.number", header.save_number.to_string());
+        row("saves.character", header.player.clone());
+        row("saves.level", header.level.to_string());
+        row("saves.location", header.location.clone());
+        row("saves.date", moon_core::utc_label(modified));
+        row("saves.script_extender", t(if detail.script_extender { "saves.yes" } else { "saves.no" }).to_owned());
+    });
+    if let Some(plugins) = &detail.plugins {
+        let active: rustc_hash::FxHashSet<String> =
+            session.plugins().plugins().iter().filter(|p| p.enabled).map(|p| p.name.to_lowercase()).collect();
+        let missing: Vec<&str> = plugins.all().filter(|n| !active.contains(&n.to_lowercase())).collect();
+        ui.add_space(4.0);
+        ui.label(RichText::new(t("saves.missing")).color(p.text3));
+        if missing.is_empty() {
+            ui.label(t("saves.missing_none"));
+        }
+        for name in missing.iter().take(20) {
+            ui.label(RichText::new(*name).color(p.danger));
+        }
+        if missing.len() > 20 {
+            ui.label(RichText::new(format!("… +{}", missing.len() - 20)).color(p.danger));
+        }
+    }
+    if let Some(texture) = &detail.shot {
+        ui.add_space(4.0);
+        let size = texture.resolution_vec2();
+        let scale = (320.0 / size.x).min(1.0);
+        ui.image((texture.id(), size * scale));
     }
 }
