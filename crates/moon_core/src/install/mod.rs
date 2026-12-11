@@ -92,6 +92,8 @@ pub fn guess(archive: &Path) -> Guess {
 pub struct Installed {
     pub name: String,
     pub dir: PathBuf,
+    /// The archive it came from (`None` for a copied mod): what a Nexus lookup by MD5 reads.
+    pub archive: Option<PathBuf>,
 }
 
 /// An extracted archive waiting to be placed; removed from disk when dropped.

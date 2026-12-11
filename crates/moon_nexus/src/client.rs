@@ -9,7 +9,7 @@ use serde::de::DeserializeOwned;
 
 use crate::{
     Error, NxmLink, Result,
-    api::{DownloadLink, FileInfo, Files, GameInfo, ModInfo, User},
+    api::{DownloadLink, FileInfo, Files, GameInfo, Md5Match, ModInfo, User},
 };
 
 const BASE: &str = "https://api.nexusmods.com/v1";
@@ -107,6 +107,19 @@ impl Client {
             query.extend([("key", key.as_str()), ("expires", expires.as_str())]);
         }
         self.get(&path, &query)
+    }
+
+    /// The mods and files whose MD5 is `md5` (lowercase hex): how a file downloaded by hand
+    /// is recognized (MO2's "Query info"). Empty when Nexus knows no such file.
+    ///
+    /// # Errors
+    ///
+    /// The network, a refused key, or the rate limit.
+    pub fn md5_search(&self, game: &str, md5: &str) -> Result<Vec<Md5Match>> {
+        match self.get(&format!("/games/{game}/mods/md5_search/{md5}.json"), &[]) {
+            Err(Error::NotFound) => Ok(Vec::new()),
+            found => found,
+        }
     }
 
     fn get<T: DeserializeOwned>(&self, path: &str, query: &[(&str, &str)]) -> Result<T> {

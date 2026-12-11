@@ -27,8 +27,8 @@ use crate::settings::{BackendChoice, GuiSettings};
 #[derive(Debug)]
 pub(crate) enum Done {
     Opened(Result<Box<Session>, String>),
-    /// A mod was installed into the mods directory: its name, or the error.
-    Installed(Result<String, String>),
+    /// A mod was installed into the mods directory, or the error.
+    Installed(Result<moon_core::install::Installed, String>),
     /// A launched program exited: its title and (exit code, whether the profile's own INIs
     /// and saves were skipped by the backend), or the error.
     Exited {
@@ -54,13 +54,21 @@ pub(crate) enum Done {
     },
     /// An update check ended: the latest version of each Nexus mod id, or the error.
     Updates(Result<Vec<(u64, String)>, String>),
+    /// A Nexus lookup by MD5 ended (see `app::nexus_info`).
+    NexusFound {
+        target: crate::app::NexusTarget,
+        archive: PathBuf,
+        game: String,
+        quiet: bool,
+        result: Result<Option<Box<moon_nexus::Md5Match>>, String>,
+    },
 }
 
 impl Done {
     /// Network work in the background: it must not hold back Run (busy jobs do), or a slow
     /// connection at start would keep the game from launching for half a minute.
     const fn is_quiet(&self) -> bool {
-        matches!(self, Self::Nexus(_) | Self::Downloaded { .. } | Self::Updates(_))
+        matches!(self, Self::Nexus(_) | Self::Downloaded { .. } | Self::Updates(_) | Self::NexusFound { .. })
     }
 }
 

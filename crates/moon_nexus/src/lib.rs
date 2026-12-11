@@ -13,12 +13,14 @@ mod client;
 mod download;
 pub mod handler;
 pub mod key;
+mod md5;
 mod nxm;
 
 pub use self::{
-    api::{DownloadLink, FileInfo, GameInfo, ModInfo, User},
+    api::{DownloadLink, FileInfo, GameInfo, Md5Match, ModInfo, User},
     client::{Client, RateLimit},
     download::{Downloaded, Progress},
+    md5::md5_file,
     nxm::NxmLink,
 };
 

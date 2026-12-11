@@ -34,6 +34,8 @@ pub(super) fn menu(ui: &mut Ui, ctx: &mut PanelCtx<'_>, d: &Download, all: &[Dow
         let open = vec![Request::OpenPath(PathBuf::from(&url))];
         item(ui, t(k::mods::VISIT_ON_NEXUS), Some(&url), open, false);
     }
+    // The list is read again when the answer has been written (the session generation).
+    item(ui, t(k::nexus::QUERY_INFO), None, vec![Request::QueryNexus(d.path.clone())], false);
     ui.separator();
     item(ui, t(k::tree::OPEN), None, vec![Request::OpenPath(d.path.clone())], false);
     let meta = download_meta::meta_path(&d.path);

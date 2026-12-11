@@ -143,6 +143,10 @@ pub(crate) fn row(ui: &mut Ui, session: &Session, selection: &Selection, id: Mod
                     let _ = open::that_detached(url);
                 }
             }
+            // MO2's "Query info": the archive it came from, found on Nexus by its MD5.
+            if !domain.is_empty() {
+                act(ui, &mut out, t(k::nexus::QUERY_INFO), Action::QueryNexus(id));
+            }
         }
         ModKind::Separator => {
             // "Inside": right after the separator, the top of its group.

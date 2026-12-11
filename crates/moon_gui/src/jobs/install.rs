@@ -75,7 +75,7 @@ impl Jobs {
                         if layout.ask { extracted.unplaced(&layout.rules, &layout.data_dir) } else { Vec::new() };
                     if exts.is_empty() {
                         let placed = extracted.place_with(&guess, on, &layout.rules, &layout.data_dir);
-                        Done::Installed(placed.map(|i| i.name).map_err(fail))
+                        Done::Installed(placed.map_err(fail))
                     } else {
                         Done::AskPlace(Box::new(PlaceAsk { extracted, guess, on, layout, exts }))
                     }
@@ -89,14 +89,16 @@ impl Jobs {
         self.spawn("install", move || {
             let PlaceAsk { extracted, guess, on, layout, .. } = ask;
             let placed = extracted.place_with(&guess, on, &layout.rules, &layout.data_dir);
-            Done::Installed(placed.map(|i| i.name).map_err(|e| format!("{}: {e}", guess.name)))
+            Done::Installed(placed.map_err(|e| format!("{}: {e}", guess.name)))
         });
     }
 
     /// Copy a mod's directory to a new mod (MO2's "Create backup"); done as an install.
     pub(crate) fn copy_mod(&mut self, source: PathBuf, target: PathBuf, name: String) {
         self.spawn("copy", move || {
-            Done::Installed(moon_core::copy_dir(&source, &target).map(|()| name).map_err(|e| e.to_string()))
+            let copied = moon_core::copy_dir(&source, &target);
+            let installed = || moon_core::install::Installed { name, dir: target.clone(), archive: None };
+            Done::Installed(copied.map(|()| installed()).map_err(|e| e.to_string()))
         });
     }
 
@@ -104,9 +106,7 @@ impl Jobs {
     pub(crate) fn place_fomod(&mut self, ready: FomodReady, plan: Vec<moon_fomod::FileEntry>) {
         self.spawn("install", move || {
             let FomodReady { extracted, guess, on } = ready;
-            Done::Installed(
-                extracted.place_fomod(&plan, &guess, on).map(|i| i.name).map_err(|e| format!("{}: {e}", guess.name)),
-            )
+            Done::Installed(extracted.place_fomod(&plan, &guess, on).map_err(|e| format!("{}: {e}", guess.name)))
         });
     }
 }

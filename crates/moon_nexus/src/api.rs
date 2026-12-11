@@ -74,6 +74,16 @@ pub struct DownloadLink {
     pub uri: String,
 }
 
+/// A file found by its MD5 (`/v1/games/{game}/mods/md5_search/{md5}.json`): the mod and the
+/// file it is.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Md5Match {
+    #[serde(rename = "mod")]
+    pub mod_info: ModInfo,
+    pub file_details: FileInfo,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -94,5 +104,11 @@ mod tests {
         let links: Vec<DownloadLink> =
             serde_json::from_str(r#"[{"name":"Nexus CDN","short_name":"CDN","URI":"https://cdn/x.7z"}]"#).unwrap();
         assert_eq!(links[0].uri, "https://cdn/x.7z");
+
+        let found: Vec<Md5Match> = serde_json::from_str(
+            r#"[{"mod":{"mod_id":62,"name":"Fast Return","version":"1.5.1"},"file_details":{"file_id":9,"version":"1.5.1hotfix2","md5":"ab"}}]"#,
+        )
+        .unwrap();
+        assert_eq!((found[0].mod_info.mod_id, found[0].file_details.version.as_str()), (62, "1.5.1hotfix2"));
     }
 }

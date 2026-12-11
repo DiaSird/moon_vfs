@@ -14,6 +14,7 @@ mod loot;
 mod manage;
 mod mod_tools;
 pub(crate) mod nexus;
+mod nexus_info;
 pub(crate) mod nxm_ipc;
 pub(crate) mod reveal;
 pub(crate) mod shortcut;
@@ -32,6 +33,7 @@ pub(crate) use self::{
     instances::InstanceOp,
     manage::{Manage, SendTo},
     mod_tools::ModTool,
+    nexus_info::NexusTarget,
 };
 use egui_glass::widgets::ToastLevel;
 

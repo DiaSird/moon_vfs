@@ -36,6 +36,8 @@ pub(crate) enum Action {
     ImportMo2Games,
     ExportMo2,
     SaveSettings,
+    /// Look a mod's archive up on Nexus by its MD5 (MO2's "Query info").
+    QueryNexus(ModId),
     /// Select the overwrite row: the Files tab lists what games and tools wrote there.
     SelectOverwrite,
     /// Mod and profile management (see `manage`).
@@ -88,6 +90,18 @@ impl App {
                     Ok(path) => self.info(format!("Created {}", path.display())),
                     Err(e) => self.error(format!("Shortcut: {e}")),
                 }
+            }
+            Action::QueryNexus(id) => {
+                let Some(session) = &self.session else { return };
+                let Some(entry) = session.mods().get(id) else { return };
+                let file = session.meta(id).map(|m| m.installation_file.clone()).unwrap_or_default();
+                // MO2 records the file name only: the archive is looked for in the downloads.
+                let archive = session.instance.downloads_dir().join(&file);
+                if file.is_empty() || !archive.is_file() {
+                    return self.error(tf(k::nexus::ARCHIVE_NOT_FOUND, &[("name", &entry.name)]));
+                }
+                let target = super::NexusTarget::Mod(entry.name.clone());
+                self.query_nexus(target, archive, false);
             }
             Action::SelectOverwrite => {
                 self.selection.clear();
@@ -254,13 +268,20 @@ impl App {
                 self.downloads.opening = None;
                 self.nxm_after_login();
             }
-            Done::Installed(Ok(name)) => {
+            Done::Installed(Ok(installed)) => {
+                let name = installed.name;
                 if let Some(session) = &mut self.session {
                     match session.add_installed(&name) {
                         Ok(id) => {
                             self.selection.click(id, false, false, &[]);
                             self.info(format!("Installed {name}"));
                             self.place_installed(id);
+                            // A download by hand names no Nexus id: Nexus knows the file.
+                            let unknown =
+                                self.session.as_ref().is_some_and(|s| s.meta(id).is_none_or(|m| m.nexus_id.is_none()));
+                            if let Some(archive) = installed.archive.filter(|_| unknown) {
+                                self.query_nexus(super::NexusTarget::Mod(name), archive, true);
+                            }
                         }
                         Err(e) => self.error(e.to_string()),
                     }
@@ -285,6 +306,9 @@ impl App {
             Done::Nexus(login) => self.nexus_done(login),
             Done::Downloaded { id, result } => self.downloaded(id, result),
             Done::Updates(result) => self.updates_done(result),
+            Done::NexusFound { target, archive, game, quiet, result } => {
+                self.nexus_found((target, archive, game, quiet), result);
+            }
             Done::Fomod(ready) => self.fomod_opened(*ready),
             Done::AskPlace(ask) => self.place_asked(*ask),
         }

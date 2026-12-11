@@ -102,7 +102,7 @@ impl Extracted {
         };
         meta.write(&dir)?;
         let name = dir.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        Ok(Installed { name, dir })
+        Ok(Installed { name, dir, archive: Some(self.archive.clone()) })
     }
 }
 

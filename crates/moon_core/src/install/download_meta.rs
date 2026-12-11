@@ -46,6 +46,37 @@ pub fn with_hidden(archive: &Path, hidden: bool) -> (PathBuf, String) {
     (path, ini.to_string())
 }
 
+/// What Nexus says a download is (found by its MD5): written into its `.meta` as MO2's
+/// "Query info" does, so the downloads tab and the next install know it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct NexusFile {
+    /// Game domain on Nexus.
+    pub game: String,
+    pub mod_id: u64,
+    pub file_id: u64,
+    /// The file's title on its mod page.
+    pub name: String,
+    pub mod_name: String,
+    /// The file's version.
+    pub version: String,
+}
+
+/// The `.meta` text of `archive` with `file` recorded; other keys (`removed`, `installed`)
+/// stay.
+pub fn with_nexus(archive: &Path, file: &NexusFile) -> (PathBuf, String) {
+    let path = meta_path(archive);
+    let mut ini = std::fs::read_to_string(&path).map(|text| Ini::parse(&text)).unwrap_or_default();
+    let line = |s: &str| s.replace(['\r', '\n'], " ");
+    ini.set("General", "gameName", &file.game);
+    ini.set("General", "modID", &file.mod_id.to_string());
+    ini.set("General", "fileID", &file.file_id.to_string());
+    ini.set("General", "name", &line(&file.name));
+    ini.set("General", "modName", &line(&file.mod_name));
+    ini.set("General", "version", &line(&file.version));
+    ini.set("General", "repository", "Nexus");
+    (path, ini.to_string())
+}
+
 /// The guess from `<archive>.meta`, if it names the mod.
 pub(super) fn read(archive: &Path) -> Option<Guess> {
     let text = std::fs::read_to_string(meta_path(archive)).ok()?;
@@ -67,6 +98,27 @@ fn parse(text: &str) -> Option<Guess> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nexus_info_is_written_and_read_back_keeping_other_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = dir.path().join("Fast Return.zip");
+        std::fs::write(meta_path(&archive), "[General]\nremoved=true\n").unwrap();
+        let file = NexusFile {
+            game: "monsterhunterrise".into(),
+            mod_id: 62,
+            file_id: 9,
+            name: "Combined".into(),
+            mod_name: "Fast Return".into(),
+            version: "1.5.1hotfix2".into(),
+        };
+        let (path, text) = with_nexus(&archive, &file);
+        std::fs::write(path, text).unwrap();
+        let info = info(&archive);
+        assert_eq!((info.nexus, info.hidden), (Some(("monsterhunterrise".into(), 62)), true));
+        let g = read(&archive).unwrap();
+        assert_eq!((g.name.as_str(), g.version.as_str(), g.nexus_id), ("Fast Return", "1.5.1hotfix2", Some(62)));
+    }
 
     #[test]
     fn reads_mo2_download_meta() {

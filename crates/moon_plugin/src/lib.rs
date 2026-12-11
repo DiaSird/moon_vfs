@@ -72,6 +72,8 @@ pub enum Request {
     OpenPath(std::path::PathBuf),
     /// Show a file or directory selected in the system's file manager.
     Reveal(std::path::PathBuf),
+    /// Look a download up on Nexus by its MD5 and record what it is (MO2's "Query info").
+    QueryNexus(std::path::PathBuf),
     /// Move files to the recycle bin (saves, downloads).
     Trash(Vec<std::path::PathBuf>),
     /// Scan every mod's files again (files changed outside the app).
