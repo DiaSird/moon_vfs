@@ -498,5 +498,12 @@
     "no_game_inis_for_this_profile_yet_the_game_write": "No game INIs for this profile yet (the game writes them on its first start).",
     "reload": "Reload",
     "save_dirty": "Save *"
+  },
+  "archives": {
+    "col_loaded_by": "Loaded by",
+    "count": "{loaded}/{n} loaded",
+    "game": "<game>",
+    "none": "No .bsa or .ba2 archives in the game's data or the enabled mods.",
+    "tab": "Archives"
   }
 }

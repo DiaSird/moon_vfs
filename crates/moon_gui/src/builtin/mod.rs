@@ -3,6 +3,7 @@
 //! Written against `moon_plugin` exactly like a third-party plugin would be, so the plugin
 //! API is complete enough for the app's own UI.
 
+mod archives;
 mod columns;
 mod data;
 mod downloads;
@@ -42,6 +43,7 @@ impl Plugin for Builtin {
         // per-mod view.
         vec![
             Box::new(plugins::PluginsPanel::default()),
+            Box::new(archives::ArchivesPanel::default()),
             Box::new(data::DataPanel::default()),
             Box::new(saves::SavesPanel::default()),
             Box::new(downloads::DownloadsPanel::default()),

@@ -88,7 +88,8 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [ ] Columns: flags (has INI, has BSA, …), mod index, priority
 
 ### Archives tab
-- [ ] BSA / BA2 per mod, with the ones the game INI enables
+- [x] BSA / BA2 of the game and the mods, the providing mod, the plugin that loads each
+- [ ] Archives the game INI lists (shown as not loaded by a plugin)
 
 ### Data tab
 - [x] Virtual file tree with the origin of each file, refresh, filter

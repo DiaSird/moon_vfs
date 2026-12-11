@@ -4,6 +4,7 @@
 //! mod directory and rebuilds only the overlay after an edit, so dragging a mod in a list of
 //! thousands costs a hash pass over the files, never a disk scan.
 
+mod archives;
 mod backup;
 pub(crate) use self::backup::backup_ns;
 mod conflicts;
@@ -14,6 +15,7 @@ mod overwrite;
 mod plugins;
 
 pub use self::{
+    archives::Archive,
     backup::{BackupKind, backup_label, utc_label},
     conflicts::FileConflicts,
     export::copy_dir,

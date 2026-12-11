@@ -29,5 +29,5 @@ pub use self::{
     instance::{Instance, InstanceConfig, Profile},
     mod_list::{ModEntry, ModId, ModKind, ModList, Side},
     mod_meta::ModMeta,
-    session::{BackupKind, Session, backup_label, copy_dir, utc_label},
+    session::{Archive, BackupKind, Session, backup_label, copy_dir, utc_label},
 };
