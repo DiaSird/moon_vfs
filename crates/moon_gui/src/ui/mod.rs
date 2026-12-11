@@ -19,6 +19,7 @@ pub(crate) mod new_game;
 mod nexus_tab;
 mod overwrite_row;
 pub(crate) mod paths_form;
+pub(crate) mod place_ask;
 mod profiles_dialog;
 pub(crate) mod settings_window;
 mod side;
@@ -57,6 +58,7 @@ impl App {
         self.mod_info_window();
         self.dialog_window();
         self.fomod_window();
+        self.place_ask_window();
         self.tool_window();
         self.log_window();
     }

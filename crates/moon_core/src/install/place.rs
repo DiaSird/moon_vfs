@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{Extracted, Guess, Installed, data_root};
+use super::{Extracted, Guess, Installed, data_root, data_root_in, layout};
 use crate::{
     ModMeta,
     error::{Error, IoAt as _, Result},
@@ -33,6 +33,29 @@ impl Extracted {
         let root = data_root(&self.tmp);
         let target = self.put(&root, guess, on)?;
         self.finish(target, guess)
+    }
+
+    /// [`Self::place`] for a game with placement rules (see [`layout`]): folders the data
+    /// folder `data_dir` has are not wrappers, and loose files go where the rules say.
+    ///
+    /// # Errors
+    /// As [`Self::place`].
+    pub fn place_with(
+        self,
+        guess: &Guess,
+        on: OnExisting,
+        rules: &[layout::PlaceRule],
+        data_dir: &Path,
+    ) -> Result<Installed> {
+        let root = data_root_in(&self.tmp, Some(data_dir));
+        layout::apply(&root, rules)?;
+        let target = self.put(&root, guess, on)?;
+        self.finish(target, guess)
+    }
+
+    /// Extensions of loose files no rule places (see [`layout::unplaced`]): ask where they go.
+    pub fn unplaced(&self, rules: &[layout::PlaceRule], data_dir: &Path) -> Vec<String> {
+        layout::unplaced(&data_root_in(&self.tmp, Some(data_dir)), rules, data_dir)
     }
 
     /// Install the files a FOMOD wizard chose (see [`moon_fomod::Wizard::plan`]).

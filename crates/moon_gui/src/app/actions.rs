@@ -161,9 +161,17 @@ impl App {
             Action::CheckUpdates(only) => self.check_updates(only.as_deref()),
             Action::Open(dialog) => self.dialog = Some(dialog),
             Action::Install(archive, guess, on) => {
-                if let Some(mods_dir) = self.session.as_ref().map(|s| s.instance.mods_dir()) {
+                if let Some(session) = &self.session {
+                    let instance = &session.instance;
+                    let data_dir = instance.target_dir();
+                    let layout = crate::jobs::InstallLayout {
+                        rules: moon_core::install::layout::rules(&self.home, &instance.game.id, &data_dir),
+                        ask: data_dir == instance.config.game_dir,
+                        data_dir,
+                    };
+                    let mods_dir = instance.mods_dir();
                     self.info(format!("Installing {}…", guess.name));
-                    self.jobs.install(archive, mods_dir, guess, on);
+                    self.jobs.install(archive, mods_dir, guess, on, layout);
                 }
             }
             Action::SaveSettings => {
@@ -265,6 +273,7 @@ impl App {
             Done::Downloaded { id, result } => self.downloaded(id, result),
             Done::Updates(result) => self.updates_done(result),
             Done::Fomod(ready) => self.fomod_opened(*ready),
+            Done::AskPlace(ask) => self.place_asked(*ask),
         }
     }
 

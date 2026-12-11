@@ -8,6 +8,7 @@
 
 pub mod download_meta;
 mod fomod;
+pub mod layout;
 mod place;
 
 use std::path::{Path, PathBuf};
@@ -160,6 +161,20 @@ pub fn install(archive: &Path, mods_dir: &Path, guess: &Guess, on: OnExisting) -
 /// The directory to install: skip wrapper folders (an archive holding a single folder that is
 /// not itself game data, such as `MyMod v1.2/` or `Data/`).
 pub fn data_root(dir: &Path) -> PathBuf {
+    data_root_in(dir, None)
+}
+
+/// [`data_root`], where a folder the game's data folder also has (`LiesofP/` of an Unreal
+/// game whose data folder is the game folder) is data too, not a wrapper.
+pub fn data_root_in(dir: &Path, data_dir: Option<&Path>) -> PathBuf {
+    let game_dirs: Vec<String> = data_dir
+        .and_then(|d| std::fs::read_dir(d).ok())
+        .into_iter()
+        .flatten()
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| e.file_name().to_string_lossy().to_ascii_lowercase())
+        .collect();
     let mut root = dir.to_path_buf();
     for _ in 0..8 {
         let Ok(entries) = std::fs::read_dir(&root) else { break };
@@ -175,7 +190,7 @@ pub fn data_root(dir: &Path) -> PathBuf {
         });
         let [only] = dirs.as_slice() else { break };
         let name = only.file_name().to_string_lossy().to_ascii_lowercase();
-        if has_data_file || DATA_NAMES.contains(&name.as_str()) || name == "fomod" {
+        if has_data_file || DATA_NAMES.contains(&name.as_str()) || name == "fomod" || game_dirs.contains(&name) {
             break;
         }
         root = only.path();

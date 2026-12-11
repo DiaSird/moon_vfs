@@ -42,6 +42,8 @@ pub mod ns {
     pub const SETTINGS: &str = "settings";
     /// `backup/<instance>/<profile>/<kind>`: backups of mod lists and load orders.
     pub const BACKUP: &str = "backup";
+    /// Game id -> where loose files go by extension (`install::layout::PlaceRule`s).
+    pub const PLACE_RULES: &str = "place_rules";
 
     /// Profile name -> mod list, one namespace per instance.
     pub fn profiles(instance: &str) -> String {

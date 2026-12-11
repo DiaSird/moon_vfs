@@ -582,5 +582,14 @@
     "copy": "Copy all",
     "empty": "No messages yet.",
     "title": "Log"
+  },
+  "install": {
+    "browse": "Browse…",
+    "where_hint": "A folder relative to the game folder, for each file type. Empty: the files stay at the top of the mod.",
+    "where_message": "{mod}: {game} has no rule for these files.",
+    "where_outside": "Pick a folder inside {dir}.",
+    "where_remember": "Remember for this game",
+    "where_title": "Where do these files go?",
+    "where_top": "(top of the mod)"
   }
 }

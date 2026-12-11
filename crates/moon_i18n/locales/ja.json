@@ -581,5 +581,14 @@
     "copy": "すべてコピー",
     "empty": "まだメッセージなし。",
     "title": "ログ"
+  },
+  "install": {
+    "browse": "参照…",
+    "where_hint": "ファイル種別ごとに、ゲームフォルダからの相対フォルダを指定。空欄: MOD の最上位に置いたまま。",
+    "where_message": "{mod}: {game} にはこれらのファイルの配置ルールがない。",
+    "where_outside": "{dir} の中のフォルダを選んで。",
+    "where_remember": "このゲームで記憶する",
+    "where_title": "このファイルの配置先は？",
+    "where_top": "(MOD の最上位)"
   }
 }
