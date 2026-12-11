@@ -30,6 +30,8 @@ pub(crate) enum Dialog {
         mods_dir: std::path::PathBuf,
         on: moon_core::install::OnExisting,
     },
+    /// Pick a separator's colour; the row shows it while it is picked.
+    Color { id: ModId, color: egui::Color32 },
 }
 
 /// What a name prompt does with the name.
@@ -83,6 +85,7 @@ impl App {
             Dialog::Install { .. } => t(k::dialog::INSTALL_MOD),
             Dialog::Backups { kind: moon_core::BackupKind::Mods, .. } => t(k::dialog::MOD_LIST_BACKUPS),
             Dialog::Backups { .. } => t(k::dialog::LOAD_ORDER_BACKUPS),
+            Dialog::Color { .. } => t(k::mods::SELECT_COLOR),
         };
         let mut outcome = Outcome::Stay;
         // Lists get a fixed height; prompts and confirmations fit their text.
@@ -104,6 +107,11 @@ impl App {
                     out
                 }
                 Dialog::Install { archive, guess, mods_dir, on } => install(ui, archive, guess, mods_dir, on),
+                Dialog::Color { id, color } => {
+                    egui::color_picker::color_picker_color32(ui, color, egui::color_picker::Alpha::Opaque);
+                    super::mod_menu::preview_color(ui.ctx(), *id, *color);
+                    buttons(ui, true, "OK", true)
+                }
                 Dialog::Backups { kind, keys, selected } => match super::backups::ui(ui, *kind, keys, selected) {
                     super::backups::Picked::None => Outcome::Stay,
                     super::backups::Picked::Close => Outcome::Close,
@@ -122,6 +130,7 @@ impl App {
                 let request = match dialog {
                     Dialog::Prompt { text, then, .. } => then.request(text.trim().to_owned()),
                     Dialog::Confirm { then, .. } => then,
+                    Dialog::Color { id, color } => Manage::SetColor(id, Some([color.r(), color.g(), color.b()])),
                     Dialog::Profiles { .. } | Dialog::Backups { .. } => return,
                     Dialog::Install { archive, mut guess, on, .. } => {
                         guess.name = guess.name.trim().to_owned();

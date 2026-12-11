@@ -186,7 +186,7 @@ pub(crate) fn row(ui: &mut Ui, session: &Session, selection: &Selection, id: Mod
             send_to(ui, session, &ids, &mut out);
             ui.separator();
             let current = session.meta(id).and_then(|m| m.color);
-            ui.menu_button(t(k::mods::SELECT_COLOR), |ui| colors(ui, id, current, &mut out));
+            color_item(ui, id, current, &mut out);
             act(ui, &mut out, t(k::mods::RESET_COLOR), Action::Manage(Manage::SetColor(id, None)));
         }
         // Not ours to edit (DLC, hand-installed files): it can only be moved and looked at.
@@ -209,6 +209,9 @@ fn remove(ui: &mut Ui, ids: &[ModId], name: &str, label: &str, out: &mut Vec<Act
     act(ui, out, label, Action::Open(confirm));
 }
 
+/// A separator's colour before one is picked: MO2's default yellow.
+const DEFAULT_COLOR: [u8; 3] = [0xff, 0xf5, 0x7a];
+
 /// Where the picker keeps the colour being chosen, with the pass it was last shown in.
 fn preview_key(id: ModId) -> egui::Id {
     egui::Id::unique(("separator_color", id))
@@ -222,23 +225,29 @@ pub(crate) fn color_preview(ctx: &egui::Context, id: ModId) -> Option<[u8; 3]> {
     (ctx.cumulative_pass_nr().saturating_sub(pass) <= 1).then(|| [color.r(), color.g(), color.b()])
 }
 
-/// egui's color picker (any color, as MO2's color dialog). The row follows it live; OK
-/// writes it: a change per drag step would rewrite `meta.ini` every frame.
-fn colors(ui: &mut Ui, id: ModId, current: Option<[u8; 3]>, out: &mut Vec<Action>) {
-    let key = preview_key(id);
-    let [r, g, b] = current.unwrap_or([0xff, 0xf5, 0x7a]);
-    let saved = egui::Color32::from_rgb(r, g, b);
-    // A picker opened again starts from the saved colour, not from one left without OK.
-    let pass = ui.ctx().cumulative_pass_nr();
-    let mut color = ui
-        .data(|d| d.get_temp::<(egui::Color32, u64)>(key))
-        .filter(|&(_, at)| pass.saturating_sub(at) <= 1)
-        .map_or(saved, |(c, _)| c);
-    egui::color_picker::color_picker_color32(ui, &mut color, egui::color_picker::Alpha::Opaque);
-    ui.data_mut(|d| d.insert_temp(key, (color, pass)));
-    if ui.button(t(k::common::OK)).clicked() {
-        ui.data_mut(|d| d.remove::<(egui::Color32, u64)>(key));
-        out.push(Action::Manage(Manage::SetColor(id, Some([color.r(), color.g(), color.b()]))));
+/// Show `color` on separator `id` for this pass and the next (the picker calls it each pass).
+pub(crate) fn preview_color(ctx: &egui::Context, id: ModId, color: egui::Color32) {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(preview_key(id), (color, pass)));
+}
+
+/// "Select color" with the current colour as a swatch; it opens the picker in a window of
+/// its own (the menu closes: a picker inside a menu is cramped and closes on a stray click).
+fn color_item(ui: &mut Ui, id: ModId, current: Option<[u8; 3]>, out: &mut Vec<Action>) {
+    let [r, g, b] = current.unwrap_or(DEFAULT_COLOR);
+    let color = egui::Color32::from_rgb(r, g, b);
+    let response = ui.add(MenuItem::new(t(k::mods::SELECT_COLOR)));
+    let swatch =
+        egui::Rect::from_center_size(response.rect.right_center() - egui::vec2(18.0, 0.0), egui::vec2(22.0, 12.0));
+    ui.painter().rect(
+        swatch,
+        3.0,
+        color,
+        egui::Stroke::new(1.0, egui::Color32::from_white_alpha(90)),
+        egui::StrokeKind::Inside,
+    );
+    if response.clicked() {
+        out.push(Action::Open(Dialog::Color { id, color }));
         ui.close();
     }
 }
