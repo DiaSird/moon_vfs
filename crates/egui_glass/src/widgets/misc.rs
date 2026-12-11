@@ -11,6 +11,31 @@ use crate::{
 
 /// A sidebar row: a title, a caption, a count; filled with the selection color when active.
 pub fn nav_item(ui: &mut Ui, active: bool, title: &str, sub: &str, count: Option<&str>) -> Response {
+    nav_row(ui, active, None, title, sub, count)
+}
+
+/// A [`nav_item`] with an icon before the title (a program's icon). Without one the room is
+/// kept, so the titles of a list line up.
+pub fn nav_item_icon(
+    ui: &mut Ui,
+    active: bool,
+    icon: Option<egui::Image<'_>>,
+    title: &str,
+    sub: &str,
+    count: Option<&str>,
+) -> Response {
+    nav_row(ui, active, Some(icon), title, sub, count)
+}
+
+/// `icon`: `None` for no icon column, `Some(None)` for an empty one.
+fn nav_row(
+    ui: &mut Ui,
+    active: bool,
+    icon: Option<Option<egui::Image<'_>>>,
+    title: &str,
+    sub: &str,
+    count: Option<&str>,
+) -> Response {
     let p = Palette::get(ui.ctx());
     let w = ui.available_width();
     let h = if sub.is_empty() { 26.0 } else { 38.0 };
@@ -39,7 +64,14 @@ pub fn nav_item(ui: &mut Ui, active: bool, title: &str, sub: &str, count: Option
         }
         let clip = egui::Rect::from_min_max(rect.min, pos2(right, rect.max.y));
         let painter = painter.with_clip_rect(clip.intersect(painter.clip_rect()));
-        let x = rect.left() + 8.0;
+        let mut x = rect.left() + 8.0;
+        if let Some(icon) = icon {
+            let side = if sub.is_empty() { 16.0 } else { 24.0 };
+            if let Some(icon) = icon {
+                icon.paint_at(ui, egui::Rect::from_min_size(pos2(x, rect.center().y - side / 2.0), vec2(side, side)));
+            }
+            x += side + 8.0;
+        }
         if sub.is_empty() {
             painter.text(pos2(x, rect.center().y), Align2::LEFT_CENTER, title, egui::FontId::proportional(13.0), fg);
         } else {

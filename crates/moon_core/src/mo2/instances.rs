@@ -22,6 +22,8 @@ pub struct FoundInstance {
     pub game: String,
     /// Where the instance keeps its data (`base_directory`, or `dir`).
     pub base: PathBuf,
+    /// The game's folder (`gamePath`), when set.
+    pub game_dir: Option<PathBuf>,
 }
 
 /// Where MO2 keeps global instances (`%LOCALAPPDATA%/ModOrganizer`).
@@ -79,7 +81,14 @@ fn read(dir: &Path) -> Option<FoundInstance> {
         .get("Settings", "base_directory")
         .filter(|b| !b.is_empty())
         .map_or_else(|| dir.to_path_buf(), PathBuf::from);
-    Some(FoundInstance { name: dir.file_name()?.to_string_lossy().into_owned(), dir: dir.to_path_buf(), game, base })
+    let game_dir = ini.get("General", "gamePath").filter(|g| !g.is_empty()).map(PathBuf::from);
+    Some(FoundInstance {
+        name: dir.file_name()?.to_string_lossy().into_owned(),
+        dir: dir.to_path_buf(),
+        game,
+        base,
+        game_dir,
+    })
 }
 
 #[cfg(test)]

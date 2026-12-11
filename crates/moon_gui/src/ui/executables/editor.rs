@@ -87,7 +87,9 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
                 ui.end_row();
                 ui.label("Steam App ID");
                 ui.add(
-                    egui::TextEdit::singleline(&mut exe.steam_app_id).hint_text("game default").min_size(egui::vec2(120.0, 0.0)),
+                    egui::TextEdit::singleline(&mut exe.steam_app_id)
+                        .hint_text("game default")
+                        .min_size(egui::vec2(120.0, 0.0)),
                 );
                 ui.end_row();
             });

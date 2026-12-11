@@ -136,6 +136,13 @@ fn one_or_many<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Ve
 /// Games generated from MO2's basic games plugins.
 const MO2_GAMES: &str = include_str!("mo2_games.toml");
 
+impl GameDef {
+    /// The game's own program (the first one it ships with), in `game_dir`.
+    pub fn program(&self, game_dir: &Path) -> Option<std::path::PathBuf> {
+        self.executables.first().map(|e| game_dir.join(&e.binary))
+    }
+}
+
 /// All known games: built-in ones, then user files (a user definition with a built-in id
 /// replaces it, so a wrong built-in can be fixed without waiting for a release).
 #[derive(Debug, Clone)]

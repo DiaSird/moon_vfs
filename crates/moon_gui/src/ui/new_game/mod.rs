@@ -167,7 +167,11 @@ impl App {
                 ui.allocate_ui_with_layout(body, egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.set_min_size(body);
                     match &mut wizard.step {
-                        Step::Pick(pick) => next = pick.ui(ui, &self.games, &self.instances),
+                        Step::Pick(pick) => {
+                            let mut env =
+                                pick::Env { games: &self.games, existing: &self.instances, icons: &mut self.exe_icons };
+                            next = pick.ui(ui, &mut env);
+                        }
                         Step::Configure(config) => {
                             egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| config.ui(ui));
                         }

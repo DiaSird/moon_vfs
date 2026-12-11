@@ -1,11 +1,15 @@
 //! Step 1: choose the game from the installed Steam apps, any folder, or an MO2 instance.
 
+use std::path::{Path, PathBuf};
+
 use egui::{RichText, ScrollArea, Ui};
 use egui_glass::{Button, Palette, widgets};
 use moon_core::{GameDef, GameRegistry, mo2::instances::FoundInstance};
 use moon_steam::{AppInstall, Steam};
+use rustc_hash::FxHashMap;
 
 use super::Next;
+use crate::ui::exe_icons::{self, ExeIcons};
 
 /// The height of a `nav_item` with a subtitle: `show_rows` must know the real row height, or
 /// the scroll range changes while scrolling and the list shakes.
@@ -21,6 +25,17 @@ pub(super) struct Pick {
     /// 0: Steam games, 1: MO2 instances.
     pub(super) source: usize,
     filter: String,
+    /// Each game folder's program (for its icon), found on first show: finding it may list
+    /// the folder.
+    programs: FxHashMap<PathBuf, Option<PathBuf>>,
+}
+
+/// What the lists need besides the pick itself.
+pub(super) struct Env<'a> {
+    pub(super) games: &'a GameRegistry,
+    /// Instances already made (MO2 ones are marked imported).
+    pub(super) existing: &'a [String],
+    pub(super) icons: &'a mut ExeIcons,
 }
 
 impl Pick {
@@ -34,17 +49,19 @@ impl Pick {
             source: usize::from(!mo2.is_empty()),
             mo2,
             filter: String::new(),
+            programs: FxHashMap::default(),
         }
     }
 
-    pub(super) fn ui(&mut self, ui: &mut Ui, games: &GameRegistry, existing: &[String]) -> Next {
+    pub(super) fn ui(&mut self, ui: &mut Ui, env: &mut Env<'_>) -> Next {
+        let games = env.games;
         let p = Palette::get(ui.ctx());
         let mut next = Next::Stay;
         let titles = [format!("Steam games ({})", self.apps.len()), format!("MO2 instances ({})", self.mo2.len())];
         widgets::segmented(ui, "pick_source", &mut self.source, &titles, false);
         ui.add_space(6.0);
         if self.source == 1 {
-            return self.mo2_ui(ui, games, existing);
+            return self.mo2_ui(ui, env);
         }
         ui.horizontal(|ui| {
             widgets::search_field(ui, &mut self.filter, "Filter Steam games", 260.0);
@@ -67,7 +84,9 @@ impl Pick {
             for app in &shown[range] {
                 let known = games.by_steam_id(app.app_id);
                 let sub = known.map_or_else(|| format!("app {}", app.app_id), |g| format!("supported · {}", g.name));
-                if widgets::nav_item(ui, false, &app.name, &sub, None).clicked() {
+                let find = || exe_icons::game_program(known, &app.path, &app.name);
+                let icon = icon(&mut self.programs, ui.ctx(), env.icons, &app.path, find);
+                if widgets::nav_item_icon(ui, false, icon, &app.name, &sub, None).clicked() {
                     next = match known {
                         Some(def) => Next::Configure(Box::new(def.clone()), app.path.clone(), true),
                         None => Next::Configure(
@@ -83,7 +102,8 @@ impl Pick {
     }
 
     /// MO2's global instances: one click imports one (its paths are kept).
-    fn mo2_ui(&mut self, ui: &mut Ui, games: &GameRegistry, existing: &[String]) -> Next {
+    fn mo2_ui(&mut self, ui: &mut Ui, env: &mut Env<'_>) -> Next {
+        let (games, existing) = (env.games, env.existing);
         let p = Palette::get(ui.ctx());
         let mut next = Next::Stay;
         ui.horizontal(|ui| {
@@ -138,7 +158,10 @@ impl Pick {
                     }
                     let hover = "Use this MO2 instance as it is: mods, downloads and overwrite are used in \
                                  place (no copy), profiles are imported. Paths can be changed later in Settings.";
-                    if widgets::nav_item(ui, false, &found.name, &sub, None).on_hover_text(hover).clicked() {
+                    let icon = icon(&mut self.programs, ui.ctx(), env.icons, &found.dir, || {
+                        exe_icons::mo2_program(games, found)
+                    });
+                    if widgets::nav_item_icon(ui, false, icon, &found.name, &sub, None).on_hover_text(hover).clicked() {
                         next = Next::Mo2Open(found.dir.clone(), found.name.clone());
                     }
                 });
@@ -146,4 +169,16 @@ impl Pick {
         });
         next
     }
+}
+
+/// The icon of the game in `dir`, its program found once.
+fn icon(
+    programs: &mut FxHashMap<PathBuf, Option<PathBuf>>,
+    ctx: &egui::Context,
+    icons: &mut ExeIcons,
+    dir: &Path,
+    find: impl FnOnce() -> Option<PathBuf>,
+) -> Option<egui::Image<'static>> {
+    let program = programs.entry(dir.to_path_buf()).or_insert_with(find).clone()?;
+    exe_icons::image(icons.get(ctx, &program).as_ref(), 24.0)
 }

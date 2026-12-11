@@ -82,6 +82,13 @@ impl Instance {
         Ok(Self::with(home, name, config, game))
     }
 
+    /// The game program of instance `name`, read without opening the instance (its icon in
+    /// the instance list). `None` when the instance or its game is unknown.
+    pub fn program_of(home: &AppHome, games: &GameRegistry, name: &str) -> Option<PathBuf> {
+        let config: InstanceConfig = home.store().get(ns::INSTANCE, name).ok()??;
+        games.get(&config.game)?.program(&config.game_dir)
+    }
+
     fn with(home: &AppHome, name: &str, config: InstanceConfig, game: GameDef) -> Self {
         Self {
             name: name.to_owned(),

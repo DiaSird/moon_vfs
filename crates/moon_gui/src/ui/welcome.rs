@@ -2,13 +2,18 @@
 //! (a Steam game, an MO2 instance, any game folder). MO2 users find their instances here
 //! directly: moving from MO2 is the first thing most of them do.
 
+use std::path::PathBuf;
+
 use egui::{Id, RichText, Ui};
 use egui_glass::{Button, Palette, widgets};
-use moon_core::mo2::instances::FoundInstance;
+use moon_core::{Instance, mo2::instances::FoundInstance};
 
 use crate::{
     app::{Action, App},
-    ui::new_game::{NewGame, Next, pick_mo2_folder},
+    ui::{
+        exe_icons,
+        new_game::{NewGame, Next, pick_mo2_folder},
+    },
 };
 
 const COLUMN: f32 = 560.0;
@@ -38,9 +43,10 @@ impl App {
                     if self.instances.is_empty() {
                         ui.label(RichText::new("None yet.").color(p.text3));
                     }
-                    for name in &self.instances {
-                        if widgets::nav_item(ui, false, name, "", None).clicked() {
-                            self.actions.push(Action::OpenInstance(name.clone()));
+                    for name in self.instances.clone() {
+                        let icon = self.instance_icon(ui.ctx(), &name);
+                        if widgets::nav_item_icon(ui, false, icon, &name, "", None).clicked() {
+                            self.actions.push(Action::OpenInstance(name));
                         }
                     }
                 });
@@ -94,7 +100,8 @@ impl App {
             egui::ScrollArea::vertical().id_salt("welcome_mo2").max_height(MO2_LIST).show(ui, |ui| {
                 for f in &missing {
                     let sub = f.base.display().to_string();
-                    if widgets::nav_item(ui, false, &f.name, &sub, None).clicked() {
+                    let icon = self.mo2_icon(ui.ctx(), f);
+                    if widgets::nav_item_icon(ui, false, icon, &f.name, &sub, None).clicked() {
                         next = Some(Next::Mo2Open(f.dir.clone(), f.name.clone()));
                     }
                 }
@@ -106,6 +113,37 @@ impl App {
             self.error(error);
         }
     }
+}
+
+impl App {
+    /// The icon of an instance's game program. The program is read from the store once and
+    /// kept: the list is drawn every frame.
+    fn instance_icon(&mut self, ctx: &egui::Context, name: &str) -> Option<egui::Image<'static>> {
+        let program =
+            cached(ctx, Id::unique(("welcome_program", name)), || Instance::program_of(&self.home, &self.games, name));
+        let texture = self.exe_icons.get(ctx, &program?);
+        exe_icons::image(texture.as_ref(), 16.0)
+    }
+
+    /// The icon of an MO2 instance's game: its known program, or a guess for a game we do
+    /// not know.
+    fn mo2_icon(&mut self, ctx: &egui::Context, found: &FoundInstance) -> Option<egui::Image<'static>> {
+        let program =
+            cached(ctx, Id::unique(("welcome_mo2_program", &found.dir)), || exe_icons::mo2_program(&self.games, found));
+        let texture = self.exe_icons.get(ctx, &program?);
+        exe_icons::image(texture.as_ref(), 24.0)
+    }
+}
+
+/// `compute`, run once per `key`: the lists are drawn every frame and finding a program reads
+/// the store or the disk.
+fn cached(ctx: &egui::Context, key: Id, compute: impl FnOnce() -> Option<PathBuf>) -> Option<PathBuf> {
+    if let Some(program) = ctx.data(|d| d.get_temp::<Option<PathBuf>>(key)) {
+        return program;
+    }
+    let program = compute();
+    ctx.data_mut(|d| d.insert_temp(key, program.clone()));
+    program
 }
 
 /// The app icon beside the name, centered as one.
