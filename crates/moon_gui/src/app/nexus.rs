@@ -24,6 +24,8 @@ pub(crate) struct Nexus {
     pub checking: bool,
     /// Why the last login failed.
     pub error: Option<String>,
+    /// An update check runs.
+    pub checking_updates: bool,
     /// The command that opens `nxm://` links (`Some(None)`: none); `None`: not read yet.
     pub handler: Option<Option<String>>,
 }

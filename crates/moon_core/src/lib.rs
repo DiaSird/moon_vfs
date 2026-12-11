@@ -20,6 +20,7 @@ pub mod mod_list;
 pub mod mod_meta;
 pub mod plugins;
 pub mod session;
+pub mod version;
 
 pub use self::{
     error::{Error, Result},

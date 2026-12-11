@@ -147,6 +147,28 @@ impl Session {
         Ok(())
     }
 
+    /// Record what an update check found, by Nexus mod id (MO2's `newestVersion`). Returns
+    /// the mods with an update.
+    ///
+    /// # Errors
+    /// Fails when a `meta.ini` cannot be written.
+    pub fn set_newest_versions(&mut self, found: &[(u64, String)]) -> Result<Vec<ModId>> {
+        let found: rustc_hash::FxHashMap<u64, &str> = found.iter().map(|(id, v)| (*id, v.as_str())).collect();
+        let changes: Vec<(ModId, ModMeta)> = self
+            .metas
+            .iter()
+            .filter_map(|(&id, meta)| {
+                let newest = *found.get(&meta.nexus_id?)?;
+                (meta.newest_version != newest)
+                    .then(|| (id, ModMeta { newest_version: newest.to_owned(), ..meta.clone() }))
+            })
+            .collect();
+        for (id, meta) in changes {
+            self.set_meta(id, meta)?;
+        }
+        Ok(self.metas.iter().filter(|(_, m)| m.update_available()).map(|(&id, _)| id).collect())
+    }
+
     fn forget(&mut self, id: ModId) {
         self.scans.remove(&id);
         self.metas.remove(&id);

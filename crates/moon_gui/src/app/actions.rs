@@ -13,6 +13,8 @@ pub(crate) enum Action {
     OpenInstance(String),
     /// Copy the MO2 profiles of the open instance's profiles folder again, then reopen.
     ImportMo2Profiles,
+    /// Ask Nexus for the latest version of every mod with a Nexus id.
+    CheckUpdates,
     CloseInstance,
     SwitchProfile(String),
     Rescan,
@@ -148,6 +150,7 @@ impl App {
             Action::ExportMo2 => self.export_mo2(),
             Action::Manage(request) => self.manage(request),
             Action::ModTool(tool) => self.mod_tool(tool),
+            Action::CheckUpdates => self.check_updates(),
             Action::Open(dialog) => self.dialog = Some(dialog),
             Action::Install(archive, guess, replace) => {
                 if let Some(mods_dir) = self.session.as_ref().map(|s| s.instance.mods_dir()) {
@@ -251,6 +254,7 @@ impl App {
             Done::Sorted(result) => self.loot_done(result),
             Done::Nexus(login) => self.nexus_done(login),
             Done::Downloaded { id, result } => self.downloaded(id, result),
+            Done::Updates(result) => self.updates_done(result),
             Done::Fomod(ready) => self.fomod_opened(*ready),
         }
     }

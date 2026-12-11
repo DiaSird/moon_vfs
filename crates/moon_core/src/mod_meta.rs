@@ -29,6 +29,8 @@ pub struct ModMeta {
     /// Longer notes (MO2's "notes", HTML in MO2; kept as given).
     pub notes: String,
     pub nexus_id: Option<u64>,
+    /// The latest version on Nexus at the last update check (MO2's `newestVersion`).
+    pub newest_version: String,
     /// The archive the mod was installed from (file name in the downloads directory).
     pub installation_file: String,
     /// Separator color (MO2's `color`).
@@ -46,9 +48,15 @@ impl ModMeta {
             comments: get("comments"),
             notes: get("notes"),
             nexus_id: get("modid").parse().ok().filter(|&id| id > 0),
+            newest_version: get("newestVersion"),
             installation_file: get("installationFile"),
             color: ini.get_raw(GENERAL, "color").and_then(decode_color),
         }
+    }
+
+    /// Nexus has a newer version than the installed one (MO2 shows the version in red).
+    pub fn update_available(&self) -> bool {
+        crate::version::is_newer(&self.newest_version, &self.version)
     }
 
     /// Update `<dir>/meta.ini`, keeping keys this type does not know.
@@ -66,6 +74,7 @@ impl ModMeta {
         ini.set(GENERAL, "comments", &self.comments);
         ini.set(GENERAL, "notes", &self.notes);
         ini.set(GENERAL, "modid", &self.nexus_id.unwrap_or(0).to_string());
+        ini.set(GENERAL, "newestVersion", &self.newest_version);
         ini.set(GENERAL, "installationFile", &self.installation_file);
         match self.color {
             Some(rgb) => ini.set_raw(GENERAL, "color", encode_color(rgb)),

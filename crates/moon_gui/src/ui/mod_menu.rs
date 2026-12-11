@@ -74,6 +74,10 @@ pub(crate) fn all_mods(ui: &mut Ui, session: &Session, near: Option<ModId>, out:
     act(ui, out, t(k::mods::DISABLE_ALL_VISIBLE), Action::Manage(Manage::SetAllVisible(false)));
     ui.separator();
     act(ui, out, t(k::common::REFRESH), Action::Rescan);
+    // MO2 offers it without a Nexus account too; the action then says how to connect.
+    if !session.instance.game.nexus_domain.is_empty() {
+        act(ui, out, t(k::mods::CHECK_UPDATES), Action::CheckUpdates);
+    }
     if ui.add(MenuItem::new(t(k::mods::EXPORT_TO_CSV))).clicked() {
         ui.close();
         let file = format!("{}.csv", session.profile.name);

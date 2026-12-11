@@ -69,7 +69,7 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [x] Export to CSV
 - [ ] Ignore missing data, mark as converted
 - [x] Visit on Nexus
-- [ ] Check for updates
+- [x] Check for updates (list options; newer versions in red, as MO2)
 
 ### Run area (right, top)
 - [x] Executables combo with icons, `<Edit...>` entry

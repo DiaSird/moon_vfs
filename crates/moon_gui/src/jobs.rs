@@ -38,6 +38,8 @@ pub(crate) enum Done {
         id: u64,
         result: Result<PathBuf, String>,
     },
+    /// An update check ended: the latest version of each Nexus mod id, or the error.
+    Updates(Result<Vec<(u64, String)>, String>),
 }
 
 /// An extracted archive waiting for its installer's wizard.
@@ -52,7 +54,7 @@ impl Done {
     /// Network work in the background: it must not hold back Run (busy jobs do), or a slow
     /// connection at start would keep the game from launching for half a minute.
     const fn is_quiet(&self) -> bool {
-        matches!(self, Self::Nexus(_) | Self::Downloaded { .. })
+        matches!(self, Self::Nexus(_) | Self::Downloaded { .. } | Self::Updates(_))
     }
 }
 

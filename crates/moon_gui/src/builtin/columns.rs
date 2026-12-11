@@ -6,7 +6,7 @@
 use egui::{Align2, Color32, CornerRadius, Sense, Stroke, StrokeKind, TextStyle, Ui, pos2, vec2};
 use egui_glass::Palette;
 use moon_core::ModKind;
-use moon_i18n::{k, t};
+use moon_i18n::{k, t, tf};
 use moon_overlay::ConflictState;
 use moon_plugin::{Column, RowAction, RowCtx, SortValue};
 
@@ -234,10 +234,16 @@ impl Column for Version {
     }
 
     fn cell(&self, ui: &mut Ui, row: &RowCtx<'_>) -> Option<RowAction> {
-        let version = row.session.meta(row.entry.id).map_or("", |m| m.version.as_str());
-        if !version.is_empty() {
-            let p = Palette::get(ui.ctx());
-            ui.add(egui::Label::new(egui::RichText::new(version).small().color(p.ok)).selectable(false).truncate());
+        let meta = row.session.meta(row.entry.id).filter(|m| !m.version.is_empty())?;
+        let p = Palette::get(ui.ctx());
+        // MO2's red version: Nexus has a newer one.
+        let update = meta.update_available();
+        let color = if update { p.danger } else { p.ok };
+        let label =
+            egui::Label::new(egui::RichText::new(&meta.version).small().color(color)).selectable(false).truncate();
+        let response = ui.add(label);
+        if update {
+            response.on_hover_text(tf(k::mods::NEWER_ON_NEXUS, &[("version", &meta.newest_version)]));
         }
         None
     }

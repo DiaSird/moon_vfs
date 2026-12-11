@@ -16,6 +16,7 @@ pub(crate) mod nexus;
 pub(crate) mod nxm_ipc;
 pub(crate) mod reveal;
 pub(crate) mod shortcut;
+mod updates;
 
 use std::time::{Duration, Instant};
 
