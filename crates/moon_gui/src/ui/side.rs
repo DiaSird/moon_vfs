@@ -108,14 +108,18 @@ impl App {
                 if panels.is_empty() {
                     return;
                 }
-                let titles: Vec<&str> = panels.iter().map(|panel| panel.title()).collect();
-                let current = panels.iter().position(|panel| panel.id() == self.settings.side_tab).unwrap_or(0);
-                let mut tab = current;
-                widgets::segmented(ui, "side_tab", &mut tab, &titles, true);
-                if tab != current {
-                    panels[tab].id().clone_into(&mut self.settings.side_tab);
+                // Only the tabs for this game; the saved tab id survives games without it.
+                let shown: Vec<usize> = (0..panels.len()).filter(|&i| panels[i].applies(session)).collect();
+                let Some(&first) = shown.first() else { return };
+                let titles: Vec<&str> = shown.iter().map(|&i| panels[i].title()).collect();
+                let current = shown.iter().position(|&i| panels[i].id() == self.settings.side_tab).unwrap_or(0);
+                let mut at = current;
+                widgets::segmented(ui, "side_tab", &mut at, &titles, true);
+                if at != current {
+                    panels[shown[at]].id().clone_into(&mut self.settings.side_tab);
                     self.actions.push(Action::SaveSettings);
                 }
+                let tab = shown.get(at).copied().unwrap_or(first);
                 ui.add_space(6.0);
                 let mut requests = Vec::new();
                 ui.allocate_ui(vec2(ui.available_width(), ui.available_height()), |ui| {

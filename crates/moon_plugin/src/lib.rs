@@ -101,6 +101,12 @@ pub trait Panel {
 
     fn title(&self) -> &str;
 
+    /// Whether the tab applies to the open instance's game; hidden otherwise (a load order
+    /// tab for a game without plugins only takes room).
+    fn applies(&self, _session: &Session) -> bool {
+        true
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, ctx: &mut PanelCtx<'_>);
 }
 

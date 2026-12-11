@@ -228,6 +228,10 @@ impl PluginsPanel {
 }
 
 impl Panel for PluginsPanel {
+    fn applies(&self, session: &Session) -> bool {
+        session.instance.game.plugins.is_some()
+    }
+
     fn id(&self) -> &'static str {
         "plugins"
     }
