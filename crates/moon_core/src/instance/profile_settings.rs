@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::Instance;
-use crate::error::Result;
+use crate::error::{IoAt as _, Result};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -23,6 +23,14 @@ pub struct ProfileSettings {
     pub archives: Vec<String>,
 }
 
+/// Whether the profile folder already has game INIs (not MO2's own `settings.ini`).
+fn has_game_inis(dir: &std::path::Path) -> bool {
+    std::fs::read_dir(dir).into_iter().flatten().filter_map(|e| e.ok()).any(|e| {
+        let name = e.file_name().to_string_lossy().to_lowercase();
+        name.ends_with(".ini") && !matches!(name.as_str(), "settings.ini" | "initweaks.ini")
+    })
+}
+
 fn ns(instance: &str) -> String {
     format!("profile_settings/{instance}")
 }
@@ -34,6 +42,36 @@ impl Instance {
     /// Fails on a store error.
     pub fn profile_settings(&self, profile: &str) -> Result<ProfileSettings> {
         Ok(self.store().get(&ns(self.name()), profile)?.unwrap_or_default())
+    }
+
+    /// Store new options of a profile and prepare its folder as MO2 does: switching on
+    /// profile INIs copies the game's current INIs into the profile (when it has none), and
+    /// profile saves create `<profile>/saves`.
+    ///
+    /// # Errors
+    /// Fails when a file cannot be copied or the store written.
+    pub fn apply_profile_settings(&self, profile: &str, settings: &ProfileSettings) -> Result<()> {
+        let before = self.profile_settings(profile)?;
+        let dir = self.profiles_dir().join(profile);
+        if settings.local_inis
+            && !before.local_inis
+            && !has_game_inis(&dir)
+            && let Some(docs) = self.game_documents_dir()
+        {
+            std::fs::create_dir_all(&dir).at(&dir)?;
+            for entry in std::fs::read_dir(&docs).into_iter().flatten().filter_map(|e| e.ok()) {
+                let path = entry.path();
+                if path.is_file() && path.extension().is_some_and(|x| x.eq_ignore_ascii_case("ini")) {
+                    let to = dir.join(entry.file_name());
+                    std::fs::copy(&path, &to).at(&to)?;
+                }
+            }
+        }
+        if settings.local_saves {
+            let saves = dir.join("saves");
+            std::fs::create_dir_all(&saves).at(&saves)?;
+        }
+        self.save_profile_settings(profile, settings)
     }
 
     /// # Errors

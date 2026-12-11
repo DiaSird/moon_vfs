@@ -78,7 +78,7 @@ impl App {
                 }
             }
             if ui.add(egui_glass::MenuItem::new(t("menu.tools.profiles"))).clicked() {
-                self.dialog = Some(Dialog::Profiles { selected: None });
+                self.dialog = Some(Dialog::Profiles { selected: None, options: None });
                 ui.close();
             }
             let item = egui_glass::MenuItem::new(t("menu.tools.import_profiles"));

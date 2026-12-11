@@ -30,6 +30,25 @@ pub struct MountPlan {
     /// Directory that receives files the game creates at run time. It is also the highest
     /// priority layer: what a previous run wrote must win over the mods.
     pub overwrite: Option<PathBuf>,
+    /// Mappings outside the target: MO2's profile-local game INIs and saves.
+    pub extra: Vec<ExtraLink>,
+}
+
+/// One file or folder shown at another place (`source` appears at `target`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExtraLink {
+    pub source: PathBuf,
+    pub target: PathBuf,
+    pub kind: ExtraKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExtraKind {
+    /// One file replaces the file at the target (a game INI).
+    File,
+    /// A folder over the target folder; files the game creates there go to the source
+    /// (saves).
+    Folder,
 }
 
 impl MountPlan {
@@ -80,6 +99,7 @@ mod tests {
             target: "target".into(),
             layers: vec![mod_dir.path().to_path_buf()],
             overwrite: Some(overwrite.path().to_path_buf()),
+            extra: Vec::new(),
         };
         let scans: Vec<_> = plan.all_layers().map(|p| scan_dir(p).unwrap()).collect();
         let files = plan.files(&Overlay::resolve(&scans));

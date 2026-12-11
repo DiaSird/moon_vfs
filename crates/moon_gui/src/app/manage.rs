@@ -27,6 +27,8 @@ pub(crate) enum Manage {
     OpenPath(PathBuf),
     /// Show a file selected in the file manager.
     Reveal(PathBuf),
+    /// New options of a profile (profile INIs, saves).
+    SetProfileSettings(String, Box<moon_core::instance::ProfileSettings>),
     CreateProfile(String),
     CopyProfile(String, String),
     RenameProfile(String, String),
@@ -70,6 +72,14 @@ impl App {
         }
         let result = match request {
             Manage::OpenPath(_) | Manage::Reveal(_) => Ok(String::new()),
+            Manage::SetProfileSettings(name, settings) => match &self.session {
+                Some(s) => s
+                    .instance
+                    .apply_profile_settings(&name, &settings)
+                    .map(|()| String::new())
+                    .map_err(|e| e.to_string()),
+                None => Ok(String::new()),
+            },
             Manage::SendTo(ids, to) => self.with_session(|s| {
                 s.edit(|list| match to {
                     SendTo::Top => list.move_to(&ids, 0),

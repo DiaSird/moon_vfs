@@ -13,6 +13,7 @@ pub(crate) mod mod_info;
 mod mod_pane;
 pub(crate) mod new_game;
 pub(crate) mod paths_form;
+mod profiles_dialog;
 pub(crate) mod settings_window;
 mod side;
 mod status;

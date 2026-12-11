@@ -33,7 +33,7 @@ impl App {
                 }
             });
             if ui.add(icons::small(Icon::Profiles)).on_hover_text("Manage profiles").clicked() {
-                self.actions.push(Action::Open(crate::ui::dialogs::Dialog::Profiles { selected: None }));
+                self.actions.push(Action::Open(crate::ui::dialogs::Dialog::Profiles { selected: None, options: None }));
             }
             // MO2's buttons between the profile and the counter: list options, open folder,
             // restore backup, create backup.

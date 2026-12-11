@@ -3,7 +3,7 @@
 //! A dialog only collects input; on OK it pushes the [`Manage`] request it was opened for.
 
 use egui::{Key, RichText, Ui};
-use egui_glass::{Button, Palette, widgets};
+use egui_glass::{Button, Palette};
 use moon_core::{ModId, Side};
 
 use crate::app::{Action, App, Manage, SendTo};
@@ -11,33 +11,18 @@ use crate::app::{Action, App, Manage, SendTo};
 #[derive(Debug, Clone)]
 pub(crate) enum Dialog {
     /// Ask for a name, then run `then` with it.
-    Prompt {
-        title: &'static str,
-        text: String,
-        then: Then,
-    },
+    Prompt { title: &'static str, text: String, then: Then },
     /// Ask before doing something that cannot be undone from inside the app.
-    Confirm {
-        title: &'static str,
-        message: String,
-        then: Manage,
-    },
+    Confirm { title: &'static str, message: String, then: Manage },
     Profiles {
         selected: Option<String>,
+        /// The selected profile's options, as loaded or edited: (profile, options).
+        options: Option<(String, moon_core::instance::ProfileSettings)>,
     },
     /// Pick a backup of the mod list or load order to restore or delete.
-    Backups {
-        kind: moon_core::BackupKind,
-        keys: Vec<String>,
-        selected: Option<usize>,
-    },
+    Backups { kind: moon_core::BackupKind, keys: Vec<String>, selected: Option<usize> },
     /// Install an archive: the name (guessed from the file name) can be edited.
-    Install {
-        archive: std::path::PathBuf,
-        guess: moon_core::install::Guess,
-        exists: bool,
-        replace: bool,
-    },
+    Install { archive: std::path::PathBuf, guess: moon_core::install::Guess, exists: bool, replace: bool },
 }
 
 /// What a name prompt does with the name.
@@ -69,7 +54,7 @@ impl Then {
 }
 
 /// What the dialog asks for after this frame.
-enum Outcome {
+pub(super) enum Outcome {
     Stay,
     Close,
     /// OK pressed: run what the prompt or confirmation was opened for.
@@ -91,15 +76,23 @@ impl App {
         };
         let mut outcome = Outcome::Stay;
         // Lists get a fixed height; prompts and confirmations fit their text.
-        let height = match &dialog {
-            Dialog::Profiles { .. } | Dialog::Backups { .. } => 360.0,
-            _ => 0.0,
+        let (width, height) = match &dialog {
+            Dialog::Profiles { .. } => (600.0, 380.0),
+            Dialog::Backups { .. } => (440.0, 360.0),
+            _ => (440.0, 0.0),
         };
-        egui_glass::GlassWindow::new("dialog", title).size(440.0, height).show(&self.ctx, &mut open, |ui| {
+        egui_glass::GlassWindow::new("dialog", title).size(width, height).show(&self.ctx, &mut open, |ui| {
             outcome = match &mut dialog {
                 Dialog::Prompt { text, .. } => prompt(ui, text),
                 Dialog::Confirm { message, .. } => confirm(ui, message),
-                Dialog::Profiles { selected } => profiles(ui, &self.profiles, selected),
+                Dialog::Profiles { selected, options } => {
+                    let session = self.session.as_ref();
+                    let (out, changed) = super::profiles_dialog::ui(ui, &self.profiles, selected, options, session);
+                    if let Some((name, settings)) = changed {
+                        self.actions.push(Action::Manage(Manage::SetProfileSettings(name, Box::new(settings))));
+                    }
+                    out
+                }
                 Dialog::Install { archive, guess, exists, replace } => install(ui, archive, guess, *exists, replace),
                 Dialog::Backups { kind, keys, selected } => match super::backups::ui(ui, *kind, keys, selected) {
                     super::backups::Picked::None => Outcome::Stay,
@@ -183,49 +176,6 @@ fn buttons(ui: &mut Ui, can_ok: bool, ok_label: &str) -> Outcome {
         if ui.add(Button::new("Cancel").ghost()).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
             outcome = Outcome::Close;
         }
-    });
-    outcome
-}
-
-fn profiles(ui: &mut Ui, names: &[String], selected: &mut Option<String>) -> Outcome {
-    let p = Palette::get(ui.ctx());
-    let mut outcome = Outcome::Stay;
-    ui.horizontal(|ui| {
-        ui.vertical(|ui| {
-            ui.set_width(240.0);
-            widgets::section_label(ui, "PROFILES");
-            egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
-                for name in names {
-                    let on = selected.as_deref() == Some(name.as_str());
-                    if widgets::nav_item(ui, on, name, "", None).clicked() {
-                        *selected = Some(name.clone());
-                    }
-                }
-            });
-        });
-        ui.vertical(|ui| {
-            let prompt = |title, text: String, then| Outcome::Open(Dialog::Prompt { title, text, then });
-            if ui.add(Button::new("Create…")).clicked() {
-                outcome = prompt("New profile", String::new(), Then::NewProfile);
-            }
-            let Some(name) = selected.clone() else {
-                ui.label(RichText::new("Select a profile").color(p.text3));
-                return;
-            };
-            if ui.add(Button::new("Copy…")).clicked() {
-                outcome = prompt("Copy profile", format!("{name} copy"), Then::CopyProfile(name.clone()));
-            }
-            if ui.add(Button::new("Rename…")).clicked() {
-                outcome = prompt("Rename profile", name.clone(), Then::RenameProfile(name.clone()));
-            }
-            if ui.add(Button::new("Delete…").danger()).clicked() {
-                outcome = Outcome::Open(Dialog::Confirm {
-                    title: "Delete profile",
-                    message: format!("Delete profile `{name}`? Its mod order is lost (mods are kept)."),
-                    then: Manage::RemoveProfile(name.clone()),
-                });
-            }
-        });
     });
     outcome
 }

@@ -76,6 +76,8 @@ impl Backend for LinkBackend {
         "link"
     }
 
+    /// `plan.extra` (profile-local INIs and saves) is not applied: placing files in the
+    /// user's documents would need its own undo record; the front end warns instead.
     fn mount(&mut self, plan: &MountPlan, overlay: &Overlay) -> Result<()> {
         self.unmount()?; // a previous deployment would otherwise be backed up as "game files"
         let files = plan.files(overlay);
@@ -194,7 +196,7 @@ mod tests {
             write(&low, "textures/a/b.dds", "low");
             write(&high, "textures/a/b.dds", "high");
 
-            let plan = MountPlan { target: game.clone(), layers: vec![low, high], overwrite: None };
+            let plan = MountPlan { target: game.clone(), layers: vec![low, high], overwrite: None, extra: Vec::new() };
             let scans: Vec<_> = plan.all_layers().map(|p| scan_dir(p).unwrap()).collect();
             let overlay = Overlay::resolve(&scans);
 

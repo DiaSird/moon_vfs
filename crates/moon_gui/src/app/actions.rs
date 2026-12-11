@@ -220,7 +220,14 @@ impl App {
                 }
             }
             Done::Installed(Err(e)) => self.error(e),
-            Done::Exited { title, result: Ok(code) } => self.info(format!("{title} exited ({})", code.unwrap_or(-1))),
+            Done::Exited { title, result: Ok((code, false)) } => {
+                self.info(format!("{title} exited ({})", code.unwrap_or(-1)));
+            }
+            Done::Exited { title, result: Ok((code, true)) } => self.error(format!(
+                "{title} exited ({}). The profile's own INIs and saves were not used: they need \
+                 the usvfs backend (Settings › Workarounds)",
+                code.unwrap_or(-1)
+            )),
             Done::Exited { title, result: Err(e) } => self.error(format!("{title}: {e}")),
         }
     }

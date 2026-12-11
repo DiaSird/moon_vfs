@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use moon_overlay::{MountPlan, Overlay};
+use moon_overlay::{ExtraKind, MountPlan, Overlay};
 
 use self::ffi::{Api, LINKFLAG_CREATETARGET, LINKFLAG_RECURSIVE};
 use crate::{
@@ -64,6 +64,21 @@ impl UsvfsBackend {
     }
 }
 
+impl UsvfsBackend {
+    fn link_file(&self, source: &Path, target: &Path) -> Result<()> {
+        let Some(link_file) = self.api.virtual_link_file else {
+            return Err(Error::Library {
+                path: self.api.path.clone(),
+                message: "usvfsVirtualLinkFile is not exported: profile-local INIs need it".into(),
+            });
+        };
+        let (source, target) = (wide(source.as_os_str()), wide(target.as_os_str()));
+        // SAFETY: both strings are NUL-terminated and live for the call.
+        let ok = unsafe { link_file(source.as_ptr(), target.as_ptr(), 0) };
+        if ok == 0 { Err(last_error("usvfsVirtualLinkFile")) } else { Ok(()) }
+    }
+}
+
 impl Backend for UsvfsBackend {
     fn name(&self) -> &'static str {
         "usvfs"
@@ -86,6 +101,16 @@ impl Backend for UsvfsBackend {
             std::fs::create_dir_all(overwrite)
                 .map_err(|source| crate::error::Error::Io { path: overwrite.clone(), source })?;
             self.link(overwrite, &plan.target, LINKFLAG_RECURSIVE | LINKFLAG_CREATETARGET)?;
+        }
+        for extra in &plan.extra {
+            match extra.kind {
+                ExtraKind::File => self.link_file(&extra.source, &extra.target)?,
+                ExtraKind::Folder => {
+                    std::fs::create_dir_all(&extra.source)
+                        .map_err(|source| crate::error::Error::Io { path: extra.source.clone(), source })?;
+                    self.link(&extra.source, &extra.target, LINKFLAG_RECURSIVE | LINKFLAG_CREATETARGET)?;
+                }
+            }
         }
         Ok(())
     }

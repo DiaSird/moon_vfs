@@ -45,6 +45,8 @@ pub(super) struct Api {
     pub disconnect_vfs: unsafe extern "system" fn(),
     pub clear_virtual_mappings: unsafe extern "system" fn(),
     pub virtual_link_directory_static: unsafe extern "system" fn(*const u16, *const u16, u32) -> BOOL,
+    /// `usvfsVirtualLinkFile`; optional, as compatible DLLs may not export it.
+    pub virtual_link_file: Option<unsafe extern "system" fn(*const u16, *const u16, u32) -> BOOL>,
     #[allow(clippy::type_complexity)]
     pub create_process_hooked: unsafe extern "system" fn(
         *const u16,
@@ -91,6 +93,8 @@ impl Api {
             disconnect_vfs: sym!("usvfsDisconnectVFS"),
             clear_virtual_mappings: sym!("usvfsClearVirtualMappings"),
             virtual_link_directory_static: sym!("usvfsVirtualLinkDirectoryStatic"),
+            // SAFETY: the type matches the declaration in `usvfs.h`.
+            virtual_link_file: unsafe { lib.get(b"usvfsVirtualLinkFile") }.ok().map(|s| *s),
             create_process_hooked: sym!("usvfsCreateProcessHooked"),
             path: path.to_path_buf(),
             _lib: lib,

@@ -18,7 +18,7 @@ pub use self::{
 
 use std::{path::PathBuf, sync::Arc};
 
-use moon_overlay::{LayerConflicts, ModFiles, MountPlan, Overlay, scan_dir, scan_dirs};
+use moon_overlay::{ExtraKind, ExtraLink, LayerConflicts, ModFiles, MountPlan, Overlay, scan_dir, scan_dirs};
 use rayon::prelude::*;
 use rustc_hash::FxHashMap;
 
@@ -201,7 +201,38 @@ impl Session {
             target: self.instance.target_dir(),
             layers: self.profile.mods.active_layers().map(|e| mods_dir.join(&*e.name)).collect(),
             overwrite: Some(overwrite),
+            extra: self.profile_links(),
         }
+    }
+
+    /// MO2's profile-local game INIs and saves: the profile folder's INIs over the game's
+    /// documents folder, and `<profile>/saves` over the saves folder.
+    pub fn profile_links(&self) -> Vec<ExtraLink> {
+        let settings = self.instance.profile_settings(&self.profile.name).unwrap_or_default();
+        let mut links = Vec::new();
+        if settings.local_inis
+            && let Some(docs) = self.instance.game_documents_dir()
+            && let Ok(entries) = std::fs::read_dir(&self.profile.dir)
+        {
+            for entry in entries.filter_map(|e| e.ok()) {
+                let name = entry.file_name().to_string_lossy().to_lowercase();
+                // MO2's own files in the profile folder are not game INIs.
+                if name.ends_with(".ini") && !matches!(name.as_str(), "settings.ini" | "initweaks.ini") {
+                    links.push(ExtraLink {
+                        source: entry.path(),
+                        target: docs.join(entry.file_name()),
+                        kind: ExtraKind::File,
+                    });
+                }
+            }
+            links.sort_by(|a, b| a.source.cmp(&b.source));
+        }
+        if settings.local_saves
+            && let Some(saves) = self.instance.saves_dir()
+        {
+            links.push(ExtraLink { source: self.profile.dir.join("saves"), target: saves, kind: ExtraKind::Folder });
+        }
+        links
     }
 }
 
@@ -253,5 +284,28 @@ mod tests {
         session.edit(|m| m.move_to(&[ids[0]], 1));
         assert_eq!(session.overlay().winner("shared.txt").and_then(|l| session.mod_of_layer(l)), Some(ids[0]));
         assert_eq!(session.plan().layers.len(), 2);
+    }
+
+    #[test]
+    fn profile_local_inis_and_saves_become_links() {
+        let (tmp, home, games) = setup();
+        let instance =
+            Instance::create(&home, &games, "I", InstanceConfig::new("skyrimse", tmp.path().join("game"))).unwrap();
+        let profile = instance.profiles_dir().join("Default");
+        fs::create_dir_all(&profile).unwrap();
+        for file in ["Skyrim.ini", "SkyrimPrefs.ini", "settings.ini", "initweaks.ini", "modlist.txt"] {
+            fs::write(profile.join(file), "").unwrap();
+        }
+        let settings = crate::instance::ProfileSettings { local_inis: true, local_saves: true, ..Default::default() };
+        instance.save_profile_settings("Default", &settings).unwrap();
+        let session = Session::open(instance, "Default").unwrap();
+
+        let links = session.profile_links();
+        // Without a documents folder (some CI machines) there is nothing to map.
+        let Some(docs) = session.instance.game_documents_dir() else { return };
+        let names: Vec<_> = links.iter().map(|l| l.target.strip_prefix(&docs).unwrap().to_owned()).collect();
+        assert_eq!(names, [std::path::PathBuf::from("Skyrim.ini"), "SkyrimPrefs.ini".into(), "Saves".into()]);
+        assert_eq!(links[2].source, profile.join("saves"));
+        assert_eq!(links[2].kind, moon_overlay::ExtraKind::Folder);
     }
 }

@@ -19,10 +19,11 @@ pub(crate) enum Done {
     Opened(Result<Box<Session>, String>),
     /// A mod was installed into the mods directory: its name, or the error.
     Installed(Result<String, String>),
-    /// A launched program exited: its title and exit code, or the error.
+    /// A launched program exited: its title and (exit code, whether the profile's own INIs
+    /// and saves were skipped by the backend), or the error.
     Exited {
         title: String,
-        result: Result<Option<i32>, String>,
+        result: Result<(Option<i32>, bool), String>,
     },
 }
 
@@ -144,12 +145,15 @@ impl Jobs {
                 // Restored when this closure returns, also on errors.
                 let _load_order = Replaced::write(load_order)?;
                 let mut backend = make_backend(choice, link_mode, dll, &state_dir)?;
+                // The link backend leaves the documents folder alone: say so, the game would
+                // otherwise read other INIs than MO2 gives it, silently.
+                let skipped = backend.name() == "link" && !plan.extra.is_empty();
                 backend.mount(&plan, &overlay).map_err(|e| e.to_string())?;
                 let run = backend.launch(&spec).and_then(|mut running| running.wait());
                 let unmounted = backend.unmount();
                 let code = run.map_err(|e| e.to_string())?;
                 unmounted.map_err(|e| e.to_string())?;
-                Ok(code)
+                Ok((code, skipped))
             })();
             Done::Exited { title, result }
         });
