@@ -248,6 +248,7 @@ impl App {
             }
             Done::Installed(Err(e)) => {
                 self.install_near = None;
+                self.install_chain = 0;
                 self.error(e);
             }
             Done::Exited { title, backend, result: Ok((code, false)) } => {

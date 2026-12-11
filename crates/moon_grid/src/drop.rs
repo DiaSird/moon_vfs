@@ -31,6 +31,15 @@ pub fn drop_side(pointer_y: f32, row_top: f32, row_bottom: f32) -> Side {
 }
 
 impl DropTarget {
+    /// The side in priority order: the screen side, flipped in a descending view.
+    pub const fn list_side(self, view: &ViewState) -> Side {
+        match (view.ascending, self.side) {
+            (true, side) => side,
+            (false, Side::Before) => Side::After,
+            (false, Side::After) => Side::Before,
+        }
+    }
+
     /// Apply a drop of `dragged` to `list`. Returns whether the order changed.
     ///
     /// "Above on screen" means lower priority in an ascending view but higher in a descending
@@ -40,11 +49,7 @@ impl DropTarget {
         if !can_drag(view) {
             return false;
         }
-        let side = match (view.ascending, self.side) {
-            (true, side) => side,
-            (false, Side::Before) => Side::After,
-            (false, Side::After) => Side::Before,
-        };
+        let side = self.list_side(view);
         match view.mode {
             GridMode::Relative => list.move_relative(dragged, self.row, side),
             GridMode::Absolute => {

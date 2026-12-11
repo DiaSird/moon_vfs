@@ -5,6 +5,7 @@
 //! Behaviour (what is visible, where a drop lands) comes from `moon_grid`; this module only
 //! paints and collects input.
 
+mod file_drop;
 mod header;
 mod links;
 mod row;
@@ -37,6 +38,8 @@ pub(crate) struct RowsCache {
     /// A display row the jump buttons asked to bring into view (applied the next frame:
     /// the scroll area is built before the buttons).
     jump: Option<usize>,
+    /// Where archives dragged from the file manager would land (kept until they drop).
+    file_target: Option<moon_grid::DropTarget>,
 }
 
 impl RowsCache {
@@ -57,6 +60,11 @@ impl RowsCache {
             self.jump = self.links.step(forward);
             ui.ctx().request_repaint();
         }
+    }
+
+    /// The row the last dragged files were over, for the install that follows their drop.
+    pub(crate) fn take_file_target(&mut self) -> Option<moon_grid::DropTarget> {
+        self.file_target.take()
     }
 
     /// Mark the cache stale after an edit of the list.
@@ -150,6 +158,17 @@ impl Grid<'_> {
             links.paint(&painter, &Palette::get(ui.ctx()), gutter, area.top() - body.state.clamped_offset().y, fade);
         }
 
+        let (hovered, dropped) = ui.input(|i| {
+            let archive = |p: &Option<std::path::PathBuf>| p.as_deref().is_some_and(moon_archive::is_archive);
+            (i.raw.hovered_files.iter().any(|f| archive(&f.path)), !i.raw.dropped_files.is_empty())
+        });
+        if hovered && draggable {
+            let top = body.inner_rect.top() - body.state.clamped_offset().y;
+            cache.file_target = file_drop::target(ui, body.inner_rect, top, &cache.ids);
+        } else if !dropped {
+            // Kept on the drop's frame: the app reads it after the grid is drawn.
+            cache.file_target = None;
+        }
         finish_drag(ui, body.inner_rect, drag, line, actions);
     }
 }

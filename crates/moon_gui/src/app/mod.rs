@@ -84,6 +84,8 @@ pub(crate) struct App {
     pub fomod: Option<Box<crate::ui::fomod::FomodWindow>>,
     /// Where the next installed or copied mod goes (the row menu's "Install mod above").
     pub install_near: Option<(ModId, moon_core::Side)>,
+    /// Installs still to place after the last one (several archives dropped on a row).
+    pub install_chain: usize,
     /// The open tool plugin window, by tool id.
     pub tool: Option<&'static str>,
     pub new_game: Option<NewGame>,
@@ -155,6 +157,7 @@ impl App {
             log: crate::ui::log_window::Log::default(),
             fomod: None,
             install_near: None,
+            install_chain: 0,
             tool: None,
             running: None,
             new_game: None,

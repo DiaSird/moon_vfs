@@ -320,13 +320,20 @@ impl App {
                 .map(PathBuf::from)
                 .collect()
         });
-        if self.session.is_none() {
+        if self.session.is_none() || dropped.is_empty() {
             return;
         }
+        // Dropped on a row: the mods go there (the first one, and each next after it).
+        let near = self.rows.take_file_target().map(|t| (t.row, t.list_side(&self.settings.view)));
         match dropped.as_slice() {
             [] => {}
-            [one] => self.ask_install(one.clone()),
+            [one] => {
+                self.ask_install(one.clone());
+                self.install_near = near;
+            }
             many => {
+                self.install_near = near;
+                self.install_chain = if near.is_some() { many.len() - 1 } else { 0 };
                 for archive in many {
                     let guess = moon_core::install::guess(archive);
                     self.actions.push(super::Action::Install(
