@@ -21,6 +21,16 @@ pub(crate) enum BackendChoice {
     Link,
 }
 
+/// Where the main window was: restored at the next start.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub(crate) struct WindowGeometry {
+    /// Outer top-left corner, in points.
+    pub pos: [f32; 2],
+    /// Inner size, in points.
+    pub size: [f32; 2],
+    pub maximized: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct GuiSettings {
@@ -42,6 +52,8 @@ pub(crate) struct GuiSettings {
     pub link_mode: LinkMode,
     /// usvfs-compatible DLL; `None` = `usvfs_x64.dll` next to the executable.
     pub usvfs_dll: Option<PathBuf>,
+    /// The main window's last place; `None` until it was first closed.
+    pub window: Option<WindowGeometry>,
 }
 
 impl Default for GuiSettings {
@@ -60,6 +72,7 @@ impl Default for GuiSettings {
             backend: BackendChoice::Auto,
             link_mode: LinkMode::default(),
             usvfs_dll: None,
+            window: None,
         }
     }
 }

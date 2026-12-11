@@ -156,10 +156,38 @@ impl App {
     }
 }
 
+impl App {
+    /// Remember the window's place for the next start (saved with the settings on exit).
+    /// While maximized, the normal geometry is kept so un-maximizing next time goes back to it.
+    fn track_window(&mut self) {
+        let (outer, inner, maximized, minimized) = self.ctx.input(|i| {
+            let v = i.viewport();
+            (v.outer_rect, v.inner_rect, v.maximized.unwrap_or(false), v.minimized.unwrap_or(false))
+        });
+        if minimized {
+            return;
+        }
+        let previous = self.settings.window;
+        let geometry = match (outer, inner) {
+            (Some(outer), Some(inner)) if !maximized => crate::settings::WindowGeometry {
+                pos: outer.min.into(),
+                size: inner.size().into(),
+                maximized,
+            },
+            _ => match previous {
+                Some(w) => crate::settings::WindowGeometry { maximized, ..w },
+                None => return,
+            },
+        };
+        self.settings.window = Some(geometry);
+    }
+}
+
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.apply_display(frame);
         self.poll_jobs();
+        self.track_window();
 
         let rect = chrome::paint_window(
             &self.ctx,

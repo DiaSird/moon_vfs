@@ -28,14 +28,21 @@ fn main() -> eframe::Result {
     let (settings, load_error) = settings::GuiSettings::load(&home);
     let startup = app::shortcut::Startup::parse(std::env::args().skip(1));
 
+    let geometry = settings.window.filter(|w| w.size[0] >= 720.0 && w.size[1] >= 440.0);
     let viewport = egui::ViewportBuilder::default()
         .with_title(APP_TITLE)
         .with_app_id("moon_vfs")
-        .with_inner_size([1180.0, 760.0])
+        .with_inner_size(geometry.map_or([1180.0, 760.0], |w| w.size))
         .with_min_inner_size([720.0, 440.0])
         .with_transparent(settings.transparent)
         .with_decorations(!settings.custom_title_bar)
         .with_resizable(true);
+    // The last place of the window. A position on a monitor that is gone is moved back by
+    // the OS (Windows and macOS both keep windows reachable).
+    let viewport = match geometry {
+        Some(w) => viewport.with_position(w.pos).with_maximized(w.maximized),
+        None => viewport,
+    };
     // The same artwork as the executable's icon (`build.rs`), for title bars and docks.
     let viewport = match eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/icon.png")) {
         Ok(icon) => viewport.with_icon(icon),

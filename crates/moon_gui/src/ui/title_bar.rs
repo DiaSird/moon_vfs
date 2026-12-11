@@ -23,6 +23,9 @@ impl App {
                             ui.add_space(12.0);
                         }
                         ui.add(egui::Label::new(RichText::new("moon_vfs").strong().size(12.5)).selectable(false));
+                        // The version where it is always seen, so bug reports carry it.
+                        let version = concat!("v", env!("CARGO_PKG_VERSION"));
+                        ui.add(egui::Label::new(RichText::new(version).size(10.5).color(p.text3)).selectable(false));
                         let sub = self.session.as_ref().map_or_else(String::new, |s| {
                             format!("{} · {} · {}", s.instance.name(), s.instance.game.name, s.profile.name)
                         });
