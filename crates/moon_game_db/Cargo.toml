@@ -1,0 +1,16 @@
+[package]
+name                   = "moon_game_db"
+description            = "Game definitions from MO2's basic games plugins, compiled into static tables"
+version.workspace      = true
+authors.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+license.workspace      = true
+repository.workspace   = true
+
+[build-dependencies]
+serde.workspace = true
+toml.workspace  = true
+
+[lints]
+workspace = true

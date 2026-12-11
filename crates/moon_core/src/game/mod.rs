@@ -3,8 +3,8 @@
 //! A game definition is data, not code: adding a game must not need a new release. Sources,
 //! each replacing a game with the same id from the ones before:
 //!
-//! 1. `mo2_games.toml`: generated from MO2's basic games plugins (see `mo2::game_plugins` and
-//!    `examples/mo2_games.rs`), compiled into the program;
+//! 1. `moon_game_db`: generated from MO2's basic games plugins (see `mo2::game_plugins` and
+//!    `examples/mo2_games.rs`), compiled into static tables (nothing parsed at run time);
 //! 2. the hand-written table in `builtin` (MO2's C++ game plugins: the Bethesda games);
 //! 3. `<home>/games.toml`, hand-written, to share;
 //! 4. games made or imported in the GUI (the home's store).
@@ -151,8 +151,29 @@ fn one_or_many<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Ve
     })
 }
 
-/// Games generated from MO2's basic games plugins.
-const MO2_GAMES: &str = include_str!("mo2_games.toml");
+impl From<&moon_game_db::Game> for GameDef {
+    fn from(g: &moon_game_db::Game) -> Self {
+        let owned = |list: &[&str]| list.iter().map(|&s| s.to_owned()).collect();
+        Self {
+            id: g.id.into(),
+            name: g.name.into(),
+            steam_ids: g.steam_ids.to_vec(),
+            data_dir: g.data_dir.into(),
+            mo2_names: owned(g.mo2_names),
+            nexus_domain: g.nexus_domain.into(),
+            nexus_id: g.nexus_id,
+            executables: g
+                .executables
+                .iter()
+                .map(|e| ExecutableDef { title: e.title.into(), binary: e.binary.into() })
+                .collect(),
+            plugins: None,
+            documents_dir: g.documents_dir.into(),
+            saves_dir: g.saves_dir.into(),
+            save_ext: g.save_ext.into(),
+        }
+    }
+}
 
 impl GameDef {
     /// The game's own program (the first one it ships with), in `game_dir`.
@@ -170,8 +191,7 @@ pub struct GameRegistry {
 
 impl Default for GameRegistry {
     fn default() -> Self {
-        // The embedded file is checked by a test; a parse error here cannot happen at run time.
-        let mut registry = Self { games: toml::from_str::<GameFile>(MO2_GAMES).unwrap_or_default().game };
+        let mut registry = Self { games: moon_game_db::GAMES.iter().map(GameDef::from).collect() };
         builtin::games().into_iter().for_each(|g| registry.insert(g));
         registry
     }
@@ -245,9 +265,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn embedded_mo2_games_parse() {
-        let file: GameFile = toml::from_str(MO2_GAMES).unwrap();
-        assert!(file.game.len() > 50);
+    fn generated_games_and_the_hand_table() {
+        assert!(moon_game_db::GAMES.len() > 50);
         let reg = GameRegistry::default();
         assert_eq!(reg.by_steam_id(413_150).unwrap().data_dir, "mods"); // Stardew Valley
         assert_eq!(reg.get("skyrimse").unwrap().data_dir, "Data"); // the hand table wins

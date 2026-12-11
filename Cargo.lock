@@ -2524,6 +2524,7 @@ dependencies = [
  "dirs 7.0.0",
  "moon_archive",
  "moon_fomod",
+ "moon_game_db",
  "moon_overlay",
  "moon_steam",
  "moon_store",
@@ -2558,6 +2559,14 @@ dependencies = [
  "roxmltree",
  "tempfile",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "moon_game_db"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "toml",
 ]
 
 [[package]]

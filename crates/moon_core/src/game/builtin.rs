@@ -1,7 +1,7 @@
 //! Built-in game definitions.
 //!
 //! The games MO2 supports with C++ plugins (the Bethesda games); the others come from MO2's
-//! basic games plugins (`mo2_games.toml`).
+//! basic games plugins (`moon_game_db`).
 //!
 //! Kept as a compact table instead of a TOML file embedded at build time: the compiler checks
 //! it, and adding a row is one line. Steam app ids are public store ids; `mo2_names` are the

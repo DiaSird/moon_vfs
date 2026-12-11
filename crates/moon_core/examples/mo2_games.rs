@@ -1,8 +1,8 @@
-//! Regenerate `src/game/mo2_games.toml` from a checkout of MO2's basic games plugins:
+//! Regenerate `crates/moon_game_db/data/mo2_games.toml` from a checkout of MO2's basic games plugins:
 //!
 //! ```sh
 //! git clone --depth 1 https://github.com/ModOrganizer2/modorganizer-basic_games
-//! cargo run -p moon_core --example mo2_games -- modorganizer-basic_games > crates/moon_core/src/game/mo2_games.toml
+//! cargo run -p moon_core --example mo2_games -- modorganizer-basic_games > crates/moon_game_db/data/mo2_games.toml
 //! ```
 
 use moon_core::{game::GameFile, mo2::game_plugins};

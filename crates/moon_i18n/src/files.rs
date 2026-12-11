@@ -6,11 +6,7 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
-use crate::{Catalog, set};
-
-/// Translations shipped inside the program, so a single executable has them; a file of the
-/// same name in a locales directory replaces one.
-const BUILT_IN: [(&str, &str); 1] = [("ja", include_str!("../locales/ja.json"))];
+use crate::{BUILT_IN, Catalog, set, set_texts};
 
 /// How often the file in use is checked for changes: a `stat` a second is free, and an edit
 /// shows about as fast as one can switch windows.
@@ -49,8 +45,10 @@ pub fn load(dirs: &[PathBuf], lang: &str) -> Result<(), String> {
             *watched = Some(Watched { path: path.clone(), modified: stamp, checked: Instant::now() });
             return read(&path);
         }
-        if let Some((_, json)) = BUILT_IN.iter().find(|(l, _)| l.eq_ignore_ascii_case(name)) {
-            set(Some(Catalog::parse(json)?));
+        // Built in (generated from `locales/`), so a single executable has them; a file of the
+        // same name in a locales directory replaces one.
+        if let Some(&(_, texts)) = BUILT_IN.iter().find(|(l, _)| l.eq_ignore_ascii_case(name)) {
+            set_texts(Some(texts));
             return Ok(());
         }
     }
@@ -123,14 +121,6 @@ pub const DEV_DIR: Option<&str> =
 mod tests {
     use super::*;
     use crate::{k, t};
-
-    #[test]
-    fn built_in_translations_have_no_unknown_keys() {
-        for (lang, json) in BUILT_IN {
-            let catalog = Catalog::parse(json).unwrap_or_else(|e| panic!("{lang}: {e}"));
-            assert!(catalog.unknown().is_empty(), "{lang}: unknown keys {:?}", catalog.unknown());
-        }
-    }
 
     #[test]
     fn an_edited_file_is_read_again() {

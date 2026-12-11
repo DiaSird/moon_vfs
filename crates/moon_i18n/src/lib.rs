@@ -97,45 +97,32 @@ fn flatten(value: &Value, prefix: &mut String, out: &mut impl FnMut(&str, &str))
     }
 }
 
-/// The built-in English texts: the fallback, and the reference for translators.
+/// The English file as written (grouping and translator notes kept): what "export a
+/// translation file" writes. Lookups use the generated `ENGLISH` table, not this.
 pub const ENGLISH_JSON: &str = include_str!("../locales/en.json");
 
-struct State {
-    english: &'static Catalog,
-    current: Option<&'static Catalog>,
-}
-
-static STATE: RwLock<Option<State>> = RwLock::new(None);
+/// The current language's texts by key; `None`: English only.
+static CURRENT: RwLock<Option<&'static [Option<&'static str>]>> = RwLock::new(None);
 
 /// Tests that change the global language take turns.
 #[cfg(test)]
 pub(crate) static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-fn english() -> &'static Catalog {
-    // The built-in file is what the keys are made from, so it always parses.
-    let catalog = Catalog::parse(ENGLISH_JSON).unwrap_or_else(|_| Catalog { texts: Box::new([]), unknown: Vec::new() });
-    Box::leak(Box::new(catalog))
-}
-
 /// Use `catalog` for every lookup from now on; `None` = English only.
 pub fn set(catalog: Option<Catalog>) {
-    let mut state = STATE.write().unwrap_or_else(PoisonError::into_inner);
-    let english = state.as_ref().map_or_else(english, |s| s.english);
-    *state = Some(State { english, current: catalog.map(|c| &*Box::leak(Box::new(c))) });
+    set_texts(catalog.map(|c| &*Box::leak(c.texts)));
+}
+
+/// Use texts that live for the whole program (a built-in language, a leaked catalog).
+pub(crate) fn set_texts(texts: Option<&'static [Option<&'static str>]>) {
+    *CURRENT.write().unwrap_or_else(PoisonError::into_inner) = texts;
 }
 
 /// The text of `key` in the current language, else English.
 pub fn t(key: Key) -> &'static str {
-    let state = STATE.read().unwrap_or_else(PoisonError::into_inner);
-    let found = match &*state {
-        Some(s) => s.current.and_then(|c| c.get(key)).or_else(|| s.english.get(key)),
-        None => {
-            drop(state);
-            set(None);
-            return t(key);
-        }
-    };
-    found.unwrap_or_else(|| key.name())
+    let current = *CURRENT.read().unwrap_or_else(PoisonError::into_inner);
+    let i = key.0 as usize;
+    current.and_then(|texts| texts.get(i).copied().flatten()).unwrap_or(ENGLISH[i])
 }
 
 /// [`t`] with `{name}` placeholders replaced: `tf(k::saves::COUNT, &[("n", "3")])`.
@@ -161,9 +148,8 @@ mod tests {
     }
 
     #[test]
-    fn english_is_complete_and_the_fallback() {
-        let english = Catalog::parse(ENGLISH_JSON).unwrap();
-        assert!(english.texts.iter().all(Option::is_some));
+    fn english_is_the_fallback() {
+        assert!(ENGLISH.iter().all(|text| !text.is_empty()));
         let _turn = TEST_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
         set(Some(Catalog::parse(r#"{ "menu": { "file": { "title": "ファイル" } } }"#).unwrap()));
         assert_eq!(t(k::menu::file::TITLE), "ファイル");
