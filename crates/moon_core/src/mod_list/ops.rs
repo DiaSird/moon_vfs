@@ -119,6 +119,22 @@ impl ModList {
         self.take(ids).map_or(0, |taken| taken.len())
     }
 
+    /// Sort `ids` by name among themselves, in UTF-8 byte order (`descending`: reversed): the
+    /// places they hold stay theirs, other entries do not move. Returns whether anything moved.
+    pub fn sort_by_name(&mut self, ids: &[ModId], descending: bool) -> bool {
+        let ids: FxHashSet<ModId> = ids.iter().copied().collect();
+        let slots: Vec<usize> = (0..self.entries.len()).filter(|&i| ids.contains(&self.entries[i].id)).collect();
+        let mut sorted: Vec<ModEntry> = slots.iter().map(|&i| self.entries[i].clone()).collect();
+        // Stable: equal names keep their order, either way.
+        sorted.sort_by(|a, b| if descending { b.name.cmp(&a.name) } else { a.name.cmp(&b.name) });
+        let mut moved = false;
+        for (&slot, entry) in slots.iter().zip(sorted) {
+            moved |= self.entries[slot].id != entry.id;
+            self.entries[slot] = entry;
+        }
+        moved
+    }
+
     /// Remove `ids` from the list and return them in list order. `None` if none was found.
     fn take(&mut self, ids: &[ModId]) -> Option<Vec<ModEntry>> {
         // A set: "select all + drag" moves thousands of ids through a list of thousands.
@@ -159,6 +175,17 @@ mod tests {
 
     fn names(list: &ModList) -> Vec<&str> {
         list.entries().iter().map(|e| e.name.as_str()).collect()
+    }
+
+    #[test]
+    fn sorts_the_picked_by_name_in_their_own_places() {
+        let (mut l, id) = list(&["d", "x", "b", "y", "あ", "a"]);
+        let picked = [id[0], id[2], id[4], id[5]];
+        assert!(l.sort_by_name(&picked, false));
+        assert_eq!(names(&l), ["a", "x", "b", "y", "d", "あ"]);
+        assert!(!l.sort_by_name(&picked, false), "already sorted");
+        assert!(l.sort_by_name(&picked, true));
+        assert_eq!(names(&l), ["あ", "x", "d", "y", "b", "a"]);
     }
 
     #[test]

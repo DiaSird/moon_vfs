@@ -70,7 +70,10 @@ pub(crate) fn all_mods(ui: &mut Ui, session: &Session, near: Option<ModId>, out:
         (t(k::menu::tools::NEW_MOD), t(k::menu::tools::NEW_SEPARATOR))
     };
     act(ui, out, mod_label, prompt(t(k::dialog::NEW_MOD), String::new(), Then::NewMod(place)));
-    act(ui, out, sep_label, prompt(t(k::dialog::NEW_SEPARATOR), String::new(), Then::NewSeparator(place)));
+    // On a row the row's menu has it at the top already (see `row`).
+    if near.is_none() {
+        act(ui, out, sep_label, prompt(t(k::dialog::NEW_SEPARATOR), String::new(), Then::NewSeparator(place)));
+    }
     ui.separator();
     act(ui, out, t(k::mods::COLLAPSE_ALL), Action::Manage(Manage::SetAllCollapsed(true)));
     act(ui, out, t(k::mods::EXPAND_ALL), Action::Manage(Manage::SetAllCollapsed(false)));
@@ -98,6 +101,9 @@ pub(crate) fn row(ui: &mut Ui, session: &Session, selection: &Selection, id: Mod
     let ids = if selection.contains(id) { selection.ids().to_vec() } else { vec![id] };
     let mut out = Vec::new();
     ui.menu_button(t(k::mods::ALL_MODS), |ui| all_mods(ui, session, Some(id), &mut out));
+    // Used often while sorting a list: out of the submenu.
+    let separator = prompt(t(k::dialog::NEW_SEPARATOR), String::new(), Then::NewSeparator(Some((id, Side::Before))));
+    act(ui, &mut out, t(k::mods::CREATE_SEPARATOR_ABOVE), separator);
     ui.separator();
     let open = Action::Manage(Manage::OpenPath(session.mod_dir(&entry.dir_name())));
     match entry.kind {
@@ -220,6 +226,14 @@ fn colors(ui: &mut Ui, id: ModId, current: Option<[u8; 3]>, out: &mut Vec<Action
 
 /// MO2's "Send to" submenu: top, bottom, a priority, a separator's group.
 fn send_to(ui: &mut Ui, session: &Session, ids: &[ModId], out: &mut Vec<Action>) {
+    // A multi-selection can be put in name order among itself.
+    if ids.len() > 1 {
+        ui.menu_button(t(k::mods::SORT_SELECTED), |ui| {
+            let sort = |descending| Action::Manage(Manage::SortByName(ids.to_vec(), descending));
+            act(ui, out, t(k::mods::SORT_ASCENDING), sort(false));
+            act(ui, out, t(k::mods::SORT_DESCENDING), sort(true));
+        });
+    }
     ui.menu_button(t(k::common::SEND_TO), |ui| {
         let send = |to| Action::Manage(Manage::SendTo(ids.to_vec(), to));
         act(ui, out, t(k::common::TOP), send(SendTo::Top));

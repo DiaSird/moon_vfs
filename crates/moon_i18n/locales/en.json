@@ -392,6 +392,9 @@
     "select_color": "Select color",
     "separator": "Separator",
     "set_priority": "Set priority",
+    "sort_ascending": "A → Z",
+    "sort_descending": "Z → A",
+    "sort_selected": "Sort selected by name",
     "unlock_order": "Unlock order",
     "visit_on_nexus": "Visit on Nexus",
     "visit_web_page": "Visit web page"

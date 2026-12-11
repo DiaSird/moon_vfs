@@ -391,6 +391,9 @@
     "select_color": "色を選択",
     "separator": "セパレーター",
     "set_priority": "優先度を設定",
+    "sort_ascending": "昇順 (A → Z)",
+    "sort_descending": "降順 (Z → A)",
+    "sort_selected": "選択したものを名前順に並べ替え",
     "unlock_order": "順序のロック解除",
     "visit_on_nexus": "Nexus で開く",
     "visit_web_page": "Web ページを開く"

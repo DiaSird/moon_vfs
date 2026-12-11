@@ -39,6 +39,8 @@ pub(crate) enum Manage {
     OrderLike(String),
     /// MO2's "Send to": move mods to a place in the list.
     SendTo(Vec<ModId>, SendTo),
+    /// Sort mods by name among themselves (`true`: descending), in the places they hold.
+    SortByName(Vec<ModId>, bool),
     /// Fold or unfold every separator group.
     SetAllCollapsed(bool),
     HideFiles(ModId, Vec<String>),
@@ -141,6 +143,10 @@ impl App {
                         }
                     }
                 });
+                s.save().map(|()| String::new())
+            }),
+            Manage::SortByName(ids, descending) => self.with_session(|s| {
+                s.edit(|list| list.sort_by_name(&ids, descending));
                 s.save().map(|()| String::new())
             }),
             Manage::SetAllCollapsed(collapsed) => {
