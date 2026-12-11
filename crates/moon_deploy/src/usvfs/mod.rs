@@ -56,11 +56,17 @@ impl UsvfsBackend {
         Some(std::env::current_exe().ok()?.parent()?.join(DLL_NAME))
     }
 
-    fn link(&self, source: &Path, target: &Path, flags: u32) -> Result<()> {
-        let (source, target) = (wide(source.as_os_str()), wide(target.as_os_str()));
+    fn link(&self, source_path: &Path, target: &Path, flags: u32) -> Result<()> {
+        let (source, target) = (wide(source_path.as_os_str()), wide(target.as_os_str()));
         // SAFETY: both strings are NUL-terminated and live for the call.
         let ok = unsafe { (self.api.virtual_link_directory_static)(source.as_ptr(), target.as_ptr(), flags) };
-        if ok == 0 { Err(last_error("usvfsVirtualLinkDirectoryStatic")) } else { Ok(()) }
+        if ok == 0 {
+            // The folder is what the user can act on ("Win32 error 3" alone names none).
+            let code = std::io::Error::last_os_error();
+            Err(Error::Io { path: source_path.to_path_buf(), source: code })
+        } else {
+            Ok(())
+        }
     }
 }
 
@@ -111,7 +117,9 @@ impl Backend for UsvfsBackend {
         }
         // SAFETY: no arguments; valid after usvfsCreateVFS.
         unsafe { (self.api.clear_virtual_mappings)() };
-        for layer in &plan.layers {
+        // usvfs lists the source to link it and fails on a missing one (error 3): a mod in the
+        // list whose folder is gone gives nothing, as in MO2, and does not stop the launch.
+        for layer in plan.layers.iter().filter(|l| l.is_dir()) {
             self.link(layer, &plan.target, LINKFLAG_RECURSIVE)?;
         }
         if let Some(overwrite) = &plan.overwrite {
