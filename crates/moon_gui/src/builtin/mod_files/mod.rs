@@ -13,12 +13,12 @@ mod tree;
 
 use std::{path::PathBuf, sync::Arc};
 
+use crate::plugin_api::{Panel, PanelCtx};
 use egui::{RichText, ScrollArea, Ui};
 use egui_glass::{Button, Palette, Switch, widgets::SortBy};
 use moon_core::{ModId, Session};
 use moon_i18n::{k, t};
 use moon_overlay::LayerConflicts;
-use moon_plugin::{Panel, PanelCtx};
 use rustc_hash::FxHashSet;
 
 use self::tree::{Row, Tree};

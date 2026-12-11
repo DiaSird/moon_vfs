@@ -10,11 +10,11 @@ mod language;
 
 use std::path::PathBuf;
 
+use crate::plugin_api::{PanelCtx, Request, Tool};
 use egui::{RichText, Ui};
 use egui_code_editor::{CodeEditor, CodeEditorState, EditorCommand, Keymap};
 use egui_glass::{Button, Palette};
 use moon_i18n::{k, t};
-use moon_plugin::{PanelCtx, Request, Tool};
 
 #[derive(Debug, Default)]
 pub(super) struct IniEditor {

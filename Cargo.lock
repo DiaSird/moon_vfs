@@ -2707,7 +2707,6 @@ dependencies = [
  "moon_lua",
  "moon_nexus",
  "moon_overlay",
- "moon_plugin",
  "moon_steam",
  "mslnk",
  "open",
@@ -2773,15 +2772,6 @@ dependencies = [
  "rustc-hash 2.1.4",
  "smallvec 2.0.0-rc.1",
  "tempfile",
-]
-
-[[package]]
-name = "moon_plugin"
-version = "0.1.0"
-dependencies = [
- "egui",
- "moon_core",
- "moon_grid",
 ]
 
 [[package]]

@@ -1,10 +1,10 @@
 //! One row of the Files tab, painted directly: a folder (arrow, name, conflict counts) or a
 //! file (name or full path, state, the mods on the other side), each with its menu.
 
+use crate::plugin_api::{PanelCtx, Request};
 use egui::{Align2, Rect, Sense, TextStyle, Ui, pos2, vec2};
 use egui_glass::{MenuItem, Palette};
 use moon_i18n::{k, t, tf};
-use moon_plugin::{PanelCtx, Request};
 
 use super::{Fold, INDENT, Line, ModFilesPanel, OTHERS, PATH, ROW, STATE, State, Target, dir_of, name_of};
 use crate::builtin::list::{Cells, Header};

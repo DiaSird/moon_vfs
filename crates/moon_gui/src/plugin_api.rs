@@ -9,34 +9,33 @@
 //! exercised by every build and cannot silently rot. A [`Plugin`] bundles contributions; the
 //! [`Registry`] holds what the GUI shows.
 //!
-//! Plugins are compiled in for now (register them in `moon_gui`). The traits only use data
-//! types (no GUI internals), which keeps the door open for loading plugins at run time later.
+//! These are compiled in; plugins loaded at run time are Lua (`moon_lua`). The traits use
+//! only data types (no GUI internals), so a built-in column or panel cannot reach into the
+//! app's state.
 
 use moon_core::{ModEntry, ModId, Session};
-pub use moon_grid::SortValue;
+pub(crate) use moon_grid::SortValue;
 
 /// What a cell asks the grid to do; the grid owns the mutable state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RowAction {
+pub(crate) enum RowAction {
     /// Flip the enabled state of a mod.
     ToggleEnabled(ModId),
-    /// Fold or unfold a separator's group.
-    ToggleCollapsed(ModId),
 }
 
 /// Everything a cell may read about its row.
 #[derive(Debug, Clone, Copy)]
-pub struct RowCtx<'a> {
-    pub entry: &'a ModEntry,
+pub(crate) struct RowCtx<'a> {
+    pub(crate) entry: &'a ModEntry,
     /// Index in the mod list (0 = lowest).
-    pub priority: usize,
-    pub session: &'a Session,
+    pub(crate) priority: usize,
+    pub(crate) session: &'a Session,
     /// The separator's group is folded (only meaningful for separators).
-    pub collapsed: bool,
+    pub(crate) collapsed: bool,
 }
 
 /// A column of the mod grid.
-pub trait Column {
+pub(crate) trait Column {
     /// Stable id: stored in settings (sort column, order, widths).
     fn id(&self) -> &'static str;
 
@@ -65,7 +64,7 @@ pub trait Column {
 /// What a panel asks the app to do; the app owns the state and the disk.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Request {
+pub(crate) enum Request {
     /// Install a mod from an archive (asks for the name first).
     Install(std::path::PathBuf),
     /// Open a file or directory with the system's handler.
@@ -107,41 +106,41 @@ pub enum Request {
 
 /// A download running or failed, as the downloads tab shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Transfer {
-    pub id: u64,
-    pub name: String,
-    pub received: u64,
+pub(crate) struct Transfer {
+    pub(crate) id: u64,
+    pub(crate) name: String,
+    pub(crate) received: u64,
     /// 0: unknown.
-    pub total: u64,
+    pub(crate) total: u64,
     /// Why it failed; `None`: still running.
-    pub error: Option<String>,
+    pub(crate) error: Option<String>,
 }
 
 /// What a panel may read, and where it puts its requests.
 #[derive(Debug)]
-pub struct PanelCtx<'a> {
-    pub session: &'a Session,
+pub(crate) struct PanelCtx<'a> {
+    pub(crate) session: &'a Session,
     /// Selected mods, in list order.
-    pub selection: &'a [ModId],
+    pub(crate) selection: &'a [ModId],
     /// The overwrite row is selected instead of mods (the selection is then empty).
-    pub overwrite: bool,
+    pub(crate) overwrite: bool,
     /// Text editors use Vim keys (Settings); changed with [`Request::EditorVim`].
-    pub editor_vim: bool,
+    pub(crate) editor_vim: bool,
     /// Changes whenever the mod list or its files change: compare it to refresh caches.
-    pub generation: u64,
-    pub requests: &'a mut Vec<Request>,
+    pub(crate) generation: u64,
+    pub(crate) requests: &'a mut Vec<Request>,
     /// The user's layout of each list (columns, sort), by list id; saved by the app.
-    pub lists: &'a mut moon_grid::ListViews,
+    pub(crate) lists: &'a mut moon_grid::ListViews,
     /// A plugin sort ([`Request::SortPlugins`]) is running: its button waits.
-    pub sorting_plugins: bool,
+    pub(crate) sorting_plugins: bool,
     /// Downloads running or failed.
-    pub transfers: &'a [Transfer],
+    pub(crate) transfers: &'a [Transfer],
     /// Downloads finished so far: a list of the downloads folder is stale when it changes.
-    pub downloads_finished: u64,
+    pub(crate) downloads_finished: u64,
 }
 
 /// A tab of the side panel.
-pub trait Panel {
+pub(crate) trait Panel {
     fn id(&self) -> &'static str;
 
     fn title(&self) -> &str;
@@ -156,7 +155,7 @@ pub trait Panel {
 }
 
 /// A tool of the Tools menu (MO2's tool plugins): a window opened on demand.
-pub trait Tool {
+pub(crate) trait Tool {
     fn id(&self) -> &'static str;
 
     fn title(&self) -> &str;
@@ -173,7 +172,7 @@ pub trait Tool {
 }
 
 /// A bundle of contributions.
-pub trait Plugin {
+pub(crate) trait Plugin {
     fn name(&self) -> &str;
 
     fn columns(&self) -> Vec<Box<dyn Column>> {
@@ -191,7 +190,7 @@ pub trait Plugin {
 
 /// The contributions of every registered plugin, in registration order.
 #[derive(Default)]
-pub struct Registry {
+pub(crate) struct Registry {
     plugins: Vec<String>,
     columns: Vec<Box<dyn Column>>,
     panels: Vec<Box<dyn Panel>>,
@@ -205,34 +204,30 @@ impl std::fmt::Debug for Registry {
 }
 
 impl Registry {
-    pub fn register(&mut self, plugin: &dyn Plugin) {
+    pub(crate) fn register(&mut self, plugin: &dyn Plugin) {
         self.plugins.push(plugin.name().to_owned());
         self.columns.extend(plugin.columns());
         self.panels.extend(plugin.panels());
         self.tools.extend(plugin.tools());
     }
 
-    pub fn plugins(&self) -> &[String] {
-        &self.plugins
-    }
-
-    pub fn columns(&self) -> &[Box<dyn Column>] {
+    pub(crate) fn columns(&self) -> &[Box<dyn Column>] {
         &self.columns
     }
 
-    pub fn column(&self, id: &str) -> Option<&dyn Column> {
+    pub(crate) fn column(&self, id: &str) -> Option<&dyn Column> {
         self.columns.iter().find(|c| c.id() == id).map(|c| &**c)
     }
 
-    pub fn panels_mut(&mut self) -> &mut [Box<dyn Panel>] {
+    pub(crate) fn panels_mut(&mut self) -> &mut [Box<dyn Panel>] {
         &mut self.panels
     }
 
-    pub fn tools(&self) -> &[Box<dyn Tool>] {
+    pub(crate) fn tools(&self) -> &[Box<dyn Tool>] {
         &self.tools
     }
 
-    pub fn tools_mut(&mut self) -> &mut [Box<dyn Tool>] {
+    pub(crate) fn tools_mut(&mut self) -> &mut [Box<dyn Tool>] {
         &mut self.tools
     }
 }

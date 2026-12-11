@@ -53,7 +53,6 @@ A fast, portable mod manager with a virtual file system, in the spirit of
 | `moon_steam`  | Steam libraries and installed apps                                 |
 | `moon_store`  | Typed key-value store over one SQLite file                         |
 | `moon_grid`   | Grid view logic (modes, filter, sort, drop targets, selection)     |
-| `moon_plugin` | Column and panel API for the GUI                                   |
 | `egui_glass`  | Reusable glass look and widgets for egui                           |
 | `moon_gui`    | The application                                                    |
 | `xtask`       | Packaging and releases (`cargo xtask …`)                           |

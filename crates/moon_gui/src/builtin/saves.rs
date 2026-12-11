@@ -15,7 +15,7 @@ use egui_glass::{Button, MenuItem, Palette, widgets::SortBy};
 use moon_i18n::{Key, k, t};
 
 use super::list::{self, Cells, Col, Header, Width};
-use moon_plugin::{Panel, PanelCtx, Request};
+use crate::plugin_api::{Panel, PanelCtx, Request};
 
 const ROW: f32 = 22.0;
 /// Header columns.

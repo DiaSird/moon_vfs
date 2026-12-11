@@ -2,10 +2,10 @@
 //! index, painted in the header's columns; click selects, drag reorders, right click opens
 //! MO2's plugin menu.
 
+use crate::plugin_api::{PanelCtx, Request};
 use egui::{Rect, RichText, Sense, Ui, pos2, vec2};
 use egui_glass::Palette;
 use moon_i18n::{k, t, tf};
-use moon_plugin::{PanelCtx, Request};
 
 use super::{PluginsPanel, ROW};
 use crate::builtin::list::{Cells, Header};

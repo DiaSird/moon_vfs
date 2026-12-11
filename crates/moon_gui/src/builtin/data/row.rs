@@ -1,10 +1,10 @@
 //! One row of the Data tree, painted directly: a folder (arrow, name, conflict count) or a
 //! file (name, loser count, origin mod), each with MO2's context menu.
 
+use crate::plugin_api::{PanelCtx, Request};
 use egui::{Align2, Rangef, Rect, RichText, Sense, TextStyle, Ui, pos2, vec2};
 use egui_glass::Palette;
 use moon_i18n::{k, t, tf};
-use moon_plugin::{PanelCtx, Request};
 
 use super::{DataPanel, Fold, INDENT, NAME, ORIGIN, ROW, elided, layer_name, menu_item, source_of, tree_menu};
 

@@ -2,8 +2,8 @@
 //!
 //! * [`app`]: state, frame loop and the actions the UI triggers.
 //! * [`ui`]: drawing (title bar, toolbar, mod grid, side panel, dialogs).
-//! * [`builtin`]: the built-in grid columns and panels, written against `moon_plugin` like
-//!   any third-party plugin.
+//! * [`plugin_api`]: the traits of grid columns, side panels and tools.
+//! * [`builtin`]: the built-in columns, panels and tools, written against [`plugin_api`].
 //! * [`jobs`]: background work (scans, running games).
 
 // No console window on Windows in release builds.
@@ -12,6 +12,7 @@
 mod app;
 mod builtin;
 mod jobs;
+mod plugin_api;
 mod settings;
 mod ui;
 

@@ -8,7 +8,7 @@ as decisions change.
 MO2's plugins are what make it useful for games its authors never touched: a user drops a
 Python file into `plugins/` and MO2 gains an installer for a new archive layout, a tool, a
 check, or a whole game. A plugin system only has value if it works at run time, without
-rebuilding moon_vfs. The compiled-in `moon_plugin` traits (grid columns, side panels,
+rebuilding moon_vfs. The compiled-in `plugin_api` traits of `moon_gui` (grid columns, side panels,
 built-in tools) stay as they are: they are the internal seams. Lua plugins are the
 external ones.
 
@@ -413,16 +413,15 @@ has a button to open the plugins folder and one to reload them.
   answers back, like the job threads. The GUI thread never runs Lua, so a slow plugin
   cannot freeze the window.
 - `ctx` data is a snapshot taken for the call; changes come back as requests the GUI applies
-  (the `moon_plugin::Request` path used by the built-in tools).
+  (the `plugin_api::Request` path used by the built-in tools).
 - Plugins load at start and when Reload is pressed; editing `init.lua` and pressing Reload is
   the development loop.
 
 ## Crates
 
-- `moon_lua` (new): the mlua embedding, the sandbox, the `ctx` bindings, the file tree view.
-  Depends on `moon_core`, not on the GUI.
-- `moon_plugin`: gains the request and event types the Lua side needs; the GUI dispatches
-  them to `moon_lua` as it does for built-in plugins.
+- `moon_lua`: the mlua embedding, the sandbox, the `ctx` bindings, the file tree view, the
+  plugin thread, the test runner. Depends on neither `moon_core` nor the GUI: calls get a
+  snapshot, and what plugins ask for comes back as effects the GUI applies.
 - `moon_gui`: Settings › Plugins, the Tools menu entries, the dialog renderer for
   `ctx.ui`, the event calls at the existing seams (launch, install, toggle, profile).
 

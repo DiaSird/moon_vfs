@@ -1,9 +1,9 @@
 //! Nexus downloads running or failed, above the archives.
 
+use crate::plugin_api::{PanelCtx, Request};
 use egui::{RichText, Ui};
 use egui_glass::{Button, Palette};
 use moon_i18n::{k, t, tf};
-use moon_plugin::{PanelCtx, Request};
 
 /// Nexus downloads running or failed, above the archives (MO2 lists them in place).
 pub(super) fn transfers(ui: &mut Ui, p: &Palette, ctx: &mut PanelCtx<'_>) {

@@ -11,11 +11,11 @@ mod links;
 mod row;
 mod separator;
 
+use crate::plugin_api::{Registry, RowCtx};
 use egui::{Id, Rect, ScrollArea, Ui, vec2};
 use egui_glass::Palette;
 use moon_core::{ModId, Session};
 use moon_grid::{Selection, SortValue, ViewState, can_drag, visible_rows};
-use moon_plugin::{Registry, RowCtx};
 
 use crate::app::{Action, Drag};
 

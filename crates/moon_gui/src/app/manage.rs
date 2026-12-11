@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use moon_core::{BackupKind, ModId, ModKind, Side};
 
 use super::App;
+use crate::plugin_api::Request;
 
 /// A management request.
 #[derive(Debug, Clone)]
@@ -282,41 +283,42 @@ impl App {
     }
 
     /// Carry out a panel's request.
-    pub(super) fn request(&mut self, request: moon_plugin::Request) {
+    pub(super) fn request(&mut self, request: Request) {
         match request {
-            moon_plugin::Request::Install(archive) => self.ask_install(archive),
-            moon_plugin::Request::OpenPath(path) => self.manage(Manage::OpenPath(path)),
-            moon_plugin::Request::Reveal(path) => self.manage(Manage::Reveal(path)),
-            moon_plugin::Request::Trash(paths) => match trash::delete_all(&paths) {
+            Request::Install(archive) => self.ask_install(archive),
+            Request::OpenPath(path) => self.manage(Manage::OpenPath(path)),
+            Request::Reveal(path) => self.manage(Manage::Reveal(path)),
+            Request::Trash(paths) => match trash::delete_all(&paths) {
                 Ok(()) => self.info(tf(k::status::MOVED_FILES_TO_BIN, &[("n", &paths.len().to_string())])),
                 Err(e) => self.error(e.to_string()),
             },
-            moon_plugin::Request::Rescan => self.actions.push(super::Action::Rescan),
-            moon_plugin::Request::EditorVim(vim) => {
+            Request::Rescan => self.actions.push(super::Action::Rescan),
+            Request::EditorVim(vim) => {
                 self.settings.editor_vim = vim;
                 self.actions.push(super::Action::SaveSettings);
             }
-            moon_plugin::Request::QueryNexus(path) => self.query_nexus(super::NexusTarget::Download, path, false),
-            moon_plugin::Request::Select(id) => {
+            Request::QueryNexus(path) => self.query_nexus(super::NexusTarget::Download, path, false),
+            Request::Select(id) => {
                 self.selection.click(id, false, false, &[]);
                 self.rows.scroll_to(id);
             }
-            moon_plugin::Request::HideFiles(id, rels) => self.manage(Manage::HideFiles(id, rels)),
-            moon_plugin::Request::UnhideFiles(id, rels) => self.manage(Manage::UnhideFiles(id, rels)),
-            moon_plugin::Request::EnableMods(ids) => self.edit(|m| m.set_enabled(&ids, true)),
-            moon_plugin::Request::SetPluginsEnabled(names, enabled) => {
+            Request::HideFiles(id, rels) => self.manage(Manage::HideFiles(id, rels)),
+            Request::UnhideFiles(id, rels) => self.manage(Manage::UnhideFiles(id, rels)),
+            Request::EnableMods(ids) => self.edit(|m| m.set_enabled(&ids, true)),
+            Request::SetPluginsEnabled(names, enabled) => {
                 self.edit_plugins(|list| list.set_enabled(&names, enabled));
             }
-            moon_plugin::Request::MovePlugins(names, index) => self.edit_plugins(|list| list.move_to(&names, index)),
-            moon_plugin::Request::SortPlugins => self.loot_sort(),
-            moon_plugin::Request::BackupPlugins => self.manage(Manage::Backup(BackupKind::Plugins)),
-            moon_plugin::Request::RestorePlugins => self.open_backups(BackupKind::Plugins),
-            moon_plugin::Request::CancelDownload(id) => self.cancel_download(id),
-            moon_plugin::Request::WriteFile(path, bytes) => match std::fs::write(&path, bytes) {
+            Request::MovePlugins(names, index) => {
+                self.edit_plugins(|list| list.move_to(&names, index));
+            }
+            Request::SortPlugins => self.loot_sort(),
+            Request::BackupPlugins => self.manage(Manage::Backup(BackupKind::Plugins)),
+            Request::RestorePlugins => self.open_backups(BackupKind::Plugins),
+            Request::CancelDownload(id) => self.cancel_download(id),
+            Request::WriteFile(path, bytes) => match std::fs::write(&path, bytes) {
                 Ok(()) => self.info(tf(k::status::SAVED_PATH, &[("path", &path.display().to_string())])),
                 Err(e) => self.error(format!("{}: {e}", path.display())),
             },
-            _ => {}
         }
     }
 

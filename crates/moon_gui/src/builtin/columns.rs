@@ -3,12 +3,12 @@
 //! Drawn with the painter instead of stock egui widgets, so the grid looks like part of the
 //! glass UI, and animated (check fill, collapse arrow) so state changes read as motion.
 
+use crate::plugin_api::{Column, RowAction, RowCtx, SortValue};
 use egui::{Align2, Color32, CornerRadius, Sense, Stroke, StrokeKind, TextStyle, Ui, pos2, vec2};
 use egui_glass::Palette;
 use moon_core::ModKind;
 use moon_i18n::{k, t, tf};
 use moon_overlay::ConflictState;
-use moon_plugin::{Column, RowAction, RowCtx, SortValue};
 
 /// Size of the check box and the collapse arrow.
 const MARK: f32 = 15.0;

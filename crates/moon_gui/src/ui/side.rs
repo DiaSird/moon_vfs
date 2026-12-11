@@ -1,10 +1,10 @@
 //! The right pane, as in MO2: the program to start and the Run button on top, then tabs
 //! contributed by plugins (the built-in ones included).
 
+use crate::plugin_api::PanelCtx;
 use egui::{Margin, RichText, ScrollArea, vec2};
 use egui_glass::{Button, Palette, widgets};
 use moon_i18n::{k, t, tf};
-use moon_plugin::PanelCtx;
 
 use crate::{
     app::{Action, App, shortcut::Place},

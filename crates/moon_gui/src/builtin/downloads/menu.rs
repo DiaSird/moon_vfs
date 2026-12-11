@@ -3,11 +3,11 @@
 
 use std::path::PathBuf;
 
+use crate::plugin_api::{PanelCtx, Request};
 use egui::Ui;
 use egui_glass::MenuItem;
 use moon_core::install::download_meta;
 use moon_i18n::{k, t, tf};
-use moon_plugin::{PanelCtx, Request};
 
 use super::Download;
 

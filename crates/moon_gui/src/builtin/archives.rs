@@ -1,11 +1,11 @@
 //! The Archives tab: the `.bsa` / `.ba2` files the game sees, which mod provides each, and the
 //! plugin that loads it (MO2's archives tab, read-only: the engine decides, not the list).
 
+use crate::plugin_api::{Panel, PanelCtx, Request};
 use egui::{ScrollArea, Sense, Ui, vec2};
 use egui_glass::{MenuItem, Palette, widgets::SortBy};
 use moon_core::{Archive, Session};
 use moon_i18n::{k, t, tf};
-use moon_plugin::{Panel, PanelCtx, Request};
 
 use super::list::{self, Cells, Col, Width};
 

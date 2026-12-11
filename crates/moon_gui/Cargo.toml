@@ -39,7 +39,6 @@ moon_lua.workspace          = true
 moon_nexus.workspace        = true
 trash.workspace             = true
 moon_overlay.workspace      = true
-moon_plugin.workspace       = true
 moon_steam.workspace        = true
 open.workspace              = true
 rustc-hash.workspace        = true

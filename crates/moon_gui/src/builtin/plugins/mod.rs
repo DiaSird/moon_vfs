@@ -7,11 +7,11 @@
 mod row;
 mod tooltip;
 
+use crate::plugin_api::{Panel, PanelCtx, Request};
 use egui::{Align, Layout, RichText, ScrollArea, Ui};
 use egui_glass::{Button, Palette, widgets::SortBy};
 use moon_core::Session;
 use moon_i18n::{k, t};
-use moon_plugin::{Panel, PanelCtx, Request};
 use rustc_hash::FxHashSet;
 
 use super::list::{self, Col, Width};

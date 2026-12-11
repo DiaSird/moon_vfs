@@ -1,6 +1,6 @@
 //! The window of a tool plugin chosen in Tools › Tool plugins (MO2's tool plugins).
 
-use moon_plugin::PanelCtx;
+use crate::plugin_api::PanelCtx;
 
 use crate::app::{Action, App};
 

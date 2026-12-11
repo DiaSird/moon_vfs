@@ -12,6 +12,7 @@ mod tree;
 
 use std::{path::PathBuf, sync::Arc};
 
+use crate::plugin_api::{Panel, PanelCtx, Request};
 use egui::{
     FontId, Galley, RichText, ScrollArea, Ui,
     text::{LayoutJob, TextWrapping},
@@ -19,7 +20,6 @@ use egui::{
 use egui_glass::{Button, Palette, Switch, widgets::SortBy};
 use moon_core::Session;
 use moon_i18n::{k, t, tf};
-use moon_plugin::{Panel, PanelCtx, Request};
 use rustc_hash::FxHashSet;
 
 use self::tree::{Row, Tree};

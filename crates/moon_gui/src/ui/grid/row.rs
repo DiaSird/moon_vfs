@@ -3,11 +3,11 @@
 //! Hover and selection fade instead of switching, and rows being dragged dim out: the motion
 //! tells the user what is happening without extra labels.
 
+use crate::plugin_api::{Registry, RowAction, RowCtx};
 use egui::{Align, Layout, Rect, Sense, Ui, UiBuilder, pos2, vec2};
 use egui_glass::{Palette, paint::lerp};
 use moon_core::{ModKind, Session};
 use moon_grid::{DropTarget, Selection, ViewState, drop_side};
-use moon_plugin::{Registry, RowAction, RowCtx};
 
 use super::ROW_H;
 use crate::app::{Action, Drag};
@@ -163,6 +163,5 @@ fn to_action(action: RowAction, selection: &Selection) -> Action {
             let ids = if selection.contains(id) { selection.ids().to_vec() } else { vec![id] };
             Action::Toggle(ids, id)
         }
-        RowAction::ToggleCollapsed(id) => Action::ToggleCollapsed(id),
     }
 }

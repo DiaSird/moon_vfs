@@ -10,11 +10,11 @@
 //!                                [OK] [Cancel]
 //! ```
 
+use crate::plugin_api::Request;
 use egui::{ComboBox, RichText, Ui};
 use egui_glass::{Button, Palette};
 use moon_core::{ModId, ModKind, Session};
 use moon_i18n::{k, t};
-use moon_plugin::Request;
 
 /// One plugin the save needs: the mods that have it at their top level (`None`: a game data
 /// file, only to enable), and the chosen one.

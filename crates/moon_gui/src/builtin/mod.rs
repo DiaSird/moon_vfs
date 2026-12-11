@@ -1,6 +1,6 @@
 //! The built-in plugin: the grid's columns and the side panel's tabs.
 //!
-//! Written against `moon_plugin` exactly like a third-party plugin would be, so the plugin
+//! Written against `crate::plugin_api` exactly like a third-party plugin would be, so the plugin
 //! API is complete enough for the app's own UI.
 
 mod archives;
@@ -14,7 +14,7 @@ mod plugins;
 mod saves;
 mod saves_fix;
 
-use moon_plugin::{Column, Panel, Plugin, Tool};
+use crate::plugin_api::{Column, Panel, Plugin, Tool};
 
 #[derive(Debug)]
 pub(crate) struct Builtin;

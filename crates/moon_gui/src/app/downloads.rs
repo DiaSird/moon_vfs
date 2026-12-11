@@ -148,13 +148,13 @@ impl App {
     }
 
     /// What the downloads tab shows of the running and failed downloads.
-    pub(crate) fn transfers(&self) -> Vec<moon_plugin::Transfer> {
+    pub(crate) fn transfers(&self) -> Vec<crate::plugin_api::Transfer> {
         self.downloads
             .active
             .iter()
             .map(|a| {
                 let (received, total) = a.progress.get();
-                moon_plugin::Transfer { id: a.id, name: a.name.clone(), received, total, error: a.error.clone() }
+                crate::plugin_api::Transfer { id: a.id, name: a.name.clone(), received, total, error: a.error.clone() }
             })
             .collect()
     }

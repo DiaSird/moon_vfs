@@ -2,11 +2,11 @@
 //! Edges resize a column, titles drag to reorder, and a right click shows or hides columns;
 //! all of it is kept in the view state (saved with the settings).
 
+use crate::plugin_api::Registry;
 use egui::{Align2, CursorIcon, Rect, Sense, Stroke, TextStyle, Ui, pos2, vec2};
 use egui_glass::{MenuItem, Palette};
 use moon_grid::{SortBy, ViewState};
 use moon_i18n::{k, t};
-use moon_plugin::Registry;
 
 const HEADER_H: f32 = 26.0;
 /// Width of the grab area on a column's right edge.

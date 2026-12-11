@@ -15,7 +15,7 @@ use moon_core::install::download_meta::{self, DownloadInfo};
 use moon_i18n::{k, t, tf};
 
 use super::list::{self, Cells, Col, Width};
-use moon_plugin::{Panel, PanelCtx, Request};
+use crate::plugin_api::{Panel, PanelCtx, Request};
 use rustc_hash::FxHashSet;
 
 const ROW: f32 = 24.0;

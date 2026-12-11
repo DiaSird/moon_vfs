@@ -23,10 +23,10 @@ mod updates;
 
 use std::time::{Duration, Instant};
 
+use crate::plugin_api::Registry;
 use egui_glass::{Palette, chrome};
 use moon_core::{AppHome, GameRegistry, ModId, Session};
 use moon_grid::{DropTarget, Selection};
-use moon_plugin::Registry;
 
 pub(crate) use self::{
     actions::Action,
@@ -118,7 +118,7 @@ pub(crate) struct App {
     pub paths_first_run: bool,
     pub exe_icons: crate::ui::exe_icons::ExeIcons,
     /// Requests of the side panel this frame (applied with the actions).
-    pub pending_requests: Vec<moon_plugin::Request>,
+    pub pending_requests: Vec<crate::plugin_api::Request>,
     /// The open dialog, if any.
     pub dialog: Option<crate::ui::dialogs::Dialog>,
     /// Theme names for the settings window, read when it opens.
