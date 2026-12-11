@@ -2,1003 +2,1003 @@
 # Source: https://github.com/ModOrganizer2/modorganizer-basic_games (MIT, Copyright 2020 Holt59)
 
 [[game]]
-id = "ac"
-name = "Assetto Corsa"
-steam_ids = [244210]
-data_dir = ""
-mo2_names = ["Assetto Corsa", "ac"]
+id            = "ac"
+name          = "Assetto Corsa"
+steam_ids     = [244210]
+data_dir      = ""
+mo2_names     = ["Assetto Corsa", "ac"]
 documents_dir = "%DOCUMENTS%/Assetto Corsa"
 
 [[game.executables]]
-title = "Assetto Corsa"
+title  = "Assetto Corsa"
 binary = "AssettoCorsa.exe"
 
 [[game]]
-id = "baldursgate3"
-name = "Baldur's Gate 3"
-steam_ids = [1086940]
-data_dir = ""
-mo2_names = ["Baldur's Gate 3", "baldursgate3"]
-nexus_domain = "baldursgate3"
-nexus_id = 3474
+id            = "baldursgate3"
+name          = "Baldur's Gate 3"
+steam_ids     = [1086940]
+data_dir      = ""
+mo2_names     = ["Baldur's Gate 3", "baldursgate3"]
+nexus_domain  = "baldursgate3"
+nexus_id      = 3474
 documents_dir = "%USERPROFILE%/AppData/Local/Larian Studios/Baldur's Gate 3"
-saves_dir = "%GAME_DOCUMENTS%/PlayerProfiles/Public/Savegames/Story"
-save_ext = "lsv"
+saves_dir     = "%GAME_DOCUMENTS%/PlayerProfiles/Public/Savegames/Story"
+save_ext      = "lsv"
 
 [[game.executables]]
-title = "Baldur's Gate 3"
+title  = "Baldur's Gate 3"
 binary = "bin/bg3.exe"
 
 [[game.executables]]
-title = "Launcher"
+title  = "Launcher"
 binary = "Launcher/LariLauncher.exe"
 
 [[game]]
-id = "batmanarkhamcity"
-name = "Batman: Arkham City"
-steam_ids = [200260]
-data_dir = "BmGame"
-mo2_names = ["Batman: Arkham City", "batmanarkhamcity"]
-nexus_id = 372
+id            = "batmanarkhamcity"
+name          = "Batman: Arkham City"
+steam_ids     = [200260]
+data_dir      = "BmGame"
+mo2_names     = ["Batman: Arkham City", "batmanarkhamcity"]
+nexus_id      = 372
 documents_dir = "%DOCUMENTS%/WB Games/Batman Arkham City GOTY/BmGame/Config"
-save_ext = "sgd"
+save_ext      = "sgd"
 
 [[game.executables]]
-title = "Batman: Arkham City"
+title  = "Batman: Arkham City"
 binary = "Binaries/Win32/BatmanAC.exe"
 
 [[game.executables]]
-title = "Launcher"
+title  = "Launcher"
 binary = "Binaries/Win32/BmLauncher.exe"
 
 [[game]]
-id = "bladeandsorcery"
-name = "Blade & Sorcery"
-steam_ids = [629730]
-data_dir = "BladeAndSorcery_Data//StreamingAssets//Mods"
-mo2_names = ["Blade & Sorcery", "bladeandsorcery"]
+id            = "bladeandsorcery"
+name          = "Blade & Sorcery"
+steam_ids     = [629730]
+data_dir      = "BladeAndSorcery_Data//StreamingAssets//Mods"
+mo2_names     = ["Blade & Sorcery", "bladeandsorcery"]
 documents_dir = "%DOCUMENTS%/My Games/BladeAndSorcery"
-saves_dir = "%GAME_DOCUMENTS%/Saves/Default"
-save_ext = "chr"
+saves_dir     = "%GAME_DOCUMENTS%/Saves/Default"
+save_ext      = "chr"
 
 [[game.executables]]
-title = "Blade & Sorcery"
+title  = "Blade & Sorcery"
 binary = "BladeAndSorcery.exe"
 
 [[game]]
-id = "borderlands"
-name = "Borderlands"
-steam_ids = [8980]
-data_dir = "."
-mo2_names = ["Borderlands"]
-nexus_domain = "Borderlands GOTY"
+id            = "borderlands"
+name          = "Borderlands"
+steam_ids     = [8980]
+data_dir      = "."
+mo2_names     = ["Borderlands"]
+nexus_domain  = "Borderlands GOTY"
 documents_dir = "%DOCUMENTS%/My Games/Borderlands/"
-saves_dir = "%GAME_DOCUMENTS%/savedata"
-save_ext = "sav"
+saves_dir     = "%GAME_DOCUMENTS%/savedata"
+save_ext      = "sav"
 
 [[game.executables]]
-title = "Borderlands"
+title  = "Borderlands"
 binary = "Binaries/Borderlands.exe"
 
 [[game]]
-id = "botg"
-name = "Black & White 2 Battle of the Gods"
-steam_ids = []
-data_dir = ""
-mo2_names = ["Black & White 2 Battle of the Gods", "BOTG"]
+id            = "botg"
+name          = "Black & White 2 Battle of the Gods"
+steam_ids     = []
+data_dir      = ""
+mo2_names     = ["Black & White 2 Battle of the Gods", "BOTG"]
 documents_dir = "%DOCUMENTS%/Black & White 2 - Battle of the Gods"
-saves_dir = "%GAME_DOCUMENTS%/Profiles"
+saves_dir     = "%GAME_DOCUMENTS%/Profiles"
 
 [[game.executables]]
-title = "Black & White 2 Battle of the Gods"
+title  = "Black & White 2 Battle of the Gods"
 binary = "BattleOfTheGods.exe"
 
 [[game]]
-id = "bw2"
-name = "Black & White 2"
-steam_ids = []
-data_dir = ""
-mo2_names = ["Black & White 2", "BW2"]
-nexus_domain = "blackandwhite2"
+id            = "bw2"
+name          = "Black & White 2"
+steam_ids     = []
+data_dir      = ""
+mo2_names     = ["Black & White 2", "BW2"]
+nexus_domain  = "blackandwhite2"
 documents_dir = "%DOCUMENTS%/Black & White 2"
-saves_dir = "%GAME_DOCUMENTS%/Profiles"
+saves_dir     = "%GAME_DOCUMENTS%/Profiles"
 
 [[game.executables]]
-title = "Black & White 2"
+title  = "Black & White 2"
 binary = "white.exe"
 
 [[game]]
-id = "control"
-name = "Control"
+id        = "control"
+name      = "Control"
 steam_ids = [870780]
-data_dir = ""
+data_dir  = ""
 mo2_names = ["Control"]
-nexus_id = 2936
+nexus_id  = 2936
 
 [[game.executables]]
-title = "Control"
+title  = "Control"
 binary = "Control.exe"
 
 [[game]]
-id = "cyberpunk2077"
-name = "Cyberpunk 2077"
-steam_ids = [1091500]
-data_dir = ""
-mo2_names = ["Cyberpunk 2077", "cyberpunk2077"]
+id            = "cyberpunk2077"
+name          = "Cyberpunk 2077"
+steam_ids     = [1091500]
+data_dir      = ""
+mo2_names     = ["Cyberpunk 2077", "cyberpunk2077"]
 documents_dir = "%USERPROFILE%/AppData/Local/CD Projekt Red/Cyberpunk 2077"
-saves_dir = "%USERPROFILE%/Saved Games/CD Projekt Red/Cyberpunk 2077"
-save_ext = "dat"
+saves_dir     = "%USERPROFILE%/Saved Games/CD Projekt Red/Cyberpunk 2077"
+save_ext      = "dat"
 
 [[game.executables]]
-title = "Cyberpunk 2077"
+title  = "Cyberpunk 2077"
 binary = "bin/x64/Cyberpunk2077.exe"
 
 [[game.executables]]
-title = "Launcher"
+title  = "Launcher"
 binary = "REDprelauncher.exe"
 
 [[game]]
-id = "daggerfallunity"
-name = "Daggerfall Unity"
+id        = "daggerfallunity"
+name      = "Daggerfall Unity"
 steam_ids = []
-data_dir = "DaggerfallUnity_Data/StreamingAssets"
+data_dir  = "DaggerfallUnity_Data/StreamingAssets"
 mo2_names = ["Daggerfall Unity", "daggerfallunity"]
 
 [[game.executables]]
-title = "Daggerfall Unity"
+title  = "Daggerfall Unity"
 binary = "DaggerfallUnity.exe"
 
 [[game.executables]]
-title = "Launcher"
+title  = "Launcher"
 binary = "DaggerfallUnity.exe"
 
 [[game]]
-id = "darkestdungeon"
-name = "Darkest Dungeon"
-steam_ids = [262060]
-data_dir = ""
-mo2_names = ["Darkest Dungeon", "darkestdungeon"]
-nexus_domain = "darkestdungeon"
-nexus_id = 804
+id            = "darkestdungeon"
+name          = "Darkest Dungeon"
+steam_ids     = [262060]
+data_dir      = ""
+mo2_names     = ["Darkest Dungeon", "darkestdungeon"]
+nexus_domain  = "darkestdungeon"
+nexus_id      = 804
 documents_dir = "%DOCUMENTS%/Darkest"
-saves_dir = "%GAME_DOCUMENTS%"
+saves_dir     = "%GAME_DOCUMENTS%"
 
 [[game.executables]]
-title = "Darkest Dungeon"
+title  = "Darkest Dungeon"
 binary = "_windows/win64/Darkest.exe"
 
 [[game]]
-id = "darkmessiahofmightandmagic"
-name = "Dark Messiah of Might & Magic"
-steam_ids = [2100]
-data_dir = "mm"
-mo2_names = ["Dark Messiah of Might & Magic", "darkmessiahofmightandmagic"]
-nexus_domain = "darkmessiahofmightandmagic"
-nexus_id = 628
+id            = "darkmessiahofmightandmagic"
+name          = "Dark Messiah of Might & Magic"
+steam_ids     = [2100]
+data_dir      = "mm"
+mo2_names     = ["Dark Messiah of Might & Magic", "darkmessiahofmightandmagic"]
+nexus_domain  = "darkmessiahofmightandmagic"
+nexus_id      = 628
 documents_dir = "%GAME_PATH%/mm"
-saves_dir = "%GAME_PATH%/mm/SAVE"
-save_ext = "sav"
+saves_dir     = "%GAME_PATH%/mm/SAVE"
+save_ext      = "sav"
 
 [[game.executables]]
-title = "Dark Messiah of Might & Magic"
+title  = "Dark Messiah of Might & Magic"
 binary = "mm.exe"
 
 [[game]]
-id = "darksouls"
-name = "Dark Souls"
-steam_ids = [211420]
-data_dir = "DATA"
-mo2_names = ["Dark Souls", "darksouls"]
-nexus_domain = "darksouls"
-nexus_id = 162
+id            = "darksouls"
+name          = "Dark Souls"
+steam_ids     = [211420]
+data_dir      = "DATA"
+mo2_names     = ["Dark Souls", "darksouls"]
+nexus_domain  = "darksouls"
+nexus_id      = 162
 documents_dir = "%DOCUMENTS%/NBGI/DarkSouls"
-saves_dir = "%DOCUMENTS%/NBGI/DarkSouls"
-save_ext = "sl2"
+saves_dir     = "%DOCUMENTS%/NBGI/DarkSouls"
+save_ext      = "sl2"
 
 [[game.executables]]
-title = "Dark Souls"
+title  = "Dark Souls"
 binary = "DATA/DARKSOULS.exe"
 
 [[game]]
-id = "darksouls2sotfs"
-name = "Dark Souls II: Scholar of the First Sin"
-steam_ids = [335300]
-data_dir = "Game"
-mo2_names = ["Dark Souls II: Scholar of the First Sin", "darksouls2sotfs"]
-nexus_domain = "darksouls2"
-nexus_id = 482
+id            = "darksouls2sotfs"
+name          = "Dark Souls II: Scholar of the First Sin"
+steam_ids     = [335300]
+data_dir      = "Game"
+mo2_names     = ["Dark Souls II: Scholar of the First Sin", "darksouls2sotfs"]
+nexus_domain  = "darksouls2"
+nexus_id      = 482
 documents_dir = "%USERPROFILE%/AppData/Roaming/DarkSoulsII"
-saves_dir = "%USERPROFILE%/AppData/Roaming/DarkSoulsII"
-save_ext = "sl2"
+saves_dir     = "%USERPROFILE%/AppData/Roaming/DarkSoulsII"
+save_ext      = "sl2"
 
 [[game.executables]]
-title = "Dark Souls II: Scholar of the First Sin"
+title  = "Dark Souls II: Scholar of the First Sin"
 binary = "Game/DarkSoulsII.exe"
 
 [[game]]
-id = "dispatch"
-name = "Dispatch"
-steam_ids = [2592160]
-data_dir = "Dispatch/Content"
-mo2_names = ["Dispatch"]
+id           = "dispatch"
+name         = "Dispatch"
+steam_ids    = [2592160]
+data_dir     = "Dispatch/Content"
+mo2_names    = ["Dispatch"]
 nexus_domain = "dispatch"
 
 [[game.executables]]
-title = "Dispatch"
+title  = "Dispatch"
 binary = "Dispatch/Binaries/Win64/Dispatch-Win64-Shipping.exe"
 
 [[game]]
-id = "divinityoriginalsin"
-name = "Divinity: Original Sin (Classic)"
-steam_ids = [230230]
-data_dir = "Data"
-mo2_names = ["Divinity: Original Sin (Classic)", "divinityoriginalsin"]
-nexus_domain = "divinityoriginalsin"
-nexus_id = 573
+id            = "divinityoriginalsin"
+name          = "Divinity: Original Sin (Classic)"
+steam_ids     = [230230]
+data_dir      = "Data"
+mo2_names     = ["Divinity: Original Sin (Classic)", "divinityoriginalsin"]
+nexus_domain  = "divinityoriginalsin"
+nexus_id      = 573
 documents_dir = "%USERPROFILE%/Documents/Larian Studios/Divinity Original Sin"
-saves_dir = "%USERPROFILE%/Documents/Larian Studios/Divinity Original Sin/PlayerProfiles"
-save_ext = "lsv"
+saves_dir     = "%USERPROFILE%/Documents/Larian Studios/Divinity Original Sin/PlayerProfiles"
+save_ext      = "lsv"
 
 [[game.executables]]
-title = "Divinity: Original Sin (Classic)"
+title  = "Divinity: Original Sin (Classic)"
 binary = "Shipping/EoCApp.exe"
 
 [[game]]
-id = "divinityoriginalsinenhancededition"
-name = "Divinity: Original Sin (Enhanced Edition)"
-steam_ids = [373420]
-data_dir = "Data"
-mo2_names = ["Divinity: Original Sin (Enhanced Edition)", "divinityoriginalsinenhancededition"]
-nexus_domain = "divinityoriginalsinenhancededition"
-nexus_id = 1995
+id            = "divinityoriginalsinenhancededition"
+name          = "Divinity: Original Sin (Enhanced Edition)"
+steam_ids     = [373420]
+data_dir      = "Data"
+mo2_names     = ["Divinity: Original Sin (Enhanced Edition)", "divinityoriginalsinenhancededition"]
+nexus_domain  = "divinityoriginalsinenhancededition"
+nexus_id      = 1995
 documents_dir = "%USERPROFILE%/Documents/Larian Studios/Divinity Original Sin Enhanced Edition"
-saves_dir = "%USERPROFILE%/Documents/Larian Studios/Divinity Original Sin Enhanced Edition/PlayerProfiles"
-save_ext = "lsv"
+saves_dir     = "%USERPROFILE%/Documents/Larian Studios/Divinity Original Sin Enhanced Edition/PlayerProfiles"
+save_ext      = "lsv"
 
 [[game.executables]]
-title = "Divinity: Original Sin (Enhanced Edition)"
+title  = "Divinity: Original Sin (Enhanced Edition)"
 binary = "Shipping/EoCApp.exe"
 
 [[game]]
-id = "dragonage"
-name = "Dragon Age: Origins"
+id        = "dragonage"
+name      = "Dragon Age: Origins"
 steam_ids = [17450, 47810]
-data_dir = "%DOCUMENTS%/BioWare/Dragon Age/packages/core/override"
+data_dir  = "%DOCUMENTS%/BioWare/Dragon Age/packages/core/override"
 mo2_names = ["Dragon Age: Origins", "dragonage"]
 saves_dir = "%DOCUMENTS%/BioWare/Dragon Age/Characters"
-save_ext = "das"
+save_ext  = "das"
 
 [[game.executables]]
-title = "Dragon Age: Origins"
+title  = "Dragon Age: Origins"
 binary = "bin_ship/DAOrigins.exe"
 
 [[game]]
-id = "dragonage2"
-name = "Dragon Age 2"
+id        = "dragonage2"
+name      = "Dragon Age 2"
 steam_ids = [1238040]
-data_dir = "%DOCUMENTS%/BioWare/Dragon Age 2/packages/core/override"
+data_dir  = "%DOCUMENTS%/BioWare/Dragon Age 2/packages/core/override"
 mo2_names = ["Dragon Age 2", "dragonage2"]
 saves_dir = "%DOCUMENTS%/BioWare/Dragon Age 2/Characters"
-save_ext = "das"
+save_ext  = "das"
 
 [[game.executables]]
-title = "Dragon Age 2"
+title  = "Dragon Age 2"
 binary = "bin_ship/DragonAge2.exe"
 
 [[game]]
-id = "dragonsdogma"
-name = "Dragon's Dogma: Dark Arisen"
+id        = "dragonsdogma"
+name      = "Dragon's Dogma: Dark Arisen"
 steam_ids = [367500]
-data_dir = "nativePC"
+data_dir  = "nativePC"
 mo2_names = ["Dragon's Dogma: Dark Arisen", "dragonsdogma"]
 
 [[game.executables]]
-title = "Dragon's Dogma: Dark Arisen"
+title  = "Dragon's Dogma: Dark Arisen"
 binary = "DDDA.exe"
 
 [[game]]
-id = "dungeonsiege1"
-name = "Dungeon Siege I"
-steam_ids = [39190]
-data_dir = ""
-mo2_names = ["Dungeon Siege I", "dungeonsiege1"]
-nexus_domain = "dungeonsiege1"
-nexus_id = 541
+id            = "dungeonsiege1"
+name          = "Dungeon Siege I"
+steam_ids     = [39190]
+data_dir      = ""
+mo2_names     = ["Dungeon Siege I", "dungeonsiege1"]
+nexus_domain  = "dungeonsiege1"
+nexus_id      = 541
 documents_dir = "%DOCUMENTS%/Dungeon Siege"
-saves_dir = "%GAME_DOCUMENTS%/Save"
-save_ext = "dssave"
+saves_dir     = "%GAME_DOCUMENTS%/Save"
+save_ext      = "dssave"
 
 [[game.executables]]
-title = "Dungeon Siege I"
+title  = "Dungeon Siege I"
 binary = "DungeonSiege.exe"
 
 [[game]]
-id = "dungeonsiegeii"
-name = "Dungeon Siege II"
-steam_ids = [39200]
-data_dir = ""
-mo2_names = ["Dungeon Siege II", "dungeonsiegeii"]
-nexus_domain = "dungeonsiegeii"
-nexus_id = 2078
+id            = "dungeonsiegeii"
+name          = "Dungeon Siege II"
+steam_ids     = [39200]
+data_dir      = ""
+mo2_names     = ["Dungeon Siege II", "dungeonsiegeii"]
+nexus_domain  = "dungeonsiegeii"
+nexus_id      = 2078
 documents_dir = "%DOCUMENTS%/My Games/Dungeon Siege 2"
-saves_dir = "%GAME_DOCUMENTS%/Save"
-save_ext = "ds2party"
+saves_dir     = "%GAME_DOCUMENTS%/Save"
+save_ext      = "ds2party"
 
 [[game.executables]]
-title = "Dungeon Siege II"
+title  = "Dungeon Siege II"
 binary = "DungeonSiege2.exe"
 
 [[game]]
-id = "f1 23"
-name = "F1 23"
+id        = "f1 23"
+name      = "F1 23"
 steam_ids = [2108330]
-data_dir = ""
+data_dir  = ""
 mo2_names = ["F1 23"]
 
 [[game.executables]]
-title = "F1 23"
+title  = "F1 23"
 binary = "F1_23.exe"
 
 [[game]]
-id = "fantasylifei"
-name = "FANTASY LIFE i"
-steam_ids = [2993780]
-data_dir = "Game/Content"
-mo2_names = ["FANTASY LIFE i", "fantasylifei"]
+id           = "fantasylifei"
+name         = "FANTASY LIFE i"
+steam_ids    = [2993780]
+data_dir     = "Game/Content"
+mo2_names    = ["FANTASY LIFE i", "fantasylifei"]
 nexus_domain = "fantasylifeithegirlwhostealstime"
 
 [[game.executables]]
-title = "FANTASY LIFE i"
+title  = "FANTASY LIFE i"
 binary = "Game/Binaries/Win64/NFL1-Win64-Shipping.exe"
 
 [[game]]
-id = "grandtheftautothetrilogy"
-name = "GTA III - Definitive Edition"
-steam_ids = []
-data_dir = "Gameface/Content/Paks/~mods"
-mo2_names = ["GTA III - Definitive Edition", "grandtheftautothetrilogy"]
-nexus_domain = "grandtheftautothetrilogy"
+id            = "grandtheftautothetrilogy"
+name          = "GTA III - Definitive Edition"
+steam_ids     = []
+data_dir      = "Gameface/Content/Paks/~mods"
+mo2_names     = ["GTA III - Definitive Edition", "grandtheftautothetrilogy"]
+nexus_domain  = "grandtheftautothetrilogy"
 documents_dir = "%USERPROFILE%/Documents/Rockstar Games/GTA III Definitive Edition/Config/WindowsNoEditor"
-saves_dir = "%GAME_DOCUMENTS%/../../SaveGames"
-save_ext = "sav"
+saves_dir     = "%GAME_DOCUMENTS%/../../SaveGames"
+save_ext      = "sav"
 
 [[game.executables]]
-title = "GTA III - Definitive Edition"
+title  = "GTA III - Definitive Edition"
 binary = "Gameface/Binaries/Win64/LibertyCity.exe"
 
 [[game]]
-id = "hollowknightsilksong"
-name = "Hollow Knight: Silksong"
-steam_ids = [1030300]
-data_dir = ""
-mo2_names = ["Hollow Knight: Silksong", "hollowknightsilksong"]
+id           = "hollowknightsilksong"
+name         = "Hollow Knight: Silksong"
+steam_ids    = [1030300]
+data_dir     = ""
+mo2_names    = ["Hollow Knight: Silksong", "hollowknightsilksong"]
 nexus_domain = "hollowknightsilksong"
-saves_dir = "%USERPROFILE%/AppData/LocalLow/Team Cherry/Hollow Knight Silksong"
+saves_dir    = "%USERPROFILE%/AppData/LocalLow/Team Cherry/Hollow Knight Silksong"
 
 [[game.executables]]
-title = "Hollow Knight: Silksong"
+title  = "Hollow Knight: Silksong"
 binary = "Hollow Knight Silksong.exe"
 
 [[game]]
-id = "kerbalspaceprogram"
-name = "Kerbal Space Program"
-steam_ids = [220200, 283740, 982970]
-data_dir = "GameData"
-mo2_names = ["Kerbal Space Program", "kerbalspaceprogram"]
+id           = "kerbalspaceprogram"
+name         = "Kerbal Space Program"
+steam_ids    = [220200, 283740, 982970]
+data_dir     = "GameData"
+mo2_names    = ["Kerbal Space Program", "kerbalspaceprogram"]
 nexus_domain = "kerbalspaceprogram"
-saves_dir = "%GAME_PATH%/saves"
-save_ext = "sfs"
+saves_dir    = "%GAME_PATH%/saves"
+save_ext     = "sfs"
 
 [[game.executables]]
-title = "Kerbal Space Program"
+title  = "Kerbal Space Program"
 binary = "KSP_x64.exe"
 
 [[game]]
-id = "kingdomcomedeliverance"
-name = "Kingdom Come: Deliverance"
-steam_ids = [379430]
-data_dir = "mods"
-mo2_names = ["Kingdom Come: Deliverance", "kingdomcomedeliverance"]
-nexus_domain = "kingdomcomedeliverance"
-nexus_id = 2298
+id            = "kingdomcomedeliverance"
+name          = "Kingdom Come: Deliverance"
+steam_ids     = [379430]
+data_dir      = "mods"
+mo2_names     = ["Kingdom Come: Deliverance", "kingdomcomedeliverance"]
+nexus_domain  = "kingdomcomedeliverance"
+nexus_id      = 2298
 documents_dir = "%GAME_PATH%"
-saves_dir = "%USERPROFILE%/Saved Games/kingdomcome/saves"
-save_ext = "whs"
+saves_dir     = "%USERPROFILE%/Saved Games/kingdomcome/saves"
+save_ext      = "whs"
 
 [[game.executables]]
-title = "Kingdom Come: Deliverance"
+title  = "Kingdom Come: Deliverance"
 binary = "bin/Win64/KingdomCome.exe"
 
 [[game]]
-id = "kingdomcomedeliverance2"
-name = "Kingdom Come: Deliverance II"
-steam_ids = [1771300]
-data_dir = "Mods"
-mo2_names = ["Kingdom Come: Deliverance II", "kingdomcomedeliverance2"]
-nexus_domain = "kingdomcomedeliverance2"
-nexus_id = 7286
+id            = "kingdomcomedeliverance2"
+name          = "Kingdom Come: Deliverance II"
+steam_ids     = [1771300]
+data_dir      = "Mods"
+mo2_names     = ["Kingdom Come: Deliverance II", "kingdomcomedeliverance2"]
+nexus_domain  = "kingdomcomedeliverance2"
+nexus_id      = 7286
 documents_dir = "%GAME_PATH%"
-saves_dir = "%USERPROFILE%/Saved Games/kingdomcome2/saves"
-save_ext = "whs"
+saves_dir     = "%USERPROFILE%/Saved Games/kingdomcome2/saves"
+save_ext      = "whs"
 
 [[game.executables]]
-title = "Kingdom Come: Deliverance II"
+title  = "Kingdom Come: Deliverance II"
 binary = "bin/Win64MasterMasterSteamPGO/KingdomCome.exe"
 
 [[game]]
-id = "masseffectlegendaryedition"
-name = "Mass Effect: Legendary Edition"
-steam_ids = [1328670]
-data_dir = ""
-mo2_names = ["Mass Effect: Legendary Edition", "masseffectlegendaryedition"]
+id            = "masseffectlegendaryedition"
+name          = "Mass Effect: Legendary Edition"
+steam_ids     = [1328670]
+data_dir      = ""
+mo2_names     = ["Mass Effect: Legendary Edition", "masseffectlegendaryedition"]
 documents_dir = "%USERPROFILE%/Documents/BioWare/Mass Effect Legendary Edition/Save"
-save_ext = "pcsav"
+save_ext      = "pcsav"
 
 [[game.executables]]
-title = "Mass Effect: Legendary Edition"
+title  = "Mass Effect: Legendary Edition"
 binary = "Game/Launcher/MassEffectLauncher.exe"
 
 [[game.executables]]
-title = "Launcher"
+title  = "Launcher"
 binary = "MassEffectLauncher.exe"
 
 [[game]]
-id = "masterduel"
-name = "Yu-Gi-Oh! Master Duel"
-steam_ids = [1449850]
-data_dir = ""
-mo2_names = ["Yu-Gi-Oh! Master Duel", "masterduel"]
+id           = "masterduel"
+name         = "Yu-Gi-Oh! Master Duel"
+steam_ids    = [1449850]
+data_dir     = ""
+mo2_names    = ["Yu-Gi-Oh! Master Duel", "masterduel"]
 nexus_domain = "yugiohmasterduel"
-nexus_id = 4272
+nexus_id     = 4272
 
 [[game.executables]]
-title = "Yu-Gi-Oh! Master Duel"
+title  = "Yu-Gi-Oh! Master Duel"
 binary = "masterduel.exe"
 
 [[game]]
-id = "metalgearsolid2mc"
-name = "METAL GEAR SOLID 2: Sons of Liberty - Master Collection Version"
-steam_ids = [2131640]
-data_dir = ""
-mo2_names = ["METAL GEAR SOLID 2: Sons of Liberty - Master Collection Version", "metalgearsolid2mc"]
+id           = "metalgearsolid2mc"
+name         = "METAL GEAR SOLID 2: Sons of Liberty - Master Collection Version"
+steam_ids    = [2131640]
+data_dir     = ""
+mo2_names    = ["METAL GEAR SOLID 2: Sons of Liberty - Master Collection Version", "metalgearsolid2mc"]
 nexus_domain = "metalgearsolid2mc"
 
 [[game.executables]]
-title = "METAL GEAR SOLID 2: Sons of Liberty - Master Collection Version"
+title  = "METAL GEAR SOLID 2: Sons of Liberty - Master Collection Version"
 binary = "METAL GEAR SOLID2.exe"
 
 [[game.executables]]
-title = "Launcher"
+title  = "Launcher"
 binary = "launcher.exe"
 
 [[game]]
-id = "metalgearsolid3mc"
-name = "METAL GEAR SOLID 3: Snake Eater - Master Collection Version"
-steam_ids = [2131650]
-data_dir = ""
-mo2_names = ["METAL GEAR SOLID 3: Snake Eater - Master Collection Version", "metalgearsolid3mc"]
+id           = "metalgearsolid3mc"
+name         = "METAL GEAR SOLID 3: Snake Eater - Master Collection Version"
+steam_ids    = [2131650]
+data_dir     = ""
+mo2_names    = ["METAL GEAR SOLID 3: Snake Eater - Master Collection Version", "metalgearsolid3mc"]
 nexus_domain = "metalgearsolid3mc"
 
 [[game.executables]]
-title = "METAL GEAR SOLID 3: Snake Eater - Master Collection Version"
+title  = "METAL GEAR SOLID 3: Snake Eater - Master Collection Version"
 binary = "METAL GEAR SOLID3.exe"
 
 [[game.executables]]
-title = "Launcher"
+title  = "Launcher"
 binary = "launcher.exe"
 
 [[game]]
-id = "mirrorsedge"
-name = "Mirror's Edge"
+id        = "mirrorsedge"
+name      = "Mirror's Edge"
 steam_ids = [17410]
-data_dir = "TdGame"
+data_dir  = "TdGame"
 mo2_names = ["Mirror's Edge", "mirrorsedge"]
 
 [[game.executables]]
-title = "Mirror's Edge"
+title  = "Mirror's Edge"
 binary = "Binaries/MirrorsEdge.exe"
 
 [[game]]
-id = "monsterhunterrise"
-name = "Monster Hunter: Rise"
+id        = "monsterhunterrise"
+name      = "Monster Hunter: Rise"
 steam_ids = [1446780]
-data_dir = ""
+data_dir  = ""
 mo2_names = ["Monster Hunter: Rise", "monsterhunterrise"]
-nexus_id = 4095
-save_ext = "bin"
+nexus_id  = 4095
+save_ext  = "bin"
 
 [[game.executables]]
-title = "Monster Hunter: Rise"
+title  = "Monster Hunter: Rise"
 binary = "MonsterHunterRise.exe"
 
 [[game]]
-id = "monsterhunterworld"
-name = "Monster Hunter: World"
-steam_ids = [582010]
-data_dir = ""
-mo2_names = ["Monster Hunter: World", "monsterhunterworld"]
+id           = "monsterhunterworld"
+name         = "Monster Hunter: World"
+steam_ids    = [582010]
+data_dir     = ""
+mo2_names    = ["Monster Hunter: World", "monsterhunterworld"]
 nexus_domain = "monsterhunterworld"
-nexus_id = 2531
-save_ext = "dat"
+nexus_id     = 2531
+save_ext     = "dat"
 
 [[game.executables]]
-title = "Monster Hunter: World"
+title  = "Monster Hunter: World"
 binary = "MonsterHunterWorld.exe"
 
 [[game.executables]]
-title = "Launcher"
+title  = "Launcher"
 binary = "MonsterHunterWorld.exe"
 
 [[game]]
-id = "mountandblade2bannerlord"
-name = "Mount & Blade II: Bannerlord"
-steam_ids = [261550]
-data_dir = "Modules"
-mo2_names = ["Mount & Blade II: Bannerlord", "mountandblade2bannerlord"]
-nexus_id = 3174
+id            = "mountandblade2bannerlord"
+name          = "Mount & Blade II: Bannerlord"
+steam_ids     = [261550]
+data_dir      = "Modules"
+mo2_names     = ["Mount & Blade II: Bannerlord", "mountandblade2bannerlord"]
+nexus_id      = 3174
 documents_dir = "%DOCUMENTS%/Mount and Blade II Bannerlord/Configs"
-saves_dir = "%DOCUMENTS%/Mount and Blade II Bannerlord/Game Saves"
+saves_dir     = "%DOCUMENTS%/Mount and Blade II Bannerlord/Game Saves"
 
 [[game.executables]]
-title = "Mount & Blade II: Bannerlord"
+title  = "Mount & Blade II: Bannerlord"
 binary = "bin/Win64_Shipping_Client/TaleWorlds.MountAndBlade.Launcher.exe"
 
 [[game]]
-id = "msfs2020"
-name = "Microsoft Flight Simulator 2020"
+id        = "msfs2020"
+name      = "Microsoft Flight Simulator 2020"
 steam_ids = [1250410]
-data_dir = ""
+data_dir  = ""
 mo2_names = ["Microsoft Flight Simulator 2020", "msfs2020"]
 
 [[game.executables]]
-title = "Microsoft Flight Simulator 2020"
+title  = "Microsoft Flight Simulator 2020"
 binary = "FlightSimulator.exe"
 
 [[game]]
-id = "nfshs"
-name = "Need for Speed: High Stakes"
-steam_ids = []
-data_dir = ""
-mo2_names = ["Need for Speed: High Stakes", "nfshs"]
+id           = "nfshs"
+name         = "Need for Speed: High Stakes"
+steam_ids    = []
+data_dir     = ""
+mo2_names    = ["Need for Speed: High Stakes", "nfshs"]
 nexus_domain = "needforspeedhighstakes"
-nexus_id = 6032
+nexus_id     = 6032
 
 [[game.executables]]
-title = "Need for Speed: High Stakes"
+title  = "Need for Speed: High Stakes"
 binary = "nfshs.exe"
 
 [[game]]
-id = "nierautomata"
-name = "NieR:Automata"
-steam_ids = [524220]
-data_dir = ""
-mo2_names = ["NieR:Automata", "nierautomata"]
+id           = "nierautomata"
+name         = "NieR:Automata"
+steam_ids    = [524220]
+data_dir     = ""
+mo2_names    = ["NieR:Automata", "nierautomata"]
 nexus_domain = "nierautomata"
 
 [[game.executables]]
-title = "NieR:Automata"
+title  = "NieR:Automata"
 binary = "NieRAutomata.exe"
 
 [[game]]
-id = "nomanssky"
-name = "No Man's Sky"
-steam_ids = [275850]
-data_dir = "GAMEDATA/MODS"
-mo2_names = ["No Man's Sky", "nomanssky"]
+id           = "nomanssky"
+name         = "No Man's Sky"
+steam_ids    = [275850]
+data_dir     = "GAMEDATA/MODS"
+mo2_names    = ["No Man's Sky", "nomanssky"]
 nexus_domain = "nomanssky"
-nexus_id = 1634
-saves_dir = "%USERPROFILE%/AppData/Roaming/HelloGames/NMS"
-save_ext = "hg"
+nexus_id     = 1634
+saves_dir    = "%USERPROFILE%/AppData/Roaming/HelloGames/NMS"
+save_ext     = "hg"
 
 [[game.executables]]
-title = "No Man's Sky"
+title  = "No Man's Sky"
 binary = "Binaries/NMS.exe"
 
 [[game]]
-id = "oblivionremastered"
-name = "Oblivion Remastered"
-steam_ids = [2623190]
-data_dir = "OblivionRemastered/Content/Dev/ObvData/Data"
-mo2_names = ["Oblivion Remastered", "oblivionremastered"]
-nexus_id = 7587
+id            = "oblivionremastered"
+name          = "Oblivion Remastered"
+steam_ids     = [2623190]
+data_dir      = "OblivionRemastered/Content/Dev/ObvData/Data"
+mo2_names     = ["Oblivion Remastered", "oblivionremastered"]
+nexus_id      = 7587
 documents_dir = "%GAME_PATH%/OblivionRemastered/Content/Dev/ObvData"
-save_ext = "sav"
+save_ext      = "sav"
 
 [[game.executables]]
-title = "Oblivion Remastered"
+title  = "Oblivion Remastered"
 binary = "OblivionRemastered.exe"
 
 [[game]]
-id = "railworks"
-name = "Train Simulator"
+id        = "railworks"
+name      = "Train Simulator"
 steam_ids = []
-data_dir = ""
+data_dir  = ""
 mo2_names = ["Train Simulator", "railworks"]
 
 [[game.executables]]
-title = "Train Simulator"
+title  = "Train Simulator"
 binary = "RailWorks.exe"
 
 [[game]]
-id = "readyornot"
-name = "Ready or Not"
-steam_ids = [1144200]
-data_dir = "ReadyOrNot/Content/Paks"
-mo2_names = ["Ready or Not", "readyornot"]
-nexus_domain = "readyornot"
+id            = "readyornot"
+name          = "Ready or Not"
+steam_ids     = [1144200]
+data_dir      = "ReadyOrNot/Content/Paks"
+mo2_names     = ["Ready or Not", "readyornot"]
+nexus_domain  = "readyornot"
 documents_dir = "%USERPROFILE%/AppData/Local/ReadyOrNot"
-saves_dir = "%USERPROFILE%/AppData/Local/ReadyOrNot/Saved/SaveGames"
-save_ext = "sav"
+saves_dir     = "%USERPROFILE%/AppData/Local/ReadyOrNot/Saved/SaveGames"
+save_ext      = "sav"
 
 [[game.executables]]
-title = "Ready or Not"
+title  = "Ready or Not"
 binary = "ReadyOrNot/Binaries/Win64/ReadyOrNot-Win64-Shipping.exe"
 
 [[game.executables]]
-title = "Launcher"
+title  = "Launcher"
 binary = "ReadyOrNot.exe"
 
 [[game]]
-id = "schedulei"
-name = "Schedule I"
-steam_ids = [3164500]
-data_dir = ""
-mo2_names = ["Schedule I", "scheduleI"]
+id           = "schedulei"
+name         = "Schedule I"
+steam_ids    = [3164500]
+data_dir     = ""
+mo2_names    = ["Schedule I", "scheduleI"]
 nexus_domain = "schedule1"
-nexus_id = 7381
-saves_dir = "%USERPROFILE%/AppData/LocalLow/TVGS/Schedule I/Saves"
+nexus_id     = 7381
+saves_dir    = "%USERPROFILE%/AppData/LocalLow/TVGS/Schedule I/Saves"
 
 [[game.executables]]
-title = "Schedule I"
+title  = "Schedule I"
 binary = "Schedule I.exe"
 
 [[game]]
-id = "sekiro"
-name = "Sekiro: Shadows Die Twice"
+id        = "sekiro"
+name      = "Sekiro: Shadows Die Twice"
 steam_ids = [814380]
-data_dir = "mods"
+data_dir  = "mods"
 mo2_names = ["Sekiro: Shadows Die Twice", "sekiro"]
-save_ext = "sl2"
+save_ext  = "sl2"
 
 [[game.executables]]
-title = "Sekiro: Shadows Die Twice"
+title  = "Sekiro: Shadows Die Twice"
 binary = "sekiro.exe"
 
 [[game]]
-id = "silenthill2"
-name = "Silent Hill 2 Remake"
-steam_ids = []
-data_dir = ""
-mo2_names = ["Silent Hill 2 Remake", "silenthill2"]
+id           = "silenthill2"
+name         = "Silent Hill 2 Remake"
+steam_ids    = []
+data_dir     = ""
+mo2_names    = ["Silent Hill 2 Remake", "silenthill2"]
 nexus_domain = "silenthill2"
 
 [[game.executables]]
-title = "Silent Hill 2 Remake"
+title  = "Silent Hill 2 Remake"
 binary = "SHProto/Binaries/Win64/SHProto-Win64-Shipping.exe"
 
 [[game.executables]]
-title = "Launcher"
+title  = "Launcher"
 binary = "SHProto.exe"
 
 [[game]]
-id = "slaythespire2"
-name = "Slay the Spire 2"
-steam_ids = [2868840]
-data_dir = "mods"
-mo2_names = ["Slay the Spire 2", "slaythespire2"]
-nexus_domain = "slaythespire2"
-nexus_id = 8916
+id            = "slaythespire2"
+name          = "Slay the Spire 2"
+steam_ids     = [2868840]
+data_dir      = "mods"
+mo2_names     = ["Slay the Spire 2", "slaythespire2"]
+nexus_domain  = "slaythespire2"
+nexus_id      = 8916
 documents_dir = "%USERPROFILE%/AppData/Roaming/SlayTheSpire2"
 
 [[game.executables]]
-title = "Slay the Spire 2"
+title  = "Slay the Spire 2"
 binary = "SlayTheSpire2.exe"
 
 [[game]]
-id = "stalkeranomaly"
-name = "STALKER Anomaly"
-steam_ids = []
-data_dir = ""
-mo2_names = ["STALKER Anomaly", "stalkeranomaly"]
-nexus_domain = "stalkeranomaly"
-nexus_id = 3743
+id            = "stalkeranomaly"
+name          = "STALKER Anomaly"
+steam_ids     = []
+data_dir      = ""
+mo2_names     = ["STALKER Anomaly", "stalkeranomaly"]
+nexus_domain  = "stalkeranomaly"
+nexus_id      = 3743
 documents_dir = "%GAME_PATH%/appdata"
-saves_dir = "%GAME_DOCUMENTS%/savedgames"
-save_ext = "scop"
+saves_dir     = "%GAME_DOCUMENTS%/savedgames"
+save_ext      = "scop"
 
 [[game.executables]]
-title = "STALKER Anomaly"
+title  = "STALKER Anomaly"
 binary = "AnomalyLauncher.exe"
 
 [[game]]
-id = "stardewvalley"
-name = "Stardew Valley"
-steam_ids = [413150]
-data_dir = "mods"
-mo2_names = ["Stardew Valley", "stardewvalley"]
-nexus_domain = "stardewvalley"
-nexus_id = 1303
+id            = "stardewvalley"
+name          = "Stardew Valley"
+steam_ids     = [413150]
+data_dir      = "mods"
+mo2_names     = ["Stardew Valley", "stardewvalley"]
+nexus_domain  = "stardewvalley"
+nexus_id      = 1303
 documents_dir = "%DOCUMENTS%/StardewValley"
-saves_dir = "%GAME_DOCUMENTS%/Saves"
+saves_dir     = "%GAME_DOCUMENTS%/Saves"
 
 [[game.executables]]
-title = "Stardew Valley"
+title  = "Stardew Valley"
 binary = "Stardew Valley.exe"
 
 [[game]]
-id = "starsector"
-name = "Starsector"
-steam_ids = []
-data_dir = "mods"
-mo2_names = ["Starsector"]
+id           = "starsector"
+name         = "Starsector"
+steam_ids    = []
+data_dir     = "mods"
+mo2_names    = ["Starsector"]
 nexus_domain = "starsector"
-saves_dir = "%GAME_PATH%/saves"
+saves_dir    = "%GAME_PATH%/saves"
 
 [[game.executables]]
-title = "Starsector"
+title  = "Starsector"
 binary = "starsector.exe"
 
 [[game]]
-id = "starwarsempireatwar"
-name = "STAR WARS™ Empire at War: Forces of Corruption"
-steam_ids = [32470]
-data_dir = "corruption/Data"
-mo2_names = ["STAR WARS™ Empire at War: Forces of Corruption", "starwarsempireatwar"]
+id           = "starwarsempireatwar"
+name         = "STAR WARS™ Empire at War: Forces of Corruption"
+steam_ids    = [32470]
+data_dir     = "corruption/Data"
+mo2_names    = ["STAR WARS™ Empire at War: Forces of Corruption", "starwarsempireatwar"]
 nexus_domain = "starwarsempireatwar"
-nexus_id = 453
+nexus_id     = 453
 
 [[game.executables]]
-title = "STAR WARS™ Empire at War: Forces of Corruption"
+title  = "STAR WARS™ Empire at War: Forces of Corruption"
 binary = "corruption/StarWarsG.exe"
 
 [[game]]
-id = "subnauticabelowzero"
-name = "Subnautica: Below Zero"
-steam_ids = [848450]
-data_dir = ""
-mo2_names = ["Subnautica: Below Zero", "subnauticabelowzero"]
+id           = "subnauticabelowzero"
+name         = "Subnautica: Below Zero"
+steam_ids    = [848450]
+data_dir     = ""
+mo2_names    = ["Subnautica: Below Zero", "subnauticabelowzero"]
 nexus_domain = "subnauticabelowzero"
 
 [[game.executables]]
-title = "Subnautica: Below Zero"
+title  = "Subnautica: Below Zero"
 binary = "SubnauticaZero.exe"
 
 [[game]]
-id = "tdu"
-name = "Test Drive Unlimited"
-steam_ids = []
-data_dir = ""
-mo2_names = ["Test Drive Unlimited", "tdu"]
+id           = "tdu"
+name         = "Test Drive Unlimited"
+steam_ids    = []
+data_dir     = ""
+mo2_names    = ["Test Drive Unlimited", "tdu"]
 nexus_domain = "testdriveunlimited"
-nexus_id = 4615
+nexus_id     = 4615
 
 [[game.executables]]
-title = "Test Drive Unlimited"
+title  = "Test Drive Unlimited"
 binary = "TestDriveUnlimited.exe"
 
 [[game]]
-id = "tdu2"
-name = "Test Drive Unlimited 2"
-steam_ids = [9930]
-data_dir = ""
-mo2_names = ["Test Drive Unlimited 2", "tdu2"]
+id           = "tdu2"
+name         = "Test Drive Unlimited 2"
+steam_ids    = [9930]
+data_dir     = ""
+mo2_names    = ["Test Drive Unlimited 2", "tdu2"]
 nexus_domain = "testdriveunlimited2"
-nexus_id = 2353
+nexus_id     = 2353
 
 [[game.executables]]
-title = "Test Drive Unlimited 2"
+title  = "Test Drive Unlimited 2"
 binary = "UpLauncher.exe"
 
 [[game]]
-id = "thebindingofisaacrebirth"
-name = "The Binding of Isaac: Rebirth"
-steam_ids = [250900]
-data_dir = "%DOCUMENTS%/My Games/Binding of Isaac Afterbirth+ Mods"
-mo2_names = ["The Binding of Isaac: Rebirth", "thebindingofisaacrebirth"]
-nexus_domain = "thebindingofisaacrebirth"
-nexus_id = 1293
+id            = "thebindingofisaacrebirth"
+name          = "The Binding of Isaac: Rebirth"
+steam_ids     = [250900]
+data_dir      = "%DOCUMENTS%/My Games/Binding of Isaac Afterbirth+ Mods"
+mo2_names     = ["The Binding of Isaac: Rebirth", "thebindingofisaacrebirth"]
+nexus_domain  = "thebindingofisaacrebirth"
+nexus_id      = 1293
 documents_dir = "%DOCUMENTS%/My Games/Binding of Isaac Afterbirth+"
 
 [[game.executables]]
-title = "The Binding of Isaac: Rebirth"
+title  = "The Binding of Isaac: Rebirth"
 binary = "isaac-ng.exe"
 
 [[game]]
-id = "thesims4"
-name = "The Sims 4"
+id        = "thesims4"
+name      = "The Sims 4"
 steam_ids = [1222670]
-data_dir = "%DOCUMENTS%/Electronic Arts/The Sims 4/Mods"
+data_dir  = "%DOCUMENTS%/Electronic Arts/The Sims 4/Mods"
 mo2_names = ["The Sims 4", "thesims4"]
 
 [[game.executables]]
-title = "The Sims 4"
+title  = "The Sims 4"
 binary = "Game/Bin/TS4_x64.exe"
 
 [[game]]
-id = "thps3"
-name = "Tony Hawk's Pro Skater 3"
+id        = "thps3"
+name      = "Tony Hawk's Pro Skater 3"
 steam_ids = []
-data_dir = "Data"
+data_dir  = "Data"
 mo2_names = ["Tony Hawk's Pro Skater 3", "thps3"]
 
 [[game.executables]]
-title = "Tony Hawk's Pro Skater 3"
+title  = "Tony Hawk's Pro Skater 3"
 binary = "Skate3.exe"
 
 [[game]]
-id = "thps4"
-name = "Tony Hawk's Pro Skater 4"
+id        = "thps4"
+name      = "Tony Hawk's Pro Skater 4"
 steam_ids = []
-data_dir = "Data"
+data_dir  = "Data"
 mo2_names = ["Tony Hawk's Pro Skater 4", "thps4"]
 
 [[game.executables]]
-title = "Tony Hawk's Pro Skater 4"
+title  = "Tony Hawk's Pro Skater 4"
 binary = "Skate4.exe"
 
 [[game]]
-id = "thug"
-name = "Tony Hawk's Underground"
+id        = "thug"
+name      = "Tony Hawk's Underground"
 steam_ids = []
-data_dir = "Data"
+data_dir  = "Data"
 mo2_names = ["Tony Hawk's Underground", "thug"]
 
 [[game.executables]]
-title = "Tony Hawk's Underground"
+title  = "Tony Hawk's Underground"
 binary = "THUG.exe"
 
 [[game]]
-id = "thug2"
-name = "Tony Hawk's Underground 2"
+id        = "thug2"
+name      = "Tony Hawk's Underground 2"
 steam_ids = []
-data_dir = "Data"
+data_dir  = "Data"
 mo2_names = ["Tony Hawk's Underground 2", "thug2"]
 
 [[game.executables]]
-title = "Tony Hawk's Underground 2"
+title  = "Tony Hawk's Underground 2"
 binary = "THUG2.exe"
 
 [[game]]
-id = "tmuf"
-name = "Trackmania United Forever"
-steam_ids = [7200]
-data_dir = "GameData"
-mo2_names = ["Trackmania United Forever", "tmuf"]
+id           = "tmuf"
+name         = "Trackmania United Forever"
+steam_ids    = [7200]
+data_dir     = "GameData"
+mo2_names    = ["Trackmania United Forever", "tmuf"]
 nexus_domain = "trackmaniaunited"
-nexus_id = 1500
+nexus_id     = 1500
 
 [[game.executables]]
-title = "Trackmania United Forever"
+title  = "Trackmania United Forever"
 binary = "TmForeverLauncher.exe"
 
 [[game]]
-id = "valheim"
-name = "Valheim"
+id        = "valheim"
+name      = "Valheim"
 steam_ids = [892970, 896660, 1223920]
-data_dir = ""
+data_dir  = ""
 mo2_names = ["Valheim"]
-nexus_id = 3667
+nexus_id  = 3667
 saves_dir = "%USERPROFILE%/AppData/LocalLow/IronGate/Valheim"
 
 [[game.executables]]
-title = "Valheim"
+title  = "Valheim"
 binary = "valheim.exe"
 
 [[game]]
-id = "vampirebloodlines"
-name = "Vampire - The Masquerade: Bloodlines"
-steam_ids = [2600]
-data_dir = "vampire"
-mo2_names = ["Vampire - The Masquerade: Bloodlines", "vampirebloodlines"]
-nexus_domain = "vampirebloodlines"
-nexus_id = 437
+id            = "vampirebloodlines"
+name          = "Vampire - The Masquerade: Bloodlines"
+steam_ids     = [2600]
+data_dir      = "vampire"
+mo2_names     = ["Vampire - The Masquerade: Bloodlines", "vampirebloodlines"]
+nexus_domain  = "vampirebloodlines"
+nexus_id      = 437
 documents_dir = "%GAME_PATH%/vampire/cfg"
-saves_dir = "%GAME_PATH%/vampire/SAVE"
-save_ext = "sav"
+saves_dir     = "%GAME_PATH%/vampire/SAVE"
+save_ext      = "sav"
 
 [[game.executables]]
-title = "Vampire - The Masquerade: Bloodlines"
+title  = "Vampire - The Masquerade: Bloodlines"
 binary = "vampire.exe"
 
 [[game]]
-id = "vc1"
-name = "Valkyria Chronicles"
+id        = "vc1"
+name      = "Valkyria Chronicles"
 steam_ids = [294860]
-data_dir = ""
+data_dir  = ""
 mo2_names = ["Valkyria Chronicles", "vc1"]
 saves_dir = "%GAME_PATH%/savedata"
 
 [[game.executables]]
-title = "Valkyria Chronicles"
+title  = "Valkyria Chronicles"
 binary = "Valkyria.exe"
 
 [[game.executables]]
-title = "Launcher"
+title  = "Launcher"
 binary = "Launcher.exe"
 
 [[game]]
-id = "witcher"
-name = "The Witcher: Enhanced Edition"
-steam_ids = [20900]
-data_dir = "Data"
-mo2_names = ["The Witcher: Enhanced Edition", "witcher"]
-nexus_domain = "witcher"
-nexus_id = 150
+id            = "witcher"
+name          = "The Witcher: Enhanced Edition"
+steam_ids     = [20900]
+data_dir      = "Data"
+mo2_names     = ["The Witcher: Enhanced Edition", "witcher"]
+nexus_domain  = "witcher"
+nexus_id      = 150
 documents_dir = "%DOCUMENTS%/The Witcher"
-saves_dir = "%GAME_DOCUMENTS%/saves"
-save_ext = "TheWitcherSave"
+saves_dir     = "%GAME_DOCUMENTS%/saves"
+save_ext      = "TheWitcherSave"
 
 [[game.executables]]
-title = "The Witcher: Enhanced Edition"
+title  = "The Witcher: Enhanced Edition"
 binary = "System/witcher.exe"
 
 [[game]]
-id = "witcher2"
-name = "The Witcher 2: Assassins of Kings"
-steam_ids = [20920]
-data_dir = "CookedPC"
-mo2_names = ["The Witcher 2: Assassins of Kings", "witcher2"]
+id            = "witcher2"
+name          = "The Witcher 2: Assassins of Kings"
+steam_ids     = [20920]
+data_dir      = "CookedPC"
+mo2_names     = ["The Witcher 2: Assassins of Kings", "witcher2"]
 documents_dir = "%DOCUMENTS%/witcher 2/Config"
-saves_dir = "%GAME_DOCUMENTS%/../gamesaves"
-save_ext = "sav"
+saves_dir     = "%GAME_DOCUMENTS%/../gamesaves"
+save_ext      = "sav"
 
 [[game.executables]]
-title = "The Witcher 2: Assassins of Kings"
+title  = "The Witcher 2: Assassins of Kings"
 binary = "bin/witcher2.exe"
 
 [[game.executables]]
-title = "Launcher"
+title  = "Launcher"
 binary = "Launcher.exe"
 
 [[game]]
-id = "witcher3"
-name = "The Witcher 3: Wild Hunt"
-steam_ids = [499450, 292030]
-data_dir = "Mods"
-mo2_names = ["The Witcher 3: Wild Hunt", "witcher3"]
-nexus_id = 952
+id            = "witcher3"
+name          = "The Witcher 3: Wild Hunt"
+steam_ids     = [499450, 292030]
+data_dir      = "Mods"
+mo2_names     = ["The Witcher 3: Wild Hunt", "witcher3"]
+nexus_id      = 952
 documents_dir = "%DOCUMENTS%/The Witcher 3"
-saves_dir = "%GAME_DOCUMENTS%/gamesaves"
-save_ext = "sav"
+saves_dir     = "%GAME_DOCUMENTS%/gamesaves"
+save_ext      = "sav"
 
 [[game.executables]]
-title = "The Witcher 3: Wild Hunt"
+title  = "The Witcher 3: Wild Hunt"
 binary = "bin/x64/witcher3.exe"
 
 [[game]]
-id = "x4foundations"
-name = "X4: Foundations"
-steam_ids = [392160]
-data_dir = "extensions"
-mo2_names = ["X4: Foundations", "x4foundations"]
-nexus_id = 2659
+id            = "x4foundations"
+name          = "X4: Foundations"
+steam_ids     = [392160]
+data_dir      = "extensions"
+mo2_names     = ["X4: Foundations", "x4foundations"]
+nexus_id      = 2659
 documents_dir = "%DOCUMENTS%/Egosoft/X4"
 
 [[game.executables]]
-title = "X4: Foundations"
+title  = "X4: Foundations"
 binary = "x4.exe"
 
 [[game]]
-id = "xp11"
-name = "X-Plane 11"
+id        = "xp11"
+name      = "X-Plane 11"
 steam_ids = []
-data_dir = ""
+data_dir  = ""
 mo2_names = ["X-Plane 11", "xp11"]
 
 [[game.executables]]
-title = "X-Plane 11"
+title  = "X-Plane 11"
 binary = "X-Plane.exe"
 
 [[game]]
-id = "zeusandposeidon"
-name = "Zeus and Poseidon"
-steam_ids = [566050]
-data_dir = "Adventures"
-mo2_names = ["Zeus and Poseidon", "zeusandposeidon"]
+id            = "zeusandposeidon"
+name          = "Zeus and Poseidon"
+steam_ids     = [566050]
+data_dir      = "Adventures"
+mo2_names     = ["Zeus and Poseidon", "zeusandposeidon"]
 documents_dir = "%GAME_PATH%"
-saves_dir = "%GAME_PATH%/Save"
-save_ext = "sav"
+saves_dir     = "%GAME_PATH%/Save"
+save_ext      = "sav"
 
 [[game.executables]]
-title = "Zeus and Poseidon"
+title  = "Zeus and Poseidon"
 binary = "Zeus.exe"

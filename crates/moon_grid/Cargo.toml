@@ -1,17 +1,17 @@
 [package]
-name = "moon_grid"
-description = "UI independent mod grid logic: MO2-style relative and d-merge-style absolute ordering, filter, sort, selection"
-version.workspace = true
-authors.workspace = true
-edition.workspace = true
+name                   = "moon_grid"
+description            = "UI independent mod grid logic: MO2-style relative and d-merge-style absolute ordering, filter, sort, selection"
+version.workspace      = true
+authors.workspace      = true
+edition.workspace      = true
 rust-version.workspace = true
-license.workspace = true
-repository.workspace = true
+license.workspace      = true
+repository.workspace   = true
 
 [dependencies]
-moon_core.workspace = true
+moon_core.workspace  = true
 rustc-hash.workspace = true
-serde.workspace = true
+serde.workspace      = true
 
 [lints]
 workspace = true

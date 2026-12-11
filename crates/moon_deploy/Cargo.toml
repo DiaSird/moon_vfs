@@ -1,22 +1,22 @@
 [package]
-name = "moon_deploy"
-description = "VFS backends: usvfs-ABI hooking on Windows, link/copy deployment everywhere"
-version.workspace = true
-authors.workspace = true
-edition.workspace = true
+name                   = "moon_deploy"
+description            = "VFS backends: usvfs-ABI hooking on Windows, link/copy deployment everywhere"
+version.workspace      = true
+authors.workspace      = true
+edition.workspace      = true
 rust-version.workspace = true
-license.workspace = true
-repository.workspace = true
+license.workspace      = true
+repository.workspace   = true
 
 [dependencies]
 moon_overlay.workspace = true
-rayon.workspace = true
-serde.workspace = true
-rmp-serde.workspace = true
-thiserror.workspace = true
+rayon.workspace        = true
+serde.workspace        = true
+rmp-serde.workspace    = true
+thiserror.workspace    = true
 
 [target.'cfg(windows)'.dependencies]
-libloading.workspace = true
+libloading.workspace  = true
 windows-sys.workspace = true
 
 [dev-dependencies]

@@ -1,0 +1,22 @@
+{
+  "[toml]": {
+    "editor.defaultFormatter": "Dylan23691.toml-analyzer"
+  },
+  "editor.codeActionsOnSave": {
+    "source.fixAll.sortJSON": "never"
+  },
+  "editor.formatOnSave": true,
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/target/**": true
+  },
+  "rumdl.rules.disable": ["MD033", "MD013", "MD007", "no-hard-tabs"],
+  "rust-analyzer.cargo.targetDir": true,
+  "rust-analyzer.check.command": "clippy",
+  "rust-analyzer.linkedProjects": ["Cargo.toml"],
+  "rust-analyzer.runnables.extraTestBinaryArgs": [
+    "--show-output",
+    "--nocapture"
+  ],
+  "toml.formatter.alignEntries": true
+}

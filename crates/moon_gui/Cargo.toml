@@ -1,12 +1,12 @@
 [package]
-name = "moon_gui"
-description = "moon_vfs: a fast, portable, MO2-like mod manager (GUI)"
-version.workspace = true
-authors.workspace = true
-edition.workspace = true
+name                   = "moon_gui"
+description            = "moon_vfs: a fast, portable, MO2-like mod manager (GUI)"
+version.workspace      = true
+authors.workspace      = true
+edition.workspace      = true
 rust-version.workspace = true
-license.workspace = true
-repository.workspace = true
+license.workspace      = true
+repository.workspace   = true
 
 build = "build.rs"
 
@@ -18,31 +18,31 @@ path = "src/main.rs"
 winresource.workspace = true
 
 [dependencies]
-bethesda_save.workspace = true
+bethesda_save.workspace     = true
 crossbeam-channel.workspace = true
-dirs.workspace = true
-eframe = { workspace = true, features = ["accesskit", "clipboard", "default_fonts", "glow", "wayland", "x11"] }
-egui.workspace = true
-egui_extras.workspace = true
-egui_glass.workspace = true
-exe_icon.workspace = true
-image.workspace = true
-moon_archive.workspace = true
-moon_core.workspace = true
-moon_deploy.workspace = true
-moon_fomod.workspace = true
-moon_grid.workspace = true
-moon_i18n.workspace = true
-moon_loot.workspace = true
-moon_nexus.workspace = true
-trash.workspace = true
-moon_overlay.workspace = true
-moon_plugin.workspace = true
-moon_steam.workspace = true
-open.workspace = true
-rustc-hash.workspace = true
-rfd.workspace = true
-serde.workspace = true
+dirs.workspace              = true
+eframe                      = { workspace = true, features = ["accesskit", "clipboard", "default_fonts", "glow", "wayland", "x11"] }
+egui.workspace              = true
+egui_extras.workspace       = true
+egui_glass.workspace        = true
+exe_icon.workspace          = true
+image.workspace             = true
+moon_archive.workspace      = true
+moon_core.workspace         = true
+moon_deploy.workspace       = true
+moon_fomod.workspace        = true
+moon_grid.workspace         = true
+moon_i18n.workspace         = true
+moon_loot.workspace         = true
+moon_nexus.workspace        = true
+trash.workspace             = true
+moon_overlay.workspace      = true
+moon_plugin.workspace       = true
+moon_steam.workspace        = true
+open.workspace              = true
+rustc-hash.workspace        = true
+rfd.workspace               = true
+serde.workspace             = true
 
 [target.'cfg(windows)'.dependencies]
 mslnk.workspace = true

@@ -1,12 +1,12 @@
 [package]
-name = "exe_icon"
-description = "Read the icon of a program file as RGBA pixels (Windows shell icons; None elsewhere)"
-version.workspace = true
-authors.workspace = true
-edition.workspace = true
+name                   = "exe_icon"
+description            = "Read the icon of a program file as RGBA pixels (Windows shell icons; None elsewhere)"
+version.workspace      = true
+authors.workspace      = true
+edition.workspace      = true
 rust-version.workspace = true
-license.workspace = true
-repository.workspace = true
+license.workspace      = true
+repository.workspace   = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = ["Win32_Graphics_Gdi", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

@@ -1,17 +1,17 @@
 [package]
-name = "moon_overlay"
-description = "OS independent overlay resolution: scan mod directories, decide which mod wins each file, report conflicts"
-version.workspace = true
-authors.workspace = true
-edition.workspace = true
+name                   = "moon_overlay"
+description            = "OS independent overlay resolution: scan mod directories, decide which mod wins each file, report conflicts"
+version.workspace      = true
+authors.workspace      = true
+edition.workspace      = true
 rust-version.workspace = true
-license.workspace = true
-repository.workspace = true
+license.workspace      = true
+repository.workspace   = true
 
 [dependencies]
-rayon.workspace = true
+rayon.workspace      = true
 rustc-hash.workspace = true
-smallvec.workspace = true
+smallvec.workspace   = true
 
 [dev-dependencies]
 tempfile.workspace = true
