@@ -109,7 +109,7 @@ impl App {
                     }
                     // MO2's shortcut button: tool bar, desktop, Start menu.
                     if let Some(exe) = exes.get(index).filter(|_| !visible.is_empty()) {
-                        crate::ui::icons::menu(ui, Icon::Link, "Shortcut", |ui| {
+                        crate::ui::icons::menu(ui, Icon::Link, t(k::run::SHORTCUT), |ui| {
                             let pin = if exe.toolbar {
                                 t(k::common::REMOVE_FROM_TOOL_BAR)
                             } else {
@@ -170,7 +170,12 @@ impl App {
                 let lists_before = self.settings.lists.clone();
                 // A panel wider than the pane scrolls sideways; letting it widen the pane
                 // undid every resize the user made.
-                ScrollArea::horizontal().id_salt(("side_body", tab)).auto_shrink(false).show(ui, |ui| {
+                // Not scrolled by dragging: a drag in a list header resizes or moves a column.
+                let sources =
+                    egui::scroll_area::ScrollSource::SCROLL_BAR | egui::scroll_area::ScrollSource::MOUSE_WHEEL;
+                let area =
+                    ScrollArea::horizontal().id_salt(("side_body", tab)).auto_shrink(false).scroll_source(sources);
+                area.show(ui, |ui| {
                     let mut ctx = PanelCtx {
                         session,
                         selection: self.selection.ids(),

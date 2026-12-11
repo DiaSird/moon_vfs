@@ -23,12 +23,13 @@ impl DataPanel {
         if response.hovered() {
             ui.painter().rect_filled(rect, 4.0, p.fill2);
         }
-        let x = rect.left() + f32::from(n.depth - 1) * INDENT + 4.0;
+        // The name column is the list itself: never hidden. It may be moved after the others.
+        let (left, mut right) = cols[NAME].map_or((rect.left(), rect.right()), |c| (c.min, c.max));
+        let x = left + f32::from(n.depth - 1) * INDENT + 4.0;
         let arrow = if n.open { "⏷" } else { "⏵" };
         let font = TextStyle::Body.resolve(ui.style());
-        ui.painter().text(pos2(x, rect.center().y), Align2::LEFT_CENTER, arrow, font.clone(), p.text3);
-        // The name column is the list itself: never hidden.
-        let mut right = cols[NAME].map_or(rect.right(), |c| c.max);
+        let clip = ui.painter().with_clip_rect(Rect::from_x_y_ranges(left..=right, rect.y_range()));
+        clip.text(pos2(x, rect.center().y), Align2::LEFT_CENTER, arrow, font.clone(), p.text3);
         if n.conflicts > 0 {
             let small = TextStyle::Small.resolve(ui.style());
             let count = ui.painter().layout_no_wrap(n.conflicts.to_string(), small, p.warn);
@@ -37,7 +38,7 @@ impl DataPanel {
             right -= 8.0;
         }
         let name = elided(ui, &n.name, font, p.text, right - x - 16.0);
-        ui.painter().galley(pos2(x + 16.0, rect.center().y - name.size().y / 2.0), name, p.text);
+        clip.galley(pos2(x + 16.0, rect.center().y - name.size().y / 2.0), name, p.text);
         if response.clicked() {
             *fold = Some(Fold::Toggle(node));
         }
@@ -81,7 +82,9 @@ impl DataPanel {
         if response.hovered() {
             ui.painter().rect_filled(rect, 4.0, p.fill2);
         }
-        let x = rect.left() + f32::from(depth) * INDENT + 20.0;
+        // The name column is the list itself: never hidden. It may be moved after the others.
+        let (left, mut right) = cols[NAME].map_or((rect.left(), rect.right()), |c| (c.min, c.max));
+        let x = left + f32::from(depth) * INDENT + 20.0;
         let small = TextStyle::Small.resolve(ui.style());
         let mid = rect.center().y;
         // The origin in its column; the name column ends with the loser count.
@@ -89,8 +92,6 @@ impl DataPanel {
             let origin = elided(ui, layer_name(session, it.winner), small.clone(), p.text3, col.span());
             ui.painter().galley(pos2(col.min, mid - origin.size().y / 2.0), origin, p.text3);
         }
-        // The name column is the list itself: never hidden.
-        let mut right = cols[NAME].map_or(rect.right(), |c| c.max);
         if !it.hidden.is_empty() {
             let count = ui.painter().layout_no_wrap(format!("+{}", it.hidden.len()), small, p.warn);
             right -= count.size().x + 8.0;

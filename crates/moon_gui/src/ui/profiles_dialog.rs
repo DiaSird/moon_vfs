@@ -44,17 +44,21 @@ pub(super) fn ui(
         ui.vertical(|ui| {
             let prompt = |title, text: String, then| Outcome::Open(Dialog::Prompt { title, text, then });
             if ui.add(Button::new(t(k::profiles::CREATE)).min_size(WIDE)).clicked() {
-                outcome = prompt("New profile", String::new(), Then::NewProfile);
+                outcome = prompt(t(k::profiles::NEW_PROFILE), String::new(), Then::NewProfile);
             }
             let Some(name) = selected.clone() else {
                 ui.label(RichText::new(t(k::profiles::SELECT_A_PROFILE)).color(p.text3));
                 return;
             };
             if ui.add(Button::new(t(k::profiles::COPY)).min_size(WIDE)).clicked() {
-                outcome = prompt("Copy profile", format!("{name} copy"), Then::CopyProfile(name.clone()));
+                outcome = prompt(
+                    t(k::profiles::COPY_PROFILE),
+                    tf(k::profiles::COPY_NAME, &[("name", &name)]),
+                    Then::CopyProfile(name.clone()),
+                );
             }
             if ui.add(Button::new(t(k::profiles::RENAME)).min_size(WIDE)).clicked() {
-                outcome = prompt("Rename profile", name.clone(), Then::RenameProfile(name.clone()));
+                outcome = prompt(t(k::profiles::RENAME_PROFILE), name.clone(), Then::RenameProfile(name.clone()));
             }
             if ui.add(Button::new(t(k::profiles::DELETE_2)).danger().min_size(WIDE)).clicked() {
                 outcome = Outcome::Open(Dialog::Confirm {

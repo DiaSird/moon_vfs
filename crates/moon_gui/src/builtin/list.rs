@@ -122,19 +122,37 @@ pub(super) fn header(ui: &mut Ui, columns: &[Col<'_>], view: &mut ListView, defa
             let descending = active && !sort.descending;
             view.sort = Some(SortKey { column: column.id.to_owned(), descending });
         }
+        // The press origin is kept here: egui clears its own on the release frame, the one
+        // frame where the move is applied.
+        if resp.drag_started()
+            && let Some(pos) = resp.interact_pointer_pos()
+        {
+            ui.data_mut(|d| d.insert_temp(id, pos.x));
+        }
         if (resp.dragged() || resp.drag_stopped())
-            && let (Some(origin), Some(pos)) = ui.input(|i| (i.pointer.press_origin(), i.pointer.latest_pos()))
-            && (pos.x - origin.x).abs() > DRAG_START
+            && let (Some(origin), Some(pos)) =
+                (ui.data(|d| d.get_temp::<f32>(id)), ui.input(|i| i.pointer.latest_pos()))
+            && (pos.x - origin).abs() > DRAG_START
         {
             reorder = Some((column.id, pos.x));
         }
         resp.context_menu(|ui| menu(ui, columns, view));
     }
+    // A border between titles, as a table has.
+    for cell in cells.iter().skip(1) {
+        let x = cell.left() - GAP / 2.0;
+        ui.painter().vline(x, rect.y_range().shrink(4.0), Stroke::new(1.0, p.line));
+    }
     // Edges after every title: where they overlap the later widget wins, and an edge reaches
-    // into the next title (a resize must not turn into a reorder).
+    // into the next title (a resize must not turn into a reorder). The edge after the fill
+    // column resizes the column after it instead (the fill takes the rest), so every border
+    // can be dragged.
     for (at, &i) in order.iter().enumerate() {
-        if columns[i].width != Width::Fill {
-            resize(ui, cells[at], &ids, columns[i].id, view);
+        let next = order.get(at + 1).map(|&n| (n, cells[at + 1]));
+        match (columns[i].width, next) {
+            (Width::Fill, Some((n, cell))) => resize(ui, cells[at], cell, true, &ids, columns[n].id, view),
+            (Width::Fill, None) => {}
+            _ => resize(ui, cells[at], cells[at], false, &ids, columns[i].id, view),
         }
     }
     if let Some((id, x)) = reorder {
@@ -157,14 +175,18 @@ pub(super) fn header(ui: &mut Ui, columns: &[Col<'_>], view: &mut ListView, defa
     Header { cols, sort }
 }
 
-fn resize(ui: &Ui, cell: Rect, ids: &[&str], id: &'static str, view: &mut ListView) {
-    let edge = Rect::from_center_size(pos2(cell.right() + GAP / 2.0, cell.center().y), vec2(EDGE, HEADER_H));
-    let resp = ui.interact(edge, ui.scope_id().with(("list_edge", id)), Sense::click_and_drag());
+/// The draggable border after `edge_of`, sizing `sized` (`inverse`: the column after the
+/// border, which a drag to the right makes narrower).
+fn resize(ui: &Ui, edge_of: Rect, sized: Rect, inverse: bool, ids: &[&str], id: &'static str, view: &mut ListView) {
+    let edge = Rect::from_center_size(pos2(edge_of.right() + GAP / 2.0, edge_of.center().y), vec2(EDGE, HEADER_H));
+    let resp = ui.interact(edge, ui.scope_id().with(("list_edge", id, inverse)), Sense::click_and_drag());
     if resp.hovered() || resp.dragged() {
         ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
     }
     if resp.dragged() {
-        view.columns.set_width(ids, id, (cell.width() + resp.drag_delta().x).max(24.0));
+        let delta = resp.drag_delta().x;
+        let width = if inverse { sized.width() - delta } else { sized.width() + delta };
+        view.columns.set_width(ids, id, width.max(24.0));
     }
     if resp.double_clicked() {
         view.columns.reset_width(id);

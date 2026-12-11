@@ -135,15 +135,15 @@ fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &[String]) {
             }
         }
     });
-    ComboBox::from_label(t(k::settings::BACKDROP)).selected_text(s.backdrop.label()).show_ui(ui, |ui| {
+    ComboBox::from_label(t(k::settings::BACKDROP)).selected_text(backdrop_label(s.backdrop)).show_ui(ui, |ui| {
         for b in Backdrop::ALL {
-            ui.selectable_value(&mut s.backdrop, b, b.label());
+            ui.selectable_value(&mut s.backdrop, b, backdrop_label(b));
         }
     });
-    ui.add(Slider::new(&mut s.glass_opacity, 0.0..=2.0).text("Glass opacity"));
+    ui.add(Slider::new(&mut s.glass_opacity, 0.0..=2.0).text(t(k::settings::GLASS_OPACITY)));
     ui.horizontal(|ui| {
         ui.label(moon_i18n::t(k::settings::SIZE));
-        let titles = crate::settings::UI_SCALES.map(|(name, _)| name);
+        let titles = crate::settings::UI_SCALES.map(|(name, _)| t(name));
         let mut at = crate::settings::UI_SCALES.iter().position(|(_, v)| (*v - s.ui_scale).abs() < 0.01).unwrap_or(1);
         if widgets::segmented(ui, "ui_scale", &mut at, &titles, false).changed() {
             s.ui_scale = crate::settings::UI_SCALES[at].1;
@@ -201,11 +201,20 @@ fn launch(ui: &mut Ui, s: &mut GuiSettings) {
     });
 }
 
-const fn backend_label(b: BackendChoice) -> &'static str {
+/// The backdrop's name; egui_glass names them in English.
+fn backdrop_label(b: Backdrop) -> &'static str {
     match b {
-        BackendChoice::Auto => "Automatic",
-        BackendChoice::Usvfs => "usvfs (hooks)",
-        BackendChoice::Link => "Links (deploy)",
+        Backdrop::Clear => t(k::settings::BACKDROP_CLEAR),
+        Backdrop::Wallpaper => t(k::settings::BACKDROP_WALLPAPER),
+        other => other.label(), // Acrylic, Vibrancy, Mica: product names
+    }
+}
+
+fn backend_label(b: BackendChoice) -> &'static str {
+    match b {
+        BackendChoice::Auto => t(k::settings::BACKEND_AUTO),
+        BackendChoice::Usvfs => t(k::settings::BACKEND_USVFS),
+        BackendChoice::Link => t(k::settings::BACKEND_LINK),
     }
 }
 
@@ -213,6 +222,6 @@ fn link_label(m: LinkMode) -> &'static str {
     match m {
         LinkMode::Hardlink => t(k::settings::HARD_LINKS),
         LinkMode::Symlink => t(k::settings::SYMBOLIC_LINKS),
-        LinkMode::Copy => "Copies",
+        LinkMode::Copy => t(k::settings::COPIES),
     }
 }

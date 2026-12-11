@@ -40,11 +40,11 @@ impl App {
         if open && tool(ui, Icon::Export, t(k::toolbar::EXPORT_TO_MO2)) {
             self.actions.push(Action::ExportMo2);
         }
-        if open && tool(ui, Icon::Executables, "Executables") {
+        if open && tool(ui, Icon::Executables, t(k::executables::EXECUTABLES)) {
             self.actions.push(Action::EditExecutables(self.run_index));
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if tool(ui, Icon::Settings, "Settings") {
+            if tool(ui, Icon::Settings, t(k::settings::SETTINGS)) {
                 self.actions.push(Action::OpenSettings(crate::ui::settings_window::tab::GENERAL));
             }
             // MO2 puts the pinned programs at the right, apart from the manager's own tools.
@@ -69,8 +69,7 @@ impl App {
             let image = crate::ui::exe_icons::image(texture.as_ref(), 22.0).unwrap_or_else(|| Icon::Program.image());
             let button = Button::image(image, TOOL);
             let busy = self.jobs.is_busy();
-            let response =
-                ui.add_enabled(!busy, button.min_size(vec2(40.0, 34.0))).on_hover_text(format!("Run {}", exe.title));
+            let response = ui.add_enabled(!busy, button.min_size(vec2(40.0, 34.0))).on_hover_text(&exe.title);
             if response.clicked() {
                 self.actions.push(Action::Run(i));
             }

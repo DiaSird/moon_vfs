@@ -22,7 +22,11 @@ pub(crate) enum BackendChoice {
 }
 
 /// The sizes offered in Settings: compact is the layout the widgets are designed at.
-pub(crate) const UI_SCALES: [(&str, f32); 3] = [("Compact", 1.0), ("Normal", 1.15), ("Large", 1.3)];
+pub(crate) const UI_SCALES: [(moon_i18n::Key, f32); 3] = [
+    (moon_i18n::k::settings::SIZE_COMPACT, 1.0),
+    (moon_i18n::k::settings::SIZE_NORMAL, 1.15),
+    (moon_i18n::k::settings::SIZE_LARGE, 1.3),
+];
 
 /// Where the main window was: restored at the next start.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

@@ -83,6 +83,10 @@ pub(super) fn show(
         let next = cols.get(at + 1).map(|&(i, w)| (columns[i].id(), w));
         edges.push((cell, column.id(), next));
     }
+    // A border between titles, as a table has.
+    for cell in cells.iter().skip(1) {
+        painter.vline(cell.left(), rect.y_range().shrink(4.0), Stroke::new(1.0, p.line));
+    }
     // Edges after every title: a later widget wins where two overlap, and an edge reaches into
     // the next title. Registered before it, a drag on the edge's right half moved that column
     // instead of resizing.
@@ -108,12 +112,19 @@ fn sort_arrow(ui: &Ui, painter: &egui::Painter, cell: Rect, ascending: bool, p: 
 /// A title being dragged sideways: `(column id, pointer x)` while it moves and in the frame
 /// it is dropped.
 fn drag_title(ui: &Ui, resp: &egui::Response, id: &'static str) -> Option<(&'static str, f32)> {
+    // The press origin is kept here: egui clears its own on the release frame, the one
+    // frame where the move is applied.
+    if resp.drag_started()
+        && let Some(pos) = resp.interact_pointer_pos()
+    {
+        ui.data_mut(|d| d.insert_temp(resp.id, pos.x));
+    }
     if !(resp.dragged() || resp.drag_stopped()) {
         return None;
     }
-    let (origin, pos) = ui.input(|i| (i.pointer.press_origin(), i.pointer.latest_pos()));
-    let (origin, pos) = (origin?, pos?);
-    ((pos.x - origin.x).abs() > DRAG_START).then_some((id, pos.x))
+    let origin = ui.data(|d| d.get_temp::<f32>(resp.id))?;
+    let pos = ui.input(|i| i.pointer.latest_pos())?;
+    ((pos.x - origin).abs() > DRAG_START).then_some((id, pos.x))
 }
 
 /// The insertion mark while a title is dragged, and the move when it is released.

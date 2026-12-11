@@ -52,7 +52,7 @@ impl App {
             self.item(ui, t(k::menu::file::CHANGE_INSTANCE), Action::CloseInstance);
             if ui.add(MenuItem::new(t(k::menu::file::INSTALL_MOD))).clicked() {
                 ui.close();
-                let dialog = rfd::FileDialog::new().add_filter("Archives", &["zip", "7z", "rar"]);
+                let dialog = rfd::FileDialog::new().add_filter(t(k::common::ARCHIVES), &["zip", "7z", "rar"]);
                 let dialog = if downloads.is_dir() { dialog.set_directory(downloads) } else { dialog };
                 if let Some(file) = dialog.pick_file() {
                     self.actions.push(Action::ModTool(ModTool::Install(file)));
