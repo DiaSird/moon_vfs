@@ -231,6 +231,7 @@ impl App {
             Done::Exited { title, result: Err(e) } => self.error(format!("{title}: {e}")),
             Done::Sorted(result) => self.loot_done(result),
             Done::Nexus(login) => self.nexus_done(login),
+            Done::Fomod(ready) => self.fomod_opened(*ready),
         }
     }
 

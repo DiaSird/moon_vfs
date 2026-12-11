@@ -33,7 +33,7 @@ moon_store = { path = "crates/moon_store" }
 eframe = { version = "0.38.0", default-features = false }
 egui = { version = "0.38.0", features = ["monochrome_emoji_fonts"] }
 # SVG icons (and user icon files) through egui's image loaders.
-egui_extras = { version = "0.38.0", default-features = false, features = ["file", "svg"] }
+egui_extras = { version = "0.38.0", default-features = false, features = ["file", "image", "svg"] }
 
 crossbeam-channel = "0.5.17"
 dirs = "7.0.0"
@@ -58,6 +58,7 @@ trash = "5.4.0"
 unrar = "0.5.8"
 thiserror = "2.0.21"
 roxmltree = "0.21.2"
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png"] }
 ureq = { version = "3.6.0", features = ["json"] }
 keyring = "4.2.0"
 keyring-core = "1.1.0"

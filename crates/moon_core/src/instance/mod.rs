@@ -148,12 +148,15 @@ impl Instance {
         if data.is_empty() { self.config.game_dir.clone() } else { self.config.game_dir.join(data) }
     }
 
-    /// Directory names in the mods directory, sorted case-insensitively.
+    /// Directory names in the mods directory, sorted case-insensitively; archives being
+    /// installed are left out.
     ///
     /// # Errors
     /// Fails when the mods directory cannot be listed.
     pub fn installed_mods(&self) -> Result<Vec<String>> {
-        list_dirs(&self.mods_dir())
+        let mut names = list_dirs(&self.mods_dir())?;
+        names.retain(|n| !n.starts_with(crate::install::TMP_PREFIX));
+        Ok(names)
     }
 
     /// Copy the MO2 profiles (`<profiles dir>/<name>/modlist.txt`) into the store, replacing

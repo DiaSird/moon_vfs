@@ -10,6 +10,7 @@ repository.workspace = true
 
 [dependencies]
 moon_archive.workspace = true
+moon_fomod.workspace = true
 dirs.workspace = true
 moon_overlay.workspace = true
 moon_steam.workspace = true

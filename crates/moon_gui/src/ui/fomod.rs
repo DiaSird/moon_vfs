@@ -1,0 +1,216 @@
+//! The FOMOD installer wizard: MO2's layout, a page of option groups on the left and the
+//! option under the mouse (description and picture) on the right; Back, Next or Install.
+
+use egui::{Align, Layout, RichText, ScrollArea, Ui, vec2};
+use egui_glass::{Button, Palette, widgets};
+use moon_fomod::{ChoiceType, GroupKind, Wizard};
+
+use crate::{app::App, jobs::FomodReady};
+
+/// The wizard of an archive being installed.
+pub(crate) struct FomodWindow {
+    ready: FomodReady,
+    wizard: Wizard,
+    /// The option whose description shows: (group, option) on the current page.
+    focus: Option<(usize, usize)>,
+}
+
+/// What the buttons asked for this frame.
+enum Step {
+    Stay,
+    Install,
+    Cancel,
+}
+
+impl App {
+    /// Open the wizard for an extracted archive.
+    pub(crate) fn fomod_opened(&mut self, ready: FomodReady) {
+        let Some(fomod) = &ready.extracted.fomod else { return };
+        let plugins = self
+            .session
+            .as_ref()
+            .map_or_else(Vec::new, |s| s.plugins().plugins().iter().map(|p| (p.name.clone(), p.enabled)).collect());
+        let wizard = Wizard::new(fomod.config.clone(), plugins);
+        self.info(format!("Choose the options of {}", ready.guess.name));
+        self.fomod = Some(Box::new(FomodWindow { ready, wizard, focus: None }));
+    }
+
+    pub(super) fn fomod_window(&mut self) {
+        let Some(window) = &mut self.fomod else { return };
+        let fomod = window.ready.extracted.fomod.as_ref();
+        let name = fomod.map(|f| f.config.name.as_str()).filter(|n| !n.is_empty());
+        let title = format!("Install {}", name.unwrap_or(&window.ready.guess.name));
+        let mut open = true;
+        let step = egui_glass::GlassWindow::new("fomod", title)
+            .size(820.0, 0.0)
+            .tall()
+            .show(&self.ctx, &mut open, |ui| window.ui(ui))
+            .unwrap_or(Step::Stay);
+        match (step, open) {
+            (Step::Install, _) => {
+                let Some(window) = self.fomod.take() else { return };
+                let plan = window.wizard.plan();
+                self.info(format!("Installing {}…", window.ready.guess.name));
+                self.jobs.place_fomod(window.ready, plan);
+            }
+            (Step::Cancel, _) | (Step::Stay, false) => {
+                // The extracted copy can be gigabytes: delete it off the UI thread.
+                if let Some(window) = self.fomod.take() {
+                    std::thread::spawn(move || drop(window));
+                }
+            }
+            (Step::Stay, true) => {}
+        }
+    }
+}
+
+impl FomodWindow {
+    fn ui(&mut self, ui: &mut Ui) -> Step {
+        let p = Palette::get(ui.ctx());
+        self.header(ui, &p);
+        if !self.wizard.requirements_met() {
+            ui.label(RichText::new("This installer's requirements are not met; it may not work.").color(p.warn));
+        }
+        let footer = 40.0;
+        let body = (ui.available_height() - footer).max(120.0);
+        ui.allocate_ui(vec2(ui.available_width(), body), |ui| {
+            // The full height even on a short page: the buttons stay where they were.
+            ui.set_min_height(body);
+            ui.columns(2, |cols| {
+                ScrollArea::vertical().id_salt("fomod_groups").show(&mut cols[0], |ui| self.page(ui, &p));
+                self.details(&mut cols[1], &p);
+            });
+        });
+        ui.separator();
+        ui.horizontal(|ui| {
+            let mut step = Step::Stay;
+            if ui.add(Button::new("Cancel").ghost()).clicked() {
+                step = Step::Cancel;
+            }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let ready = self.wizard.page_complete();
+                if self.wizard.has_next() {
+                    if ui.add_enabled(ready, Button::new("Next").primary()).clicked() {
+                        self.wizard.next();
+                        self.focus = None;
+                    }
+                } else if ui.add_enabled(ready, Button::new("Install").primary()).clicked() {
+                    step = Step::Install;
+                }
+                if ui.add_enabled(self.wizard.has_back(), Button::new("Back")).clicked() {
+                    self.wizard.back();
+                    self.focus = None;
+                }
+            });
+            step
+        })
+        .inner
+    }
+
+    fn header(&self, ui: &mut Ui, p: &Palette) {
+        let Some(fomod) = &self.ready.extracted.fomod else { return };
+        ui.horizontal(|ui| {
+            if let Some(path) = fomod.config.image.as_deref().and_then(|i| fomod.file(i)) {
+                ui.add(egui::Image::from_uri(uri(&path)).max_height(64.0).max_width(200.0));
+            }
+            ui.vertical(|ui| {
+                let info = fomod.info.as_ref();
+                let version = info.map(|i| i.version.as_str()).filter(|v| !v.is_empty());
+                let author = info.map(|i| i.author.as_str()).filter(|a| !a.is_empty());
+                let line = [version.map(|v| format!("v{v}")), author.map(|a| format!("by {a}"))];
+                let line: Vec<String> = line.into_iter().flatten().collect();
+                ui.label(RichText::new(line.join(" · ")).color(p.text2));
+                if let Some(step) = self.wizard.page() {
+                    ui.label(RichText::new(&self.wizard.config().steps[step].name).size(16.0).strong());
+                }
+            });
+        });
+    }
+
+    /// The groups of the current page.
+    fn page(&mut self, ui: &mut Ui, p: &Palette) {
+        let Some(step) = self.wizard.page() else {
+            ui.label(RichText::new("Nothing to choose: Install copies the installer's files.").color(p.text2));
+            return;
+        };
+        let groups = self.wizard.config().steps[step].groups.clone();
+        for (g, group) in groups.iter().enumerate() {
+            ui.horizontal(|ui| {
+                widgets::section_label(ui, &group.name);
+                let rule = match group.kind {
+                    GroupKind::ExactlyOne => "choose one",
+                    GroupKind::AtMostOne => "one or none",
+                    GroupKind::AtLeastOne => "at least one",
+                    GroupKind::All => "all included",
+                    GroupKind::Any => "",
+                };
+                ui.label(RichText::new(rule).size(11.0).color(p.text3));
+            });
+            let radio = matches!(group.kind, GroupKind::ExactlyOne | GroupKind::AtMostOne);
+            for (c, choice) in group.choices.iter().enumerate() {
+                let ty = self.wizard.choice_type(step, g, c);
+                let chosen = self.wizard.is_chosen(step, g, c);
+                let locked = ty == ChoiceType::NotUsable
+                    || group.kind == GroupKind::All
+                    || (chosen && ty == ChoiceType::Required);
+                let response = ui
+                    .horizontal(|ui| {
+                        let response = if radio {
+                            ui.add_enabled(!locked, egui::RadioButton::new(chosen, &choice.name))
+                        } else {
+                            let mut on = chosen;
+                            ui.add_enabled(!locked, egui::Checkbox::new(&mut on, &choice.name))
+                        };
+                        let badge = match ty {
+                            ChoiceType::Required => Some(("required", p.accent)),
+                            ChoiceType::Recommended => Some(("recommended", p.ok)),
+                            ChoiceType::CouldBeUsable => Some(("may not work", p.warn)),
+                            ChoiceType::NotUsable => Some(("not usable", p.text3)),
+                            ChoiceType::Optional => None,
+                        };
+                        if let Some((text, color)) = badge {
+                            widgets::badge(ui, text, color);
+                        }
+                        response
+                    })
+                    .inner;
+                if response.clicked() {
+                    self.wizard.toggle(step, g, c);
+                }
+                if response.hovered() || response.clicked() {
+                    self.focus = Some((g, c));
+                }
+            }
+            ui.add_space(6.0);
+        }
+    }
+
+    /// The focused option's picture and description.
+    fn details(&self, ui: &mut Ui, p: &Palette) {
+        let (Some(step), Some(fomod)) = (self.wizard.page(), &self.ready.extracted.fomod) else { return };
+        let groups = &self.wizard.config().steps[step].groups;
+        // Before any hover: the first chosen option, so the pane is not empty.
+        let focus = self.focus.or_else(|| {
+            groups.iter().enumerate().find_map(|(g, group)| {
+                (0..group.choices.len()).find(|&c| self.wizard.is_chosen(step, g, c)).map(|c| (g, c))
+            })
+        });
+        let Some(choice) = focus.and_then(|(g, c)| groups.get(g)?.choices.get(c)) else { return };
+        ScrollArea::vertical().id_salt("fomod_details").show(ui, |ui| {
+            ui.label(RichText::new(&choice.name).strong());
+            let text = if choice.description.is_empty() { "No description." } else { &choice.description };
+            ui.label(RichText::new(text).color(p.text2));
+            if let Some(path) = choice.image.as_deref().and_then(|i| fomod.file(i)) {
+                ui.add_space(6.0);
+                ui.add(egui::Image::from_uri(uri(&path)).max_width(ui.available_width()).max_height(240.0));
+            }
+        });
+    }
+}
+
+/// An image file as egui's file loader wants it: `file:///C:/…` on Windows (two slashes
+/// alone mean a network host there), `file:///home/…` elsewhere.
+fn uri(path: &std::path::Path) -> String {
+    let path = path.to_string_lossy().replace('\\', "/");
+    if path.starts_with('/') { format!("file://{path}") } else { format!("file:///{path}") }
+}

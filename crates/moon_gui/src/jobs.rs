@@ -28,6 +28,16 @@ pub(crate) enum Done {
     /// LOOT sorted the load order: the plugin names in their new order, or the error.
     Sorted(Result<Vec<String>, String>),
     Nexus(NexusLogin),
+    /// An archive with a FOMOD installer, extracted: the wizard decides what to install.
+    Fomod(Box<FomodReady>),
+}
+
+/// An extracted archive waiting for its installer's wizard.
+#[derive(Debug)]
+pub(crate) struct FomodReady {
+    pub extracted: moon_core::install::Extracted,
+    pub guess: moon_core::install::Guess,
+    pub replace: bool,
 }
 
 impl Done {
@@ -148,6 +158,7 @@ impl Jobs {
     }
 
     /// Install a mod from an archive: extraction can take minutes for large texture packs.
+    /// An archive with a FOMOD installer comes back extracted, for the wizard.
     pub(crate) fn install(
         &mut self,
         archive: PathBuf,
@@ -156,10 +167,26 @@ impl Jobs {
         replace: bool,
     ) {
         self.spawn("install", move || {
+            let fail = |e: moon_core::Error| format!("{}: {e}", archive.display());
+            match moon_core::install::extract(&archive, &mods_dir) {
+                Err(e) => Done::Installed(Err(fail(e))),
+                Ok(extracted) if extracted.fomod.is_some() => {
+                    Done::Fomod(Box::new(FomodReady { extracted, guess, replace }))
+                }
+                Ok(extracted) => Done::Installed(extracted.place(&guess, replace).map(|i| i.name).map_err(fail)),
+            }
+        });
+    }
+
+    /// Install the files a FOMOD wizard chose.
+    pub(crate) fn place_fomod(&mut self, ready: FomodReady, plan: Vec<moon_fomod::FileEntry>) {
+        self.spawn("install", move || {
+            let FomodReady { extracted, guess, replace } = ready;
             Done::Installed(
-                moon_core::install::install(&archive, &mods_dir, &guess, replace)
-                    .map(|installed| installed.name)
-                    .map_err(|e| format!("{}: {e}", archive.display())),
+                extracted
+                    .place_fomod(&plan, &guess, replace)
+                    .map(|i| i.name)
+                    .map_err(|e| format!("{}: {e}", guess.name)),
             )
         });
     }
@@ -200,6 +227,7 @@ impl Jobs {
     /// Open a profile: scanning every mod is the slow part (parallel inside).
     pub(crate) fn open(&mut self, instance: Instance, profile: String) {
         self.spawn("open", move || {
+            moon_core::install::clean_stale(&instance.mods_dir());
             Done::Opened(Session::open(instance, &profile).map(Box::new).map_err(|e| e.to_string()))
         });
     }

@@ -67,6 +67,8 @@ pub(crate) struct App {
     pub sorting: bool,
     /// The Nexus Mods account.
     pub nexus: nexus::Nexus,
+    /// The FOMOD wizard of an archive being installed.
+    pub fomod: Option<Box<crate::ui::fomod::FomodWindow>>,
     pub new_game: Option<NewGame>,
     pub show_settings: bool,
     /// The mod information window, when open.
@@ -130,6 +132,7 @@ impl App {
             status: None,
             sorting: false,
             nexus: nexus::Nexus::default(),
+            fomod: None,
             new_game: None,
             show_settings: false,
             executables: None,

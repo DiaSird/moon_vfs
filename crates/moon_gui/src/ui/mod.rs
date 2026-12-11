@@ -6,6 +6,7 @@ pub(crate) mod backups;
 pub(crate) mod dialogs;
 pub(crate) mod exe_icons;
 pub(crate) mod executables;
+pub(crate) mod fomod;
 pub(crate) mod grid;
 pub(crate) mod icons;
 mod menu;
@@ -49,6 +50,7 @@ impl App {
         self.executables_window();
         self.mod_info_window();
         self.dialog_window();
+        self.fomod_window();
     }
 
     fn grid(&mut self, ui: &mut Ui) {
