@@ -88,6 +88,26 @@ impl Steam {
     }
 }
 
+/// The Steam app installed at `game_dir`, found from the manifests of its library (the
+/// folder two levels up, `<library>/steamapps/common/<installdir>`): a game set up from a
+/// folder or an MO2 instance gets its app id without Steam being located.
+pub fn app_at(game_dir: &Path) -> Option<AppInstall> {
+    let install_dir = game_dir.file_name()?.to_str()?;
+    let common = game_dir.parent()?;
+    let steamapps = common.parent()?;
+    if !common.file_name()?.eq_ignore_ascii_case("common") {
+        return None;
+    }
+    let library = steamapps.parent()?;
+    fs::read_dir(steamapps).ok()?.filter_map(|e| e.ok()).find_map(|entry| {
+        let name = entry.file_name().into_string().ok()?;
+        let id = name.strip_prefix("appmanifest_")?.strip_suffix(".acf")?.parse().ok()?;
+        read_manifest(library, id).filter(|app| {
+            app.path.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.eq_ignore_ascii_case(install_dir))
+        })
+    })
+}
+
 /// Library folders from `libraryfolders.vdf`, always including `root` itself.
 fn read_libraries(root: &Path) -> Vec<PathBuf> {
     let mut libraries = vec![root.to_path_buf()];
@@ -121,6 +141,18 @@ fn read_manifest(library: &Path, app_id: u32) -> Option<AppInstall> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_the_app_of_a_game_folder() {
+        let lib = tempfile::tempdir().unwrap();
+        let apps = lib.path().join("steamapps");
+        fs::create_dir_all(apps.join("common/Game One")).unwrap();
+        fs::create_dir_all(apps.join("common/Other")).unwrap();
+        fs::write(apps.join("appmanifest_7.acf"), r#""AppState" { "name" "Other" "installdir" "Other" }"#).unwrap();
+        fs::write(apps.join("appmanifest_42.acf"), r#""AppState" { "name" "One" "installdir" "Game One" }"#).unwrap();
+        assert_eq!(app_at(&apps.join("common/game one")).map(|a| a.app_id), Some(42));
+        assert_eq!(app_at(lib.path()), None);
+    }
 
     #[test]
     fn finds_app_in_second_library() {

@@ -324,7 +324,9 @@ impl App {
         // copy is not hooked (no mods) and Steam warns of "custom arguments". MO2 sets it too.
         let app_id = Some(exe.steam_app_id.trim().to_owned())
             .filter(|id| !id.is_empty())
-            .or_else(|| session.instance.game.steam_ids.first().map(u32::to_string));
+            .or_else(|| session.instance.game.steam_ids.first().map(u32::to_string))
+            // Definitions guessed before the id was read from the library have none.
+            .or_else(|| moon_steam::app_at(&session.instance.config.game_dir).map(|a| a.app_id.to_string()));
         // Both, as Steam itself sets them for a game it starts.
         let env = app_id
             .map(|id| vec![("SteamAppId".into(), id.clone().into()), ("SteamGameId".into(), id.into())])

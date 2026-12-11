@@ -30,7 +30,8 @@ impl GameDef {
         Self {
             id: slug(name),
             name: name.to_owned(),
-            steam_ids: steam_app_id.into_iter().collect(),
+            // A game folder in a Steam library names its app: Steam needs the id at launch.
+            steam_ids: steam_app_id.or_else(|| moon_steam::app_at(game_dir).map(|a| a.app_id)).into_iter().collect(),
             data_dir: guess_data_dir(game_dir),
             mo2_names: vec![name.to_owned()],
             executables,
