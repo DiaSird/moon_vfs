@@ -7,14 +7,26 @@ use egui_glass::{Backdrop, Palette, chrome, palette};
 
 use super::App;
 
+/// Translations of the user, below the home: `<language>.json`.
+pub(crate) const LOCALES_DIR: &str = "locales";
+
 #[derive(Debug, Default)]
 pub(super) struct Applied {
     theme: Option<(String, u32)>,
     backdrop: Option<(Backdrop, bool)>,
+    language: Option<String>,
 }
 
 impl App {
     pub(super) fn apply_display(&mut self, frame: &eframe::Frame) {
+        if self.applied.language.as_deref() != Some(self.settings.language.as_str()) {
+            let lang = self.settings.language.clone();
+            let code = if lang == "system" { moon_i18n::system_language() } else { lang.clone() };
+            if let Err(e) = moon_i18n::load(&self.home.root().join(LOCALES_DIR), &code) {
+                self.error(e);
+            }
+            self.applied.language = Some(lang);
+        }
         // A zoom scales text, rows and buttons alike, so a layout made at 1.0 stays balanced.
         let scale = self.settings.ui_scale.clamp(0.75, 2.0);
         if self.ctx.zoom_factor() != scale {

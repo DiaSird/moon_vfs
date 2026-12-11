@@ -3,6 +3,7 @@
 
 use egui::Ui;
 use moon_grid::GridMode;
+use moon_i18n::t;
 
 use crate::{
     app::{Action, App},
@@ -12,14 +13,14 @@ use crate::{
 impl App {
     pub(super) fn menu_bar(&mut self, ui: &mut Ui) {
         egui::MenuBar::new().ui(ui, |ui| {
-            ui.menu_button("File", |ui| self.file_menu(ui));
-            ui.menu_button("View", |ui| self.view_menu(ui));
-            ui.menu_button("Tools", |ui| self.tools_menu(ui));
+            ui.menu_button(t("menu.file.title"), |ui| self.file_menu(ui));
+            ui.menu_button(t("menu.view.title"), |ui| self.view_menu(ui));
+            ui.menu_button(t("menu.tools.title"), |ui| self.tools_menu(ui));
             if self.session.is_some() {
-                ui.menu_button("Run", |ui| self.run_menu(ui));
+                ui.menu_button(t("menu.run.title"), |ui| self.run_menu(ui));
             }
-            ui.menu_button("Help", |ui| {
-                if ui.add(egui_glass::MenuItem::new("Project page")).clicked() {
+            ui.menu_button(t("menu.help.title"), |ui| {
+                if ui.add(egui_glass::MenuItem::new(t("menu.help.project_page"))).clicked() {
                     let _ = open::that_detached(env!("CARGO_PKG_REPOSITORY"));
                     ui.close();
                 }
@@ -36,77 +37,76 @@ impl App {
             }
         };
         if self.session.is_some() {
-            push(ui, "Change instance…", Action::CloseInstance);
+            push(ui, t("menu.file.change_instance"), Action::CloseInstance);
         }
-        push(ui, "Import MO2 instance…", Action::ImportMo2);
+        push(ui, t("menu.file.import_mo2"), Action::ImportMo2);
         if self.session.is_some() {
-            push(ui, "Export to MO2…", Action::ExportMo2);
+            push(ui, t("menu.file.export_mo2"), Action::ExportMo2);
         }
-        push(ui, "Import MO2 game plugins…", Action::ImportMo2Games);
+        push(ui, t("menu.file.import_mo2_games"), Action::ImportMo2Games);
         ui.separator();
-        if ui.add(egui_glass::MenuItem::new("Exit")).clicked() {
+        if ui.add(egui_glass::MenuItem::new(t("menu.file.exit"))).clicked() {
             self.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
     }
 
     fn view_menu(&mut self, ui: &mut Ui) {
         let view = &mut self.settings.view;
-        ui.radio_value(&mut view.mode, GridMode::Relative, "Relative order (MO2)");
-        ui.radio_value(&mut view.mode, GridMode::Absolute, "Absolute priorities");
+        ui.radio_value(&mut view.mode, GridMode::Relative, t("menu.view.relative"));
+        ui.radio_value(&mut view.mode, GridMode::Absolute, t("menu.view.absolute"));
         ui.separator();
-        if ui.add(egui_glass::MenuItem::new("Reset sort and filter")).clicked() {
+        if ui.add(egui_glass::MenuItem::new(t("menu.view.reset"))).clicked() {
             view.reset_order();
             ui.close();
         }
     }
 
     fn tools_menu(&mut self, ui: &mut Ui) {
-        if self.session.is_some() && ui.add(egui_glass::MenuItem::new("Refresh mods")).clicked() {
+        if self.session.is_some() && ui.add(egui_glass::MenuItem::new(t("menu.tools.refresh"))).clicked() {
             self.actions.push(Action::Rescan);
             ui.close();
         }
         if self.session.is_some() {
             use crate::ui::dialogs::{Dialog, Then};
             for (label, title, then) in [
-                ("Create empty mod…", "New mod", Then::NewMod(None)),
-                ("Create separator…", "New separator", Then::NewSeparator(None)),
+                (t("menu.tools.new_mod"), t("dialog.new_mod"), Then::NewMod(None)),
+                (t("menu.tools.new_separator"), t("dialog.new_separator"), Then::NewSeparator(None)),
             ] {
                 if ui.add(egui_glass::MenuItem::new(label)).clicked() {
                     self.dialog = Some(Dialog::Prompt { title, text: String::new(), then });
                     ui.close();
                 }
             }
-            if ui.add(egui_glass::MenuItem::new("Profiles…")).clicked() {
+            if ui.add(egui_glass::MenuItem::new(t("menu.tools.profiles"))).clicked() {
                 self.dialog = Some(Dialog::Profiles { selected: None });
                 ui.close();
             }
-            let hover = "Read the modlist.txt files of the profiles folder again (order, separators, \
-                         checks); profiles of the same name are replaced";
-            if ui.add(egui_glass::MenuItem::new("Import MO2 profiles")).on_hover_text(hover).clicked() {
+            let item = egui_glass::MenuItem::new(t("menu.tools.import_profiles"));
+            if ui.add(item).on_hover_text(t("menu.tools.import_profiles_hint")).clicked() {
                 self.actions.push(Action::ImportMo2Profiles);
                 ui.close();
             }
             ui.separator();
-            if ui.add(egui_glass::MenuItem::new("Paths…")).clicked() {
+            if ui.add(egui_glass::MenuItem::new(t("menu.tools.paths"))).clicked() {
                 self.actions.push(Action::OpenSettings(crate::ui::settings_window::tab::PATHS));
                 ui.close();
             }
-            if ui.add(egui_glass::MenuItem::new("Executables…")).clicked() {
+            if ui.add(egui_glass::MenuItem::new(t("menu.tools.executables"))).clicked() {
                 self.actions.push(Action::EditExecutables(self.run_index));
                 ui.close();
             }
             ui.separator();
         }
-        if ui.add(egui_glass::MenuItem::new("Add game…")).clicked() {
+        if ui.add(egui_glass::MenuItem::new(t("menu.tools.add_game"))).clicked() {
             self.new_game = Some(NewGame::start());
             ui.close();
         }
-        if ui.add(egui_glass::MenuItem::new("Detect Steam games")).clicked() {
+        if ui.add(egui_glass::MenuItem::new(t("menu.tools.detect_steam"))).clicked() {
             self.actions.push(Action::DetectSteam);
             ui.close();
         }
         ui.separator();
-        if ui.add(egui_glass::MenuItem::new("Settings…")).clicked() {
+        if ui.add(egui_glass::MenuItem::new(t("menu.tools.settings"))).clicked() {
             self.actions.push(Action::OpenSettings(crate::ui::settings_window::tab::GENERAL));
             ui.close();
         }
@@ -121,7 +121,7 @@ impl App {
             }
         }
         ui.separator();
-        if ui.add(egui_glass::MenuItem::new("Edit executables…")).clicked() {
+        if ui.add(egui_glass::MenuItem::new(t("menu.run.edit_executables"))).clicked() {
             self.actions.push(Action::EditExecutables(self.run_index));
             ui.close();
         }

@@ -45,6 +45,8 @@ pub(crate) struct GuiSettings {
     /// Draw our own title bar instead of the OS one. Takes a restart.
     pub custom_title_bar: bool,
     pub window_controls: WindowControls,
+    /// UI language: a file stem of `<home>/locales` or a built-in one, or `system`.
+    pub language: String,
     /// Size of everything (text, rows, buttons): 1.0 is the compact layout.
     pub ui_scale: f32,
     /// Multiplies the glass alpha (0 = clear, 1 = theme, 2 = twice as opaque).
@@ -72,6 +74,7 @@ impl Default for GuiSettings {
             window_controls: if cfg!(target_os = "macos") { WindowControls::Mac } else { WindowControls::Windows },
             glass_opacity: 1.0,
             ui_scale: UI_SCALES[1].1,
+            language: "system".into(),
             view: ViewState::new(),
             last_instance: None,
             side_tab: String::new(),

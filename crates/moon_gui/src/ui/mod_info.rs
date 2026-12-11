@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use egui::{Align2, FontId, RichText, ScrollArea, Sense, Ui, vec2};
 use egui_glass::{Button, MenuItem, Palette, widgets};
 use moon_core::{ModId, ModMeta, Session, session::FileConflicts};
+use moon_i18n::t;
 
 use crate::app::{Action, App, Manage};
 
@@ -231,8 +232,8 @@ fn path_menu(
                 ui.close();
             }
         };
-        item(ui, "Open", Clicked::Manage(Manage::OpenPath(mine.to_path_buf())));
-        item(ui, "Reveal in file manager", Clicked::Manage(Manage::Reveal(mine.to_path_buf())));
+        item(ui, t("tree.open"), Clicked::Manage(Manage::OpenPath(mine.to_path_buf())));
+        item(ui, t("tree.reveal"), Clicked::Manage(Manage::Reveal(mine.to_path_buf())));
         if let Some((other, path)) = theirs {
             ui.separator();
             let name = name_of(session, *other);
@@ -243,7 +244,7 @@ fn path_menu(
             }
         }
         ui.separator();
-        if ui.add(MenuItem::new("Copy path")).clicked() {
+        if ui.add(MenuItem::new(t("tree.copy_path"))).clicked() {
             ui.ctx().copy_text(mine.display().to_string());
             ui.close();
         }

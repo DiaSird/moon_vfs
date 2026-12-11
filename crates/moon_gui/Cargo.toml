@@ -29,6 +29,7 @@ moon_archive.workspace = true
 moon_core.workspace = true
 moon_deploy.workspace = true
 moon_grid.workspace = true
+moon_i18n.workspace = true
 moon_overlay.workspace = true
 moon_plugin.workspace = true
 moon_steam.workspace = true

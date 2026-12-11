@@ -1,0 +1,17 @@
+[package]
+name = "moon_i18n"
+description = "UI translations from JSON files with nested keys, falling back to English"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustc-hash.workspace = true
+serde_json.workspace = true
+sys-locale.workspace = true
+
+[lints]
+workspace = true

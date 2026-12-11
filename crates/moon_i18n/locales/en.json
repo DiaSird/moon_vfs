@@ -1,0 +1,63 @@
+{
+  "_note": "English texts: the fallback for every language. Keys group by screen; copy this file to <home>/locales/<language>.json to translate.",
+  "menu": {
+    "file": {
+      "title": "File",
+      "change_instance": "Change instance…",
+      "import_mo2": "Import MO2 instance…",
+      "export_mo2": "Export to MO2…",
+      "import_mo2_games": "Import MO2 game plugins…",
+      "exit": "Exit"
+    },
+    "view": {
+      "title": "View",
+      "relative": "Relative order (MO2)",
+      "absolute": "Absolute priorities",
+      "reset": "Reset sort and filter"
+    },
+    "tools": {
+      "title": "Tools",
+      "refresh": "Refresh mods",
+      "new_mod": "Create empty mod…",
+      "new_separator": "Create separator…",
+      "profiles": "Profiles…",
+      "import_profiles": "Import MO2 profiles",
+      "import_profiles_hint": "Read the modlist.txt files of the profiles folder again (order, separators, checks); profiles of the same name are replaced",
+      "paths": "Paths…",
+      "executables": "Executables…",
+      "add_game": "Add game…",
+      "detect_steam": "Detect Steam games",
+      "settings": "Settings…"
+    },
+    "run": {
+      "title": "Run",
+      "edit_executables": "Edit executables…"
+    },
+    "help": {
+      "title": "Help",
+      "project_page": "Project page"
+    }
+  },
+  "dialog": {
+    "new_mod": "New mod",
+    "new_separator": "New separator"
+  },
+  "settings": {
+    "language": "Language",
+    "language_system": "System",
+    "size": "Size"
+  },
+  "tree": {
+    "open": "Open",
+    "open_folder": "Open folder",
+    "reveal": "Reveal in file manager",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "expand_below": "Expand all below",
+    "collapse_below": "Collapse all below",
+    "expand_all": "Expand all",
+    "collapse_all": "Collapse all",
+    "select_origin": "Select origin mod",
+    "copy_path": "Copy path"
+  }
+}

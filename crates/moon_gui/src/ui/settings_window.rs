@@ -35,6 +35,7 @@ impl App {
         if self.theme_names.is_empty() {
             self.theme_names = PRESETS.iter().map(|s| (*s).to_owned()).collect();
             self.theme_names.extend(palette::user_themes(&self.home.themes_dir()));
+            self.language_names = moon_i18n::languages(&self.home.root().join(crate::app::LOCALES_DIR));
         }
         let before = self.settings.clone();
         let mut open = true;
@@ -46,7 +47,7 @@ impl App {
             widgets::segmented(ui, "settings_tab", &mut self.settings_tab, &tab::TITLES, false);
             ui.add_space(8.0);
             match self.settings_tab {
-                tab::GENERAL => general(ui, &mut self.settings),
+                tab::GENERAL => general(ui, &mut self.settings, &self.language_names),
                 tab::THEME => look(ui, &mut self.settings, &self.theme_names),
                 tab::PATHS => apply_paths = self.paths_tab(ui),
                 tab::WORKAROUNDS => launch(ui, &mut self.settings),
@@ -126,7 +127,7 @@ fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &[String]) {
     });
     ui.add(Slider::new(&mut s.glass_opacity, 0.0..=2.0).text("Glass opacity"));
     ui.horizontal(|ui| {
-        ui.label("Size");
+        ui.label(moon_i18n::t("settings.size"));
         let titles = crate::settings::UI_SCALES.map(|(name, _)| name);
         let mut at = crate::settings::UI_SCALES.iter().position(|(_, v)| (*v - s.ui_scale).abs() < 0.01).unwrap_or(1);
         if widgets::segmented(ui, "ui_scale", &mut at, &titles, false).changed() {
@@ -135,8 +136,23 @@ fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &[String]) {
     });
 }
 
-fn general(ui: &mut Ui, s: &mut GuiSettings) {
+fn general(ui: &mut Ui, s: &mut GuiSettings, languages: &[String]) {
     let p = Palette::get(ui.ctx());
+    widgets::section_label(ui, "LANGUAGE");
+    let shown = if s.language == "system" { moon_i18n::t("settings.language_system") } else { s.language.as_str() };
+    ComboBox::from_label(moon_i18n::t("settings.language")).selected_text(shown).show_ui(ui, |ui| {
+        ui.selectable_value(&mut s.language, "system".to_owned(), moon_i18n::t("settings.language_system"));
+        for lang in languages {
+            ui.selectable_value(&mut s.language, lang.clone(), lang.as_str());
+        }
+    });
+    ui.label(
+        RichText::new(
+            "More languages: copy locales/en.json of the source to <home>/locales/<code>.json and translate it.",
+        )
+        .size(11.5)
+        .color(p.text3),
+    );
     widgets::section_label(ui, "WINDOW");
     ui.add(Switch::new(&mut s.transparent, "Transparent window"));
     ui.add(Switch::new(&mut s.custom_title_bar, "Custom title bar"));

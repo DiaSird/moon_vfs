@@ -12,6 +12,7 @@ use std::path::PathBuf;
 use egui::{Align, Layout, RichText, ScrollArea, Sense, Ui, UiBuilder, vec2};
 use egui_glass::{Button, Palette, Switch};
 use moon_core::Session;
+use moon_i18n::t;
 use moon_plugin::{Panel, PanelCtx, Request};
 use rustc_hash::FxHashSet;
 
@@ -55,10 +56,10 @@ fn menu_item(ui: &mut Ui, label: &str) -> bool {
 
 /// The whole-tree entries every row's menu has (tree views fold from anywhere).
 fn tree_menu(ui: &mut Ui, fold: &mut Option<Fold>) {
-    if menu_item(ui, "Expand all") {
+    if menu_item(ui, t("tree.expand_all")) {
         *fold = Some(Fold::ExpandAll);
     }
-    if menu_item(ui, "Collapse all") {
+    if menu_item(ui, t("tree.collapse_all")) {
         *fold = Some(Fold::CollapseAll);
     }
 }
@@ -126,23 +127,23 @@ impl DataPanel {
                 let path = Self::source_of(session, it.winner, &rel.join("/"));
                 let mut fold = None;
                 response.context_menu(|ui| {
-                    let label = if open { "Collapse" } else { "Expand" };
+                    let label = if open { t("tree.collapse") } else { t("tree.expand") };
                     if menu_item(ui, label) {
                         fold = Some(Fold::Toggle);
                     }
-                    if menu_item(ui, "Expand all below") {
+                    if menu_item(ui, t("tree.expand_below")) {
                         fold = Some(Fold::ExpandBelow);
                     }
-                    if menu_item(ui, "Collapse all below") {
+                    if menu_item(ui, t("tree.collapse_below")) {
                         fold = Some(Fold::CollapseBelow);
                     }
                     ui.separator();
                     tree_menu(ui, &mut fold);
                     ui.separator();
-                    if menu_item(ui, "Open folder") {
+                    if menu_item(ui, t("tree.open_folder")) {
                         ctx.requests.push(Request::OpenPath(path.clone()));
                     }
-                    if menu_item(ui, "Reveal in file manager") {
+                    if menu_item(ui, t("tree.reveal")) {
                         ctx.requests.push(Request::Reveal(path));
                     }
                 });
@@ -179,14 +180,14 @@ impl DataPanel {
                 let origin = session.mod_of_layer(it.winner);
                 let mut fold = None;
                 response.context_menu(|ui| {
-                    if menu_item(ui, "Open") {
+                    if menu_item(ui, t("tree.open")) {
                         ctx.requests.push(Request::OpenPath(path.clone()));
                     }
-                    if menu_item(ui, "Reveal in file manager") {
+                    if menu_item(ui, t("tree.reveal")) {
                         ctx.requests.push(Request::Reveal(path.clone()));
                     }
                     if let Some(origin) = origin
-                        && menu_item(ui, "Select origin mod")
+                        && menu_item(ui, t("tree.select_origin"))
                     {
                         ctx.requests.push(Request::Select(origin));
                     }

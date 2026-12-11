@@ -56,3 +56,39 @@ fn main() -> eframe::Result {
         Box::new(move |cc| Ok(Box::new(app::App::new(cc, home, settings, startup, load_error)))),
     )
 }
+
+#[cfg(test)]
+mod tests {
+    /// Every literal key passed to `t`/`tf` exists in the English file: a typo would show the
+    /// key itself in the UI.
+    #[test]
+    fn translation_keys_exist_in_english() {
+        let english = moon_i18n::Catalog::parse(moon_i18n::ENGLISH_JSON).unwrap();
+        let mut missing = Vec::new();
+        let mut stack = vec![std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/src"))];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    stack.push(path);
+                    continue;
+                }
+                let text = std::fs::read_to_string(&path).unwrap();
+                for needle in ["t(\"", "tf(\""] {
+                    for (at, _) in text.match_indices(needle) {
+                        // A call of `t`/`tf`, not of `get(` or `list(`.
+                        if text[..at].chars().last().is_some_and(|c| c.is_alphanumeric() || c == '_') {
+                            continue;
+                        }
+                        let rest = &text[at + needle.len()..];
+                        let key = &rest[..rest.find('"').unwrap_or(0)];
+                        if key.contains('.') && !key.contains(' ') && english.get(key).is_none() {
+                            missing.push(format!("{}: {key}", path.display()));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(missing.is_empty(), "keys missing from en.json: {missing:#?}");
+    }
+}
