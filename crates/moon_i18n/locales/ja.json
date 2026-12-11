@@ -11,11 +11,12 @@
       "visit_nexus": "Nexusにアクセス"
     },
     "view": {
-      "title": "表示",
-      "relative": "相対順 (MO2)",
       "absolute": "絶対優先度",
+      "log": "ログ",
+      "refresh": "表示内容を更新",
+      "relative": "相対順 (MO2)",
       "reset": "並び替えとフィルタを戻す",
-      "refresh": "表示内容を更新"
+      "title": "表示"
     },
     "tools": {
       "title": "ツール",
@@ -504,5 +505,11 @@
     "game": "<ゲーム>",
     "none": "ゲームのデータと有効な Mod に .bsa / .ba2 アーカイブなし。",
     "tab": "アーカイブ"
+  },
+  "log": {
+    "clear": "消去",
+    "copy": "すべてコピー",
+    "empty": "まだメッセージなし。",
+    "title": "ログ"
   }
 }

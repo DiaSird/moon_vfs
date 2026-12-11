@@ -73,6 +73,8 @@ pub(crate) struct App {
     pub nexus: nexus::Nexus,
     /// `nxm://` downloads.
     pub downloads: downloads::Downloads,
+    /// Every status message of this run (View → Log).
+    pub log: crate::ui::log_window::Log,
     /// The program started by Run, while it runs: its title and handle (for Stop).
     pub running: Option<(String, std::sync::Arc<crate::jobs::Launched>)>,
     /// The FOMOD wizard of an archive being installed.
@@ -145,6 +147,7 @@ impl App {
             sorting: false,
             nexus: nexus::Nexus::default(),
             downloads: downloads::Downloads::default(),
+            log: crate::ui::log_window::Log::default(),
             fomod: None,
             install_near: None,
             tool: None,
@@ -191,6 +194,7 @@ impl App {
     /// Show a message in the status bar. Not a toast: scans and installs report often, and
     /// cards popping over the list for each would get in the way.
     pub(crate) fn notify(&mut self, level: ToastLevel, text: String) {
+        self.log.push(level, &text);
         self.status = Some(Status { text, level, at: Instant::now() });
     }
 

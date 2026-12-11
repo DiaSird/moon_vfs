@@ -19,7 +19,7 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [x] Tools: profiles, executables, settings
 - [~] Tools › Tool plugins (INI editor; no third-party loading yet)
 - [ ] View: menu bar, tool bar, status bar toggles; icon sizes; icons/text/both
-- [ ] View › Log (log dock)
+- [x] View › Log
 - [x] Run: the executables
 - [x] Help: project page
 
@@ -114,7 +114,7 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 
 ### Status bar and log
 - [x] Status line
-- [ ] Log dock with levels
+- [x] Log window (View → Log): every message of the run, copy, clear
 
 ## Dialogs
 

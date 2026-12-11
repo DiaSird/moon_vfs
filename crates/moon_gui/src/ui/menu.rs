@@ -91,6 +91,8 @@ impl App {
             view.reset_order();
             ui.close();
         }
+        ui.separator();
+        ui.checkbox(&mut self.log.open, t(k::menu::view::LOG));
     }
 
     fn tools_menu(&mut self, ui: &mut Ui) {

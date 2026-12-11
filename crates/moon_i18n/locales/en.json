@@ -12,11 +12,12 @@
       "visit_nexus": "Visit Nexus"
     },
     "view": {
-      "title": "View",
-      "relative": "Relative order (MO2)",
       "absolute": "Absolute priorities",
+      "log": "Log",
+      "refresh": "Refresh",
+      "relative": "Relative order (MO2)",
       "reset": "Reset sort and filter",
-      "refresh": "Refresh"
+      "title": "View"
     },
     "tools": {
       "title": "Tools",
@@ -505,5 +506,11 @@
     "game": "<game>",
     "none": "No .bsa or .ba2 archives in the game's data or the enabled mods.",
     "tab": "Archives"
+  },
+  "log": {
+    "clear": "Clear",
+    "copy": "Copy all",
+    "empty": "No messages yet.",
+    "title": "Log"
   }
 }
