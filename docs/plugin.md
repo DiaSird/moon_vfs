@@ -71,6 +71,9 @@ return {
 A plugin that fails to load (syntax error, wrong table) is listed in Settings › Plugins
 with its error and stays off; the rest of moon_vfs is not affected.
 
+Working examples are in `examples/plugins/` (a tool with settings, launch arguments, a pak
+installer): copy a folder into `<home>/plugins/`, then turn it on in Settings › Plugins.
+
 ## Kinds
 
 ### Installer (phase 1)
@@ -92,14 +95,22 @@ installer = {
 }
 ```
 
-`tree` is a view of the archive's entries (nothing is extracted while the plugin runs):
-- `tree:entries()`, `tree:find(path)`, `tree:glob(pattern)`
+`tree` is the archive's files as paths (`/` between folders, letter case ignored). The
+plugin moves, renames and drops paths; the files themselves do not move while it runs:
+- `tree:files()`, `tree:entries()` (folders, then files), `tree:find(path)` (entry or nil),
+  `tree:glob(pattern)` (files; `*`, `?`, `**`, `**/` also matches no folder)
+- `tree:merge(dir)` (move a folder's content up into its parent), `tree:move(from, to)`,
+  `tree:remove(path)`
 - an entry: `name()`, `path()`, `is_dir()`, `parent()`, `children()`, `move_to(path)`,
-  `remove()`, `rename(name)`
-- `tree:merge(dir)` (move a folder's content up), `tree:mkdir(path)`
+  `rename(name)`, `remove()`
 
-The returned tree becomes the list of moves applied after extraction, the same way the
-FOMOD installer and the placement rules work now.
+A path that leaves the mod (`..`, a drive, an absolute path) is an error. `supported(tree,
+ctx)` is optional (absent: every archive). `install` returning `nil` cancels the install; an
+installer that fails is skipped and the next one, or the built-in install, gets the archive.
+With a FOMOD installer in the archive only installers of priority above 100 are asked.
+
+What the returned tree holds becomes the list of moves applied to the extracted archive,
+the same way the FOMOD installer's plan is; the placement rules are not applied after it.
 
 ### Tool (phase 1)
 

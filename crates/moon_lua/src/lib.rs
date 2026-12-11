@@ -10,6 +10,7 @@ mod host;
 mod manifest;
 mod sandbox;
 pub mod snapshot;
+mod tree;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -56,6 +57,17 @@ pub enum Message {
     Loaded,
     /// A call ended with effects or an error.
     Done(Outcome),
+}
+
+/// What the installer plugins made of an archive.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InstallPlan {
+    /// No installer took it: install it the built-in way.
+    Builtin,
+    /// Installer `plugin` took it and the user cancelled.
+    Cancel { plugin: String },
+    /// Installer `plugin` took it: `(archive path, path in the mod)` of each file to install.
+    Moves { plugin: String, moves: Vec<(String, String)> },
 }
 
 /// The GUI's handle on the plugin thread. Cloned into job threads (`before_run` is asked
@@ -122,6 +134,17 @@ impl Host {
         }
         answer.recv().unwrap_or(Some(run))
     }
+
+    /// Ask the installer plugins about an archive of `files` (paths with `/`); blocks until
+    /// they have. `fomod`: the archive has a FOMOD installer. Without a plugin thread the
+    /// archive is installed the built-in way.
+    pub fn install(&self, files: Vec<String>, fomod: bool, snap: Snapshot) -> InstallPlan {
+        let (reply, answer) = crossbeam_channel::bounded(1);
+        if self.jobs.send(Job::Install { files, fomod, snap: Box::new(snap), reply }).is_err() {
+            return InstallPlan::Builtin;
+        }
+        answer.recv().unwrap_or(InstallPlan::Builtin)
+    }
 }
 
 #[cfg(test)]
@@ -177,5 +200,61 @@ mod tests {
         host.event(Event::Installed { name: "M".into() }, snap);
         let Message::Done(outcome) = rx.recv_timeout(Duration::from_secs(5)).unwrap() else { panic!() };
         assert_eq!(outcome.effects, [Effect::Log(Level::Info, "installed M".into())]);
+    }
+
+    #[test]
+    fn installers_go_by_priority_and_a_failing_one_is_skipped() {
+        let tmp = tempfile::tempdir().unwrap();
+        write(tmp.path(), "broken", "return { installer = { priority = 90, install = function() error('x') end } }");
+        write(
+            tmp.path(),
+            "paks",
+            r#"return { installer = {
+                priority = 60,
+                supported = function(tree) return #tree:glob("**/*.pak") > 0 end,
+                install = function(tree)
+                    for _, pak in ipairs(tree:glob("**/*.pak")) do pak:move_to("paks/" .. pak:name()) end
+                    return tree
+                end,
+            } }"#,
+        );
+        write(tmp.path(), "cancel", "return { installer = { priority = 10, install = function() return nil end } }");
+        let (tx, rx) = crossbeam_channel::unbounded();
+        let enabled = ["broken", "paks", "cancel"].map(str::to_owned).into();
+        let host = Host::start(tmp.path().to_path_buf(), enabled, BTreeMap::new(), move |m| {
+            let _ = tx.send(m);
+        });
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), Message::Loaded);
+
+        let plan = host.install(vec!["W/a.pak".into()], false, Snapshot::default());
+        let moves = vec![("W/a.pak".to_owned(), "paks/a.pak".to_owned())];
+        assert_eq!(plan, InstallPlan::Moves { plugin: "paks".into(), moves });
+        let plan = host.install(vec!["a.esp".into()], false, Snapshot::default());
+        assert_eq!(plan, InstallPlan::Cancel { plugin: "cancel".into() });
+        assert_eq!(host.install(vec!["a.pak".into()], true, Snapshot::default()), InstallPlan::Builtin);
+    }
+
+    #[test]
+    fn the_example_plugins_load() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/plugins");
+        let enabled: BTreeSet<String> = host::folders(&dir).into_iter().map(|(f, _)| f).collect();
+        assert!(enabled.len() >= 3);
+        let (tx, rx) = crossbeam_channel::unbounded();
+        let host = Host::start(dir, enabled, BTreeMap::new(), move |m| {
+            let _ = tx.send(m);
+        });
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), Message::Loaded);
+        for plugin in host.plugins() {
+            assert!(plugin.error.is_none() && plugin.info.is_some(), "{}: {:?}", plugin.folder, plugin.error);
+        }
+        let files = vec!["Mod/a.pak".to_owned(), "Mod/readme.txt".to_owned()];
+        let InstallPlan::Moves { moves, .. } = host.install(files, false, Snapshot::default()) else { panic!() };
+        assert_eq!(moves, [("Mod/a.pak".to_owned(), "pak_mods/a.pak".to_owned())]);
+        let _ = rx.recv_timeout(Duration::from_secs(5)); // pak_installer's log line
+        host.run_tool("hello_tool".into(), Snapshot::default());
+        let Message::Done(outcome) = rx.recv_timeout(Duration::from_secs(5)).unwrap() else { panic!() };
+        assert!(matches!(&outcome.effects[..], [Effect::Notify(t)] if t.starts_with("Hello! ")), "{outcome:?}");
+        let run = host.before_run(Run::default(), Snapshot::default()).unwrap();
+        assert!(run.args.is_empty(), "empty arguments change nothing");
     }
 }

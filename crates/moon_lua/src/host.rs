@@ -12,11 +12,12 @@ use crossbeam_channel::{Receiver, Sender};
 use mlua::{Function, Lua, Table, Value as LuaValue};
 
 use crate::{
-    Message, Outcome, Plugin,
+    InstallPlan, Message, Outcome, Plugin,
     ctx::{self, Effects},
     manifest::{Info, Values},
     sandbox,
     snapshot::{Run, Snapshot},
+    tree::{self, Tree},
 };
 
 /// The extra arguments of an event, after `ctx`.
@@ -47,6 +48,7 @@ pub(crate) enum Job {
     Tool { id: String, snap: Box<Snapshot> },
     Event { event: Event, snap: Box<Snapshot> },
     BeforeRun { run: Run, snap: Box<Snapshot>, reply: Sender<Option<Run>> },
+    Install { files: Vec<String>, fomod: bool, snap: Box<Snapshot>, reply: Sender<InstallPlan> },
 }
 
 /// A plugin that is on and loaded.
@@ -85,6 +87,9 @@ pub(crate) fn run(
             Job::Event { event, snap } => state.event(&event, &snap),
             Job::BeforeRun { run, snap, reply } => {
                 let _ = reply.send(state.before_run(run, &snap));
+            }
+            Job::Install { files, fomod, snap, reply } => {
+                let _ = reply.send(state.install(&files, fomod, &snap));
             }
         }
     }
@@ -179,12 +184,48 @@ impl State {
     }
 }
 
+impl State {
+    /// Ask the installers, highest priority first, until one takes the archive. With a FOMOD
+    /// installer in the archive only those above the built-in one (priority 100) are asked.
+    /// A failing installer is skipped: the next one, or the built-in install, gets it.
+    fn install(&self, files: &[String], fomod: bool, snap: &Snapshot) -> InstallPlan {
+        let mut order: Vec<(usize, i64)> = self
+            .for_game(snap)
+            .filter_map(|at| Some((at, self.loaded[at].info.installer?)))
+            .filter(|&(_, priority)| !fomod || priority > 100)
+            .collect();
+        order.sort_by_key(|&(_, priority)| std::cmp::Reverse(priority));
+        for (at, _) in order {
+            let plan = self.call(at, snap, |lua, ctx| {
+                let installer: Table = self.loaded[at].table.get("installer")?;
+                let tree = Tree::new(files);
+                let supported = match installer.get::<Option<Function>>("supported")? {
+                    Some(f) => f.call::<bool>((tree::userdata(lua, &tree)?, ctx.clone()))?,
+                    None => true,
+                };
+                if !supported {
+                    return Ok(None);
+                }
+                let value = installer.get::<Function>("install")?.call((tree::userdata(lua, &tree)?, ctx))?;
+                tree::returned(&value).map(Some)
+            });
+            let plugin = self.loaded[at].info.id.clone();
+            match plan {
+                Some(Some(Some(moves))) => return InstallPlan::Moves { plugin, moves },
+                Some(Some(None)) => return InstallPlan::Cancel { plugin },
+                Some(None) | None => {}
+            }
+        }
+        InstallPlan::Builtin
+    }
+}
+
 fn handler(table: &Table, name: &str) -> Option<Function> {
     table.get::<Option<Table>>("on").ok()??.get::<Option<Function>>(name).ok()?
 }
 
 /// The plugin folders (those with an `init.lua`), by name.
-fn folders(dir: &Path) -> Vec<(String, PathBuf)> {
+pub(crate) fn folders(dir: &Path) -> Vec<(String, PathBuf)> {
     let mut out: Vec<(String, PathBuf)> = std::fs::read_dir(dir)
         .into_iter()
         .flatten()

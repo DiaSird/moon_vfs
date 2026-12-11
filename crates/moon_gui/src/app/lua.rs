@@ -125,7 +125,7 @@ impl App {
     }
 
     /// The plugin thread and a snapshot for a launch's `before_run`, when a plugin is loaded.
-    pub(super) fn lua_for_launch(&self) -> Option<(Host, Snapshot)> {
+    pub(super) fn lua_call(&self) -> Option<(Host, Snapshot)> {
         let (lua, session) = (self.lua.as_ref()?, self.session.as_ref()?);
         lua.plugins.iter().any(|p| p.info.is_some()).then(|| (lua.host.clone(), snapshot_of(session)))
     }

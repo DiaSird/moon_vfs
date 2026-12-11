@@ -10,6 +10,7 @@ use std::{
 };
 
 use moon_core::install::{Extracted, Guess, OnExisting, layout::PlaceRule};
+use moon_lua::InstallPlan;
 
 use super::{Done, Jobs};
 
@@ -52,6 +53,7 @@ impl Jobs {
         guess: Guess,
         on: OnExisting,
         layout: InstallLayout,
+        lua: Option<(moon_lua::Host, moon_lua::Snapshot)>,
     ) {
         let extracting = Arc::clone(&self.extracting);
         self.spawn("install", move || {
@@ -65,21 +67,31 @@ impl Jobs {
                 let before = seen.swap(done, Ordering::Relaxed);
                 extracting[0].fetch_add(done.saturating_sub(before), Ordering::Relaxed);
             };
-            match moon_core::install::extract_with(&archive, &mods_dir, &progress) {
-                Err(e) => Done::Installed(Err(fail(e))),
-                Ok(extracted) if extracted.fomod.is_some() => {
-                    Done::Fomod(Box::new(FomodReady { extracted, guess, on }))
-                }
-                Ok(extracted) => {
-                    let exts =
-                        if layout.ask { extracted.unplaced(&layout.rules, &layout.data_dir) } else { Vec::new() };
-                    if exts.is_empty() {
-                        let placed = extracted.place_with(&guess, on, &layout.rules, &layout.data_dir);
-                        Done::Installed(placed.map_err(fail))
-                    } else {
-                        Done::AskPlace(Box::new(PlaceAsk { extracted, guess, on, layout, exts }))
+            let extracted = match moon_core::install::extract_with(&archive, &mods_dir, &progress) {
+                Ok(extracted) => extracted,
+                Err(e) => return Done::Installed(Err(fail(e))),
+            };
+            // Installer plugins come first: they are there for layouts the built-in install
+            // gets wrong.
+            if let Some((host, snap)) = lua {
+                match host.install(extracted.files(), extracted.fomod.is_some(), snap) {
+                    InstallPlan::Builtin => {}
+                    InstallPlan::Cancel { plugin } => {
+                        return Done::Installed(Err(format!("{}: cancelled by plugin {plugin}", guess.name)));
+                    }
+                    InstallPlan::Moves { moves, .. } => {
+                        return Done::Installed(extracted.place_moves(&moves, &guess, on).map_err(fail));
                     }
                 }
+            }
+            if extracted.fomod.is_some() {
+                return Done::Fomod(Box::new(FomodReady { extracted, guess, on }));
+            }
+            let exts = if layout.ask { extracted.unplaced(&layout.rules, &layout.data_dir) } else { Vec::new() };
+            if exts.is_empty() {
+                Done::Installed(extracted.place_with(&guess, on, &layout.rules, &layout.data_dir).map_err(fail))
+            } else {
+                Done::AskPlace(Box::new(PlaceAsk { extracted, guess, on, layout, exts }))
             }
         });
     }

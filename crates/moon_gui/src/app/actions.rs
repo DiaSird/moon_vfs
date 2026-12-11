@@ -204,7 +204,8 @@ impl App {
                     };
                     let mods_dir = instance.mods_dir();
                     self.info(format!("Installing {}…", guess.name));
-                    self.jobs.install(archive, mods_dir, guess, on, layout);
+                    let lua = self.lua_call();
+                    self.jobs.install(archive, mods_dir, guess, on, layout, lua);
                 }
             }
             Action::SaveSettings => {
@@ -408,7 +409,7 @@ impl App {
             load_order: session.load_order_files(),
             file_times: session.file_time_order(),
             tuning: (exe.cpu_affinity, exe.priority.map(priority)),
-            lua: self.lua_for_launch(),
+            lua: self.lua_call(),
         };
         self.info(format!("Starting {}…", launch.title));
         let launched = std::sync::Arc::new(crate::jobs::Launched::default());

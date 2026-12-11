@@ -1,0 +1,28 @@
+-- Adds arguments to every launch, and reports how the program ended.
+return {
+  id = "launch_args",
+  name = "Launch arguments",
+  version = "1.0.0",
+  author = "moon_vfs",
+  description = "Adds the arguments below to every program run from moon_vfs. Leave empty to change nothing.",
+
+  settings = {
+    { id = "args", kind = "text", label = "Arguments (space separated)", default = "" },
+    { id = "cancel", kind = "bool", label = "Cancel every launch (to try before_run)", default = false },
+  },
+
+  on = {
+    before_run = function(ctx, run)
+      if ctx.settings.cancel then
+        ctx.ui.notify("launch_args: launch cancelled")
+        return false
+      end
+      for arg in ctx.settings.args:gmatch("%S+") do
+        run.args[#run.args + 1] = arg
+      end
+    end,
+    after_run = function(ctx, run, exit_code)
+      ctx.log.info(("%s ended with %s"):format(run.program, tostring(exit_code)))
+    end,
+  },
+}
