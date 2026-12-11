@@ -46,6 +46,8 @@ pub(super) enum Next {
     Stay,
     /// Go on with a game at this directory: (definition, is it a known game unchanged).
     Configure(Box<GameDef>, PathBuf, bool),
+    /// Use every one of these MO2 instances as it is (a whole MO2 setup moving over).
+    Mo2All(Vec<moon_core::mo2::instances::FoundInstance>),
     /// Show a message on the current step.
     Error(String),
     /// Import the MO2 instance in this folder.
@@ -184,6 +186,19 @@ impl App {
                 wizard.error = None;
             }
             Next::Error(e) => wizard.error = Some(e),
+            Next::Mo2All(found) => {
+                let mut failed = Vec::new();
+                let mut added = 0;
+                for f in &found {
+                    let existed = self.instances.contains(&f.name);
+                    match self.open_mo2(&f.dir, &f.name) {
+                        Ok(_) => added += usize::from(!existed),
+                        Err(e) => failed.push(format!("{}: {e}", f.name)),
+                    }
+                }
+                wizard.error = (!failed.is_empty()).then(|| failed.join("\n"));
+                self.info(format!("Imported {added} MO2 instances; click one to open it"));
+            }
             Next::Mo2Dir(dir) => match mo2_dir_step(&self.games, dir) {
                 Ok(step) => (wizard.step, wizard.error) = (step, None),
                 Err(e) => wizard.error = Some(e),

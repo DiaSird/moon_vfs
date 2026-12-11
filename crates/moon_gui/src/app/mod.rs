@@ -6,6 +6,7 @@
 //! saved and re-resolved.
 
 mod actions;
+mod collapsed;
 mod display;
 pub(crate) use self::display::LOCALES_DIR;
 mod manage;

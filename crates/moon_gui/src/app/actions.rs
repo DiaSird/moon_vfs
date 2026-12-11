@@ -121,7 +121,10 @@ impl App {
                 let enabled = !m.get(clicked).is_some_and(|e| e.enabled);
                 m.set_enabled(&ids, enabled);
             }),
-            Action::ToggleCollapsed(id) => self.settings.view.toggle_collapsed(id),
+            Action::ToggleCollapsed(id) => {
+                self.settings.view.toggle_collapsed(id);
+                self.save_collapsed();
+            }
             Action::Drop(ids, target) => {
                 // Split borrows: the view is read while the session is edited, without a clone.
                 let view = &self.settings.view;
@@ -190,6 +193,7 @@ impl App {
                     self.actions.push(Action::OpenSettings(crate::ui::settings_window::tab::PATHS));
                 }
                 self.session = Some(*session);
+                self.restore_collapsed();
                 // Started from a shortcut: run its program now that the instance is open.
                 if let Some(title) = self.pending_run.take() {
                     let exes = self.session.as_ref().map(|s| &s.instance.config.executables);

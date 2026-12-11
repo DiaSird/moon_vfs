@@ -32,9 +32,14 @@ impl BackupKind {
     }
 }
 
+/// The store namespace of a profile's backups of one kind.
+pub(crate) fn backup_ns(instance: &str, profile: &str, kind: BackupKind) -> String {
+    format!("backup/{instance}/{profile}/{}", kind.suffix())
+}
+
 impl Session {
     fn backup_ns(&self, kind: BackupKind) -> String {
-        format!("backup/{}/{}/{}", self.instance.name(), self.profile.name, kind.suffix())
+        backup_ns(self.instance.name(), &self.profile.name, kind)
     }
 
     /// Store a backup; returns its key.

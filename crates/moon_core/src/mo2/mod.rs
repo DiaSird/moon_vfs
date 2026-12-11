@@ -18,6 +18,7 @@ pub mod game_plugins;
 pub mod ini;
 pub mod instances;
 pub mod modlist_txt;
+mod profile_files;
 
 use std::path::{Path, PathBuf};
 
@@ -123,6 +124,9 @@ pub(crate) fn import_profiles(instance: &Instance) -> Result<Vec<String>> {
             let stored = crate::plugins::txt::parse(&plugins, loadorder.as_deref());
             instance.store().put(&format!("{}/{}", crate::home::ns::PLUGINS, instance.name()), &name, &stored)?;
         }
+        // Settings, locked plugins, archive order and MO2's backups of the lists.
+        instance.save_profile_settings(&name, &profile_files::settings(&entry.path()))?;
+        profile_files::import_backups(instance, &name, &entry.path())?;
         names.push(name);
     }
     Ok(names)

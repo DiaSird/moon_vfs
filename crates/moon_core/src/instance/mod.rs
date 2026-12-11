@@ -8,6 +8,7 @@ mod auto;
 pub mod config;
 mod game_paths;
 mod profile;
+mod profile_settings;
 
 use std::path::{Path, PathBuf};
 
@@ -15,6 +16,7 @@ pub use self::{
     auto::create_from_steam,
     config::{Executable, InstanceConfig},
     profile::Profile,
+    profile_settings::ProfileSettings,
 };
 use crate::{
     AppHome, GameDef, GameRegistry, ModList,
@@ -243,7 +245,7 @@ impl Instance {
         Ok(())
     }
 
-    fn profile(&self, name: &str, mods: ModList) -> Profile {
+    pub(crate) fn profile(&self, name: &str, mods: ModList) -> Profile {
         Profile::new(
             name.to_owned(),
             self.profiles_dir().join(name),

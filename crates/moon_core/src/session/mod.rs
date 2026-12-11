@@ -5,6 +5,7 @@
 //! thousands costs a hash pass over the files, never a disk scan.
 
 mod backup;
+pub(crate) use self::backup::backup_ns;
 mod conflicts;
 mod manage;
 mod plugins;

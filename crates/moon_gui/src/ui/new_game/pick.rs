@@ -88,12 +88,27 @@ impl Pick {
         let mut next = Next::Stay;
         ui.horizontal(|ui| {
             widgets::search_field(ui, &mut self.filter, "Filter MO2 instances", 260.0);
+            let missing: Vec<FoundInstance> = self
+                .mo2
+                .iter()
+                .filter(|f| !existing.iter().any(|e| e.eq_ignore_ascii_case(&f.name)))
+                .cloned()
+                .collect();
+            let all = Button::new(format!("Import all ({})", missing.len())).primary();
+            let hover = "Move the whole MO2 setup over: every instance used as it is, profiles, backups \
+                         and settings imported, nothing copied";
+            if ui.add_enabled(!missing.is_empty(), all).on_hover_text(hover).clicked() {
+                next = Next::Mo2All(missing);
+            }
             let hover = "A portable MO2 instance, or the data folder of an instance (mods, profiles…): \
                          the instance using it is found and opened as it is";
             if ui.add(Button::new("Other MO2 folder…")).on_hover_text(hover).clicked()
                 && let Some(dir) = rfd::FileDialog::new().set_title("MO2 instance or its data folder").pick_folder()
             {
+                // A folder of instances (MO2's `%LOCALAPPDATA%/ModOrganizer`): all of them.
+                let many = moon_core::mo2::instances::instances_in(&dir);
                 next = match moon_core::mo2::instances::find(&dir) {
+                    _ if !many.is_empty() => Next::Mo2All(many),
                     Some(found) => Next::Mo2Open(found.dir, found.name),
                     None => Next::Error(format!(
                         "No MO2 instance uses {}: pick the folder with ModOrganizer.ini or the instance's \

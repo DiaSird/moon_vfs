@@ -98,6 +98,7 @@ impl App {
                     view.collapsed
                         .extend(session.mods().entries().iter().filter(|e| e.kind == ModKind::Separator).map(|e| e.id));
                 }
+                self.save_collapsed();
                 Ok(String::new())
             }
             Manage::Backup(kind) => self.with_session(|s| s.create_backup(kind).map(|_| "Backup created".to_owned())),
