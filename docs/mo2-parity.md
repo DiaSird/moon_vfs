@@ -57,7 +57,7 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [ ] Send to: first / last conflict
 - [x] Expand all, collapse all
 - [ ] Collapse others
-- [ ] Information… (mod info dialog)
+- [~] Information… (mod info dialog: conflicts with open / reveal / go to winner, general meta)
 - [ ] Reinstall mod
 - [ ] Create backup, restore backup, remove backup (`<mod>_backup1`)
 - [ ] Restore hidden files
@@ -88,9 +88,9 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [ ] BSA / BA2 per mod, with the ones the game INI enables
 
 ### Data tab
-- [ ] Virtual file tree with the origin of each file, refresh, filter
-- [ ] Show only conflicts, show files from archives, show hidden files
-- [ ] Context menu: open, open with VFS, execute, execute with VFS, add as executable,
+- [x] Virtual file tree with the origin of each file, refresh, filter
+- [~] Show only conflicts, show files from archives, show hidden files (only conflicts)
+- [~] Context menu: open, open with VFS, execute, execute with VFS, add as executable,
       preview, reveal in Explorer, open mod info, hide / un-hide, save tree to text file,
       expand / collapse all
 
@@ -151,3 +151,13 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [x] Archive install with name guess, replace
 - [ ] FOMOD installer
 - [ ] Merge / replace / rename choice when the mod exists
+
+## Beyond MO2 (asked for by users)
+
+- [x] Grid columns: resize, reorder by dragging, show / hide; remembered
+- [x] Window place and size remembered; version in the title bar
+- [x] UI size (compact, normal, large)
+- [x] Translations (JSON with nested keys, English fallback; Japanese built in)
+- [x] Side tabs that do not apply to the game are hidden (Plugins without plugins)
+- [x] "Use as is" for an MO2 instance: its directories in place, profiles copied
+- [x] Data tree: expand / collapse from the context menu, reveal files and folders
