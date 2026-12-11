@@ -116,6 +116,7 @@
     "workarounds": "Workarounds"
   },
   "plugins": {
+    "asked_by": "Asked by plugin {plugin}",
     "back_up_the_load_order": "Back up the load order",
     "col_flags": "Flags",
     "col_index": "Index",

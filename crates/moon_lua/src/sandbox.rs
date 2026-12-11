@@ -53,6 +53,14 @@ pub(crate) fn timed<R>(lua: &Lua, f: impl FnOnce() -> mlua::Result<R>) -> mlua::
     result
 }
 
+/// Run `f` (waiting on the user) outside the budget; the call gets a fresh budget after.
+pub(crate) fn paused<R>(lua: &Lua, f: impl FnOnce() -> R) -> R {
+    set_deadline(lua, None);
+    let out = f();
+    set_deadline(lua, Some(Instant::now() + BUDGET));
+    out
+}
+
 fn set_deadline(lua: &Lua, at: Option<Instant>) {
     if let Some(d) = lua.app_data_ref::<Deadline>() {
         d.0.set(at);

@@ -5,6 +5,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
+    rc::Rc,
     sync::{Arc, Mutex, PoisonError},
 };
 
@@ -14,6 +15,7 @@ use mlua::{Function, Lua, Table, Value as LuaValue};
 use crate::{
     InstallPlan, Message, Outcome, Plugin,
     ctx::{self, Effects},
+    dialog::Asker,
     manifest::{Info, Values},
     sandbox,
     snapshot::{Run, Snapshot},
@@ -63,7 +65,8 @@ struct State {
     loaded: Vec<Loaded>,
     settings: BTreeMap<String, Values>,
     list: Arc<Mutex<Vec<Plugin>>>,
-    notify: Box<dyn Fn(Message) + Send>,
+    /// Shared with the dialogs of the running call.
+    notify: Rc<dyn Fn(Message)>,
 }
 
 pub(crate) fn run(
@@ -72,6 +75,7 @@ pub(crate) fn run(
     list: Arc<Mutex<Vec<Plugin>>>,
     notify: Box<dyn Fn(Message) + Send>,
 ) {
+    let notify: Rc<dyn Fn(Message)> = Rc::new(notify);
     let mut state = State { dir, loaded: Vec::new(), settings: BTreeMap::new(), list, notify };
     for job in jobs {
         match job {
@@ -123,10 +127,12 @@ impl State {
         let plugin = &self.loaded[at];
         let lua = &plugin.lua;
         lua.set_app_data(Effects::default());
+        lua.set_app_data(Asker { plugin: plugin.info.id.clone(), notify: Rc::clone(&self.notify) });
         let empty = Values::new();
         let stored = self.settings.get(&plugin.info.id).unwrap_or(&empty);
         let settings = plugin.info.settings_with(stored);
         let result = ctx::build(lua, snap, &settings).and_then(|ctx| sandbox::timed(lua, || f(lua, ctx)));
+        lua.remove_app_data::<Asker>();
         let effects = lua.remove_app_data::<Effects>().map(|e| e.0.into_inner()).unwrap_or_default();
         let (value, error) = match result {
             Ok(value) => (Some(value), None),

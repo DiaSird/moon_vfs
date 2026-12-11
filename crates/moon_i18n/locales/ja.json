@@ -115,6 +115,7 @@
     "workarounds": "回避策"
   },
   "plugins": {
+    "asked_by": "プラグイン {plugin} からの質問",
     "back_up_the_load_order": "ロードオーダーをバックアップ",
     "col_flags": "フラグ",
     "col_index": "インデックス",

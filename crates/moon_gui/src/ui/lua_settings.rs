@@ -86,7 +86,7 @@ impl App {
 }
 
 /// One declared setting; returns whether it changed.
-fn field_ui(ui: &mut Ui, field: &Field, values: &mut Values) -> bool {
+pub(super) fn field_ui(ui: &mut Ui, field: &Field, values: &mut Values) -> bool {
     let value = values.entry(field.id.clone()).or_insert_with(|| field.default.clone());
     let mut changed = false;
     ui.horizontal(|ui| match (&field.kind, value) {

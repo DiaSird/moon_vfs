@@ -6,6 +6,7 @@
 //! at start. What a plugin asks for comes back as [`Effect`]s the GUI applies itself.
 
 mod ctx;
+mod dialog;
 mod host;
 mod manifest;
 mod sandbox;
@@ -23,6 +24,7 @@ use crossbeam_channel::Sender;
 use self::host::Job;
 pub use self::{
     ctx::{Effect, Level},
+    dialog::{Answer, Ask, AskKind},
     host::Event,
     manifest::{Field, FieldKind, Info, Value, Values},
     snapshot::{Run, Snapshot},
@@ -51,12 +53,14 @@ pub struct Outcome {
 }
 
 /// What the plugin thread tells the GUI.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
 pub enum Message {
     /// The plugins were (re)loaded: read [`Host::plugins`] again.
     Loaded,
     /// A call ended with effects or an error.
     Done(Outcome),
+    /// A plugin waits on a dialog: show it, then answer it (or drop it to cancel).
+    Ask(Box<Ask>),
 }
 
 /// What the installer plugins made of an archive.
@@ -256,5 +260,37 @@ mod tests {
         assert!(matches!(&outcome.effects[..], [Effect::Notify(t)] if t.starts_with("Hello! ")), "{outcome:?}");
         let run = host.before_run(Run::default(), Snapshot::default()).unwrap();
         assert!(run.args.is_empty(), "empty arguments change nothing");
+    }
+
+    #[test]
+    fn a_tool_waits_on_its_dialogs() {
+        let tmp = tempfile::tempdir().unwrap();
+        write(
+            tmp.path(),
+            "asks",
+            r#"return { tool = { title = "Ask", run = function(ctx)
+                local a = ctx.ui.ask { title = "T", fields = { { id = "n", kind = "number", default = 1 } } }
+                local i, choice = ctx.ui.choose { choices = { "x", "y" } }
+                local yes = ctx.ui.confirm("sure?")
+                ctx.ui.notify(("%s %s %s %s"):format(a.n, i, choice, tostring(yes)))
+            end } }"#,
+        );
+        let (tx, rx) = crossbeam_channel::unbounded();
+        let host = Host::start(tmp.path().to_path_buf(), ["asks".to_owned()].into(), BTreeMap::new(), move |m| {
+            let _ = tx.send(m);
+        });
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), Message::Loaded);
+        host.run_tool("asks".into(), Snapshot::default());
+        let next = || match rx.recv_timeout(Duration::from_secs(5)).unwrap() {
+            Message::Ask(ask) => ask,
+            other => panic!("{other:?}"),
+        };
+        let ask = next();
+        assert!(matches!(&ask.kind, AskKind::Fields(f) if f[0].id == "n") && ask.title == "T");
+        ask.answer(Some(Answer::Values(Values::from([("n".into(), Value::Number(7.0))]))));
+        next().answer(Some(Answer::Choice(1)));
+        drop(next()); // a dialog closed without an answer is a cancel
+        let Message::Done(outcome) = rx.recv_timeout(Duration::from_secs(5)).unwrap() else { panic!() };
+        assert_eq!(outcome.effects, [Effect::Notify("7.0 2 y false".into())]);
     }
 }

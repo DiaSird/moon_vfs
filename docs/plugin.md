@@ -72,8 +72,8 @@ return {
 A plugin that fails to load (syntax error, wrong table) is listed in Settings › Plugins
 with its error and stays off; the rest of moon_vfs is not affected.
 
-Working examples are in `examples/plugins/` (a tool with settings, launch arguments, a pak
-installer): copy a folder into `<home>/plugins/`, then turn it on in Settings › Plugins.
+Working examples are in `examples/plugins/` (a tool with settings, dialogs, launch
+arguments, a pak installer): copy a folder into `<home>/plugins/`, then turn it on in Settings › Plugins.
 
 ## Kinds
 
@@ -137,6 +137,18 @@ tool = {
 Dialogs are declarative (`ctx.ui.ask`, `ctx.ui.confirm`, `ctx.ui.choose`, `ctx.ui.notify`)
 so they look like the rest of moon_vfs and need no GUI code in the plugin. A free-form UI
 is phase 3.
+
+- `ctx.ui.ask { title, fields }`: fields as in Settings; returns a table of every field's
+  value by id, or `nil` when cancelled.
+- `ctx.ui.confirm(text)` or `ctx.ui.confirm { title, text }`: `true` for OK, `false` when
+  cancelled.
+- `ctx.ui.choose { title, text, choices }`: returns the index (from 1) and the text of the
+  choice, or `nil` when cancelled.
+- `ctx.ui.notify(text)`: a status bar message, shown when the call ends.
+
+The plugin waits while a dialog is open; the 5 s budget stops meanwhile. Dialogs work in
+tools, installers and events alike, but the other calls to plugins wait for them too: a
+`before_run` that asks holds the launch until the user answers.
 
 ### Events (phase 1)
 

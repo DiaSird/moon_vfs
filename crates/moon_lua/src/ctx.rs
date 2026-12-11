@@ -100,6 +100,7 @@ pub(crate) fn build(lua: &Lua, snap: &Snapshot, settings: &Values) -> mlua::Resu
         Ok(())
     })?;
     ui.set("notify", notify)?;
+    crate::dialog::add(lua, &ui)?;
     ctx.set("ui", ui)?;
     Ok(ctx)
 }

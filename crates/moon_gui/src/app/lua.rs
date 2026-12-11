@@ -35,6 +35,8 @@ pub(crate) struct LuaPlugins {
     /// The instance and profile last opened: a reopen with another profile is a profile
     /// change, anything else an instance opening.
     opened: Option<(String, String)>,
+    /// Dialogs plugins wait on, shown one at a time.
+    pub asks: std::collections::VecDeque<crate::ui::lua_ask::Pending>,
 }
 
 impl App {
@@ -46,7 +48,7 @@ impl App {
         let host = Host::start(self.plugins_dir(), stored.enabled.clone(), stored.settings.clone(), move |m| {
             send(crate::jobs::Done::Lua(m));
         });
-        self.lua = Some(LuaPlugins { host, plugins: Vec::new(), stored, opened: None });
+        self.lua = Some(LuaPlugins { host, plugins: Vec::new(), stored, opened: None, asks: Default::default() });
     }
 
     pub(crate) fn plugins_dir(&self) -> std::path::PathBuf {
@@ -57,6 +59,7 @@ impl App {
         let Some(lua) = &mut self.lua else { return };
         match message {
             Message::Loaded => lua.plugins = lua.host.plugins(),
+            Message::Ask(ask) => lua.asks.push_back(crate::ui::lua_ask::Pending::new(ask)),
             Message::Done(outcome) => {
                 let id = outcome.plugin;
                 for effect in outcome.effects {

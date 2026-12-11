@@ -11,6 +11,7 @@ pub(crate) mod grid;
 pub(crate) mod icons;
 pub(crate) mod instance_manager;
 pub(crate) mod log_window;
+pub(crate) mod lua_ask;
 mod lua_settings;
 mod menu;
 pub(crate) mod mod_info;
@@ -63,6 +64,7 @@ impl App {
         self.dialog_window();
         self.fomod_window();
         self.place_ask_window();
+        self.lua_ask_window();
         self.theme_editor_window();
         self.tool_window();
         self.log_window();
