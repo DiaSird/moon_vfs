@@ -115,7 +115,7 @@ pub(crate) struct App {
     /// The open dialog, if any.
     pub dialog: Option<crate::ui::dialogs::Dialog>,
     /// Theme names for the settings window, read when it opens.
-    pub theme_names: Vec<String>,
+    pub theme_names: crate::ui::theme_list::Themes,
     /// Languages offered in Settings, read with the theme names.
     pub language_names: Vec<String>,
     /// The program picked in the run pane.

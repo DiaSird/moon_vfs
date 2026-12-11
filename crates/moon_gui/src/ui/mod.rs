@@ -26,6 +26,7 @@ pub(crate) mod settings_window;
 mod side;
 mod status;
 pub(crate) mod theme_editor;
+pub(crate) mod theme_list;
 mod title_bar;
 mod tool_window;
 mod toolbar;

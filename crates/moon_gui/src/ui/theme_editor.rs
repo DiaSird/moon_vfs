@@ -27,7 +27,7 @@ const EDITOR_W: f32 = 420.0;
 
 pub(crate) struct ThemeEditor {
     /// Built-in and user themes.
-    names: Vec<String>,
+    names: crate::ui::theme_list::Themes,
     selected: usize,
     editing: Palette,
     save_name: String,
@@ -40,13 +40,13 @@ pub(crate) struct ThemeEditor {
 impl ThemeEditor {
     pub(crate) fn new(current: &str, palette: Palette, dir: &Path) -> Self {
         let names = names(dir);
-        let selected = names.iter().position(|n| n == current).unwrap_or(0);
+        let selected = names.iter().position(|(n, _)| n == current).unwrap_or(0);
         let save_name = own_name(current);
         Self { names, selected, editing: palette, save_name, status: (String::new(), false), pos: None }
     }
 
     fn load(&mut self, ctx: &egui::Context, dir: &Path) {
-        let Some(name) = self.names.get(self.selected).cloned() else { return };
+        let Some((name, _)) = self.names.get(self.selected).cloned() else { return };
         match palette::load(&name, dir) {
             Ok((light, dark)) => {
                 self.editing = if ctx.theme() == egui::Theme::Dark { dark } else { light };
@@ -58,8 +58,8 @@ impl ThemeEditor {
     }
 }
 
-fn names(dir: &Path) -> Vec<String> {
-    PRESETS.iter().map(|s| (*s).to_owned()).chain(palette::user_themes(dir)).collect()
+fn names(dir: &Path) -> crate::ui::theme_list::Themes {
+    crate::ui::theme_list::list(dir)
 }
 
 /// A built-in theme is saved as a copy (`my_ocean`); a user theme under its own name.
@@ -149,10 +149,11 @@ fn editor_ui(ui: &mut Ui, ed: &mut ThemeEditor, dir: &Path) -> Option<String> {
             let mut sel = ed.selected;
             egui::ComboBox::from_id_salt("theme_editor_preset")
                 .width(160.0)
-                .selected_text(ed.names.get(sel).map_or("", String::as_str))
+                .selected_text(ed.names.get(sel).map_or("", |(n, _)| n.as_str()))
                 .show_ui(ui, |ui| {
-                    for (i, n) in ed.names.iter().enumerate() {
-                        ui.selectable_value(&mut sel, i, n);
+                    let current = ed.names.get(sel).map_or("", |(n, _)| n.as_str()).to_owned();
+                    if let Some(name) = crate::ui::theme_list::entries(ui, &ed.names, &current) {
+                        sel = ed.names.iter().position(|(n, _)| *n == name).unwrap_or(sel);
                     }
                 });
             let changed = sel != ed.selected;
@@ -161,9 +162,9 @@ fn editor_ui(ui: &mut Ui, ed: &mut ThemeEditor, dir: &Path) -> Option<String> {
                 ed.load(ui.ctx(), dir);
             }
             if ui.add(Button::new("⟳").small().ghost()).on_hover_text(t(k::theme_editor::RELOAD)).clicked() {
-                let current = ed.names.get(ed.selected).cloned();
+                let current = ed.names.get(ed.selected).map(|(n, _)| n.clone());
                 ed.names = names(dir);
-                ed.selected = current.and_then(|c| ed.names.iter().position(|n| *n == c)).unwrap_or(0);
+                ed.selected = current.and_then(|c| ed.names.iter().position(|(n, _)| *n == c)).unwrap_or(0);
             }
             let folder = crate::ui::icons::small(crate::ui::icons::Icon::Folder);
             if ui.add(folder).on_hover_text(dir.display().to_string()).clicked()
@@ -221,7 +222,7 @@ fn save(ed: &mut ThemeEditor, dir: &Path) -> Option<String> {
     match palette::save(&ed.editing, dir, &name) {
         Ok(_) => {
             ed.names = names(dir);
-            ed.selected = ed.names.iter().position(|n| *n == name).unwrap_or(0);
+            ed.selected = ed.names.iter().position(|(n, _)| *n == name).unwrap_or(0);
             ed.status = (tf(k::theme_editor::SAVED, &[("name", &name)]), false);
             Some(name)
         }

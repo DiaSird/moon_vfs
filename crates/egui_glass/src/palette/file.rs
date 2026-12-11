@@ -31,6 +31,15 @@ pub fn load(theme: &str, dir: &Path) -> Result<(Palette, Palette), String> {
     Ok((palette, palette))
 }
 
+/// Whether theme `name` is a dark one: `None` for `system` (it follows the OS) and for a
+/// theme file that cannot be read.
+pub fn is_dark(name: &str, dir: &Path) -> Option<bool> {
+    if name.is_empty() || name == "system" {
+        return None;
+    }
+    load(name, dir).ok().map(|(light, _)| light.dark)
+}
+
 /// Theme names (file stems) in `dir`, sorted.
 pub fn user_themes(dir: &Path) -> Vec<String> {
     let mut out: Vec<String> = std::fs::read_dir(dir)

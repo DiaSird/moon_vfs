@@ -6,11 +6,15 @@
 //! needs belong to that app, next to its palette.
 
 mod file;
+mod presets;
 mod style;
 
 use egui::{Color32, Theme};
 
-pub use self::file::{load, save, user_themes};
+pub use self::{
+    file::{is_dark, load, save, user_themes},
+    presets::PRESETS,
+};
 
 /// `#RRGGBB(AA)` (de)serialization of colors.
 mod hex {
@@ -95,7 +99,7 @@ impl Default for Palette {
     }
 }
 
-const fn rgba(r: u8, g: u8, b: u8, a: f32) -> Color32 {
+pub(super) const fn rgba(r: u8, g: u8, b: u8, a: f32) -> Color32 {
     #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "0..=1 alpha")]
     let a = (a * 255.0 + 0.5) as u8;
     // Unmultiplied, like CSS `rgba()`.
@@ -107,9 +111,6 @@ const fn rgba(r: u8, g: u8, b: u8, a: f32) -> Color32 {
         a,
     )
 }
-
-/// Names of the built-in themes. `system` follows the OS light/dark mode.
-pub const PRESETS: &[&str] = &["system", "light", "dark", "sardonyx", "ocean", "forest", "rose"];
 
 impl Palette {
     /// macOS-like light glass.
@@ -172,55 +173,6 @@ impl Palette {
             wall4: Color32::from_rgb(0x0f, 0x5a, 0x4a),
             wall_base: Color32::from_rgb(0x0d, 0x0f, 0x1a),
         }
-    }
-
-    /// A built-in theme. `system` is resolved by the caller.
-    pub fn preset(name: &str) -> Option<Self> {
-        let accent = |mut p: Self, c: Color32| {
-            p.accent = c;
-            p.sel = c.gamma_multiply(0.9);
-            p
-        };
-        Some(match name {
-            "light" => Self::light(),
-            "dark" => Self::dark(),
-            "sardonyx" => Self {
-                wall1: Color32::from_rgb(0x7a, 0x2e, 0x1a),
-                wall2: Color32::from_rgb(0x5a, 0x1f, 0x3c),
-                wall3: Color32::from_rgb(0x8a, 0x5a, 0x12),
-                wall4: Color32::from_rgb(0x3b, 0x2a, 0x1f),
-                wall_base: Color32::from_rgb(0x12, 0x0d, 0x0c),
-                glass: rgba(44, 36, 34, 0.5),
-                ..accent(Self::dark(), Color32::from_rgb(0xe8, 0x74, 0x3b))
-            },
-            "ocean" => Self {
-                wall1: Color32::from_rgb(0x0d, 0x3b, 0x66),
-                wall2: Color32::from_rgb(0x14, 0x50, 0x6e),
-                wall3: Color32::from_rgb(0x1b, 0x6b, 0x73),
-                wall4: Color32::from_rgb(0x0f, 0x3a, 0x4a),
-                wall_base: Color32::from_rgb(0x07, 0x10, 0x19),
-                glass: rgba(30, 40, 52, 0.5),
-                ..accent(Self::dark(), Color32::from_rgb(0x2f, 0xb3, 0xd9))
-            },
-            "forest" => Self {
-                wall1: Color32::from_rgb(0x1f, 0x5a, 0x2e),
-                wall2: Color32::from_rgb(0x4a, 0x5a, 0x12),
-                wall3: Color32::from_rgb(0x0f, 0x4a, 0x3a),
-                wall4: Color32::from_rgb(0x2a, 0x3b, 0x1f),
-                wall_base: Color32::from_rgb(0x0b, 0x12, 0x0c),
-                glass: rgba(32, 42, 34, 0.5),
-                ..accent(Self::dark(), Color32::from_rgb(0x30, 0xd1, 0x58))
-            },
-            "rose" => Self {
-                wall1: Color32::from_rgb(0xff, 0xc2, 0xd4),
-                wall2: Color32::from_rgb(0xe0, 0xc3, 0xff),
-                wall3: Color32::from_rgb(0xff, 0xd8, 0xb8),
-                wall4: Color32::from_rgb(0xff, 0xe6, 0xee),
-                wall_base: Color32::from_rgb(0xf6, 0xec, 0xf0),
-                ..accent(Self::light(), Color32::from_rgb(0xff, 0x37, 0x5f))
-            },
-            _ => return None,
-        })
     }
 
     /// Groups of [`Self::colors_mut`] for an editor: (title, field names).

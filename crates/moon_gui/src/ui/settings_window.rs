@@ -1,7 +1,7 @@
 //! The settings window: look, window chrome and how games are launched.
 
 use egui::{ComboBox, RichText, Slider, Ui};
-use egui_glass::{Backdrop, PRESETS, Palette, Switch, WindowControls, palette, widgets};
+use egui_glass::{Backdrop, Palette, Switch, WindowControls, widgets};
 use moon_deploy::link::LinkMode;
 use moon_i18n::{k, t, tf};
 
@@ -44,8 +44,7 @@ impl App {
         }
         // Read the theme folder once per opening, not every frame.
         if self.theme_names.is_empty() {
-            self.theme_names = PRESETS.iter().map(|s| (*s).to_owned()).collect();
-            self.theme_names.extend(palette::user_themes(&self.home.themes_dir()));
+            self.theme_names = crate::ui::theme_list::list(&self.home.themes_dir());
             self.language_names = moon_i18n::languages(&self.locale_dirs());
         }
         let before = self.settings.clone();
@@ -155,15 +154,13 @@ impl App {
 }
 
 /// The Theme tab; returns whether "Edit theme…" was clicked.
-fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &[String]) -> bool {
+fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &crate::ui::theme_list::Themes) -> bool {
     widgets::section_label(ui, t(k::settings::APPEARANCE));
     let mut edit = false;
     ui.horizontal(|ui| {
         ComboBox::from_label(t(k::settings::THEME)).selected_text(s.theme.as_str()).show_ui(ui, |ui| {
-            for name in themes {
-                if ui.selectable_label(s.theme == *name, name.as_str()).clicked() {
-                    s.theme.clone_from(name);
-                }
+            if let Some(name) = crate::ui::theme_list::entries(ui, themes, &s.theme) {
+                s.theme = name;
             }
         });
         edit = ui.add(egui_glass::Button::new(t(k::theme_editor::TITLE_BUTTON)).small()).clicked();
