@@ -299,7 +299,13 @@ impl App {
 
     pub(super) fn open_instance(&mut self, name: &str) {
         match Instance::open(&self.home, &self.games, name) {
-            Ok(instance) => {
+            Ok(mut instance) => {
+                // Definitions stored before the id was read from the Steam library get it now.
+                match self.games.fill_steam_id(&self.home, &instance.game.id, &instance.config.game_dir) {
+                    Ok(Some(app_id)) => instance.game.steam_ids = vec![app_id],
+                    Ok(None) => {}
+                    Err(e) => self.error(e.to_string()),
+                }
                 let profile = instance.config.selected_profile.clone();
                 self.info(tf(k::status::SCANNING, &[("name", name)]));
                 self.jobs.open(instance, profile);
@@ -324,9 +330,7 @@ impl App {
         // copy is not hooked (no mods) and Steam warns of "custom arguments". MO2 sets it too.
         let app_id = Some(exe.steam_app_id.trim().to_owned())
             .filter(|id| !id.is_empty())
-            .or_else(|| session.instance.game.steam_ids.first().map(u32::to_string))
-            // Definitions guessed before the id was read from the library have none.
-            .or_else(|| moon_steam::app_at(&session.instance.config.game_dir).map(|a| a.app_id.to_string()));
+            .or_else(|| session.instance.game.steam_ids.first().map(u32::to_string));
         // Both, as Steam itself sets them for a game it starts.
         let env = app_id
             .map(|id| vec![("SteamAppId".into(), id.clone().into()), ("SteamGameId".into(), id.into())])

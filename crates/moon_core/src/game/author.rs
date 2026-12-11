@@ -49,6 +49,20 @@ impl GameRegistry {
         self.save_user_games(home, vec![game])
     }
 
+    /// Give game `id` the Steam app id of the library its install `game_dir` is in, when its
+    /// definition has none (one guessed before the id was read, or a built-in one without),
+    /// and store it: read once, not at every launch. Returns the id found.
+    ///
+    /// # Errors
+    /// Fails on a store error.
+    pub fn fill_steam_id(&mut self, home: &AppHome, id: &str, game_dir: &Path) -> Result<Option<u32>> {
+        let Some(def) = self.get(id).filter(|d| d.steam_ids.is_empty()) else { return Ok(None) };
+        let Some(app) = moon_steam::app_at(game_dir) else { return Ok(None) };
+        let def = GameDef { steam_ids: vec![app.app_id], ..def.clone() };
+        self.save_user_game(home, def)?;
+        Ok(Some(app.app_id))
+    }
+
     /// Store several definitions in one transaction (one disk sync for a whole import).
     ///
     /// # Errors
@@ -145,5 +159,22 @@ mod tests {
         let expected = GameDef { nexus_domain: def.id.clone(), ..def.clone() };
         assert_eq!(GameRegistry::load(&home).unwrap().get(&def.id), Some(&expected));
         assert_eq!(subdirs(&game), ["bin", "Data"]);
+    }
+
+    #[test]
+    fn fills_a_missing_steam_id_once_from_the_library() {
+        let dir = tempfile::tempdir().unwrap();
+        let apps = dir.path().join("lib/steamapps");
+        let win64 = apps.join("common/Game/Game/Binaries/Win64");
+        std::fs::create_dir_all(&win64).unwrap();
+        std::fs::write(apps.join("appmanifest_77.acf"), r#""AppState" { "name" "Game" "installdir" "Game" }"#).unwrap();
+        let home = AppHome::open(dir.path().join("home")).unwrap();
+        let mut registry = GameRegistry::default();
+        registry.save_user_game(&home, GameDef { id: "g".into(), name: "G".into(), ..GameDef::default() }).unwrap();
+
+        assert_eq!(registry.fill_steam_id(&home, "g", &win64).unwrap(), Some(77));
+        assert_eq!(GameRegistry::load(&home).unwrap().get("g").unwrap().steam_ids, [77]);
+        // Known now: nothing more to look up.
+        assert_eq!(registry.fill_steam_id(&home, "g", &win64).unwrap(), None);
     }
 }
