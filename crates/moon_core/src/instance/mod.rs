@@ -83,10 +83,14 @@ impl Instance {
     }
 
     /// The game program of instance `name`, read without opening the instance (its icon in
-    /// the instance list). `None` when the instance or its game is unknown.
+    /// the instance list): the instance's first executable, as its Run list shows it, else
+    /// the game's. `None` when the instance or its game is unknown.
     pub fn program_of(home: &AppHome, games: &GameRegistry, name: &str) -> Option<PathBuf> {
         let config: InstanceConfig = home.store().get(ns::INSTANCE, name).ok()??;
-        games.get(&config.game)?.program(&config.game_dir)
+        let game = games.get(&config.game)?.clone();
+        let fallback = game.program(&config.game_dir);
+        let instance = Self::with(home, name, config, game);
+        instance.config.executables.first().map(|e| instance.expand(&e.binary)).or(fallback)
     }
 
     /// The Nexus site name of instance `name`'s game, read without opening the instance (to
