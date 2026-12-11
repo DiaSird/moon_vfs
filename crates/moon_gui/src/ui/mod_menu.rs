@@ -1,7 +1,7 @@
 //! The mod list's menus, laid out like MO2's: the row context menu (mod, separator, foreign
 //! content each get theirs) and the "All mods" menu it shares with the list options button.
 
-use egui::{Sense, Ui};
+use egui::Ui;
 use egui_glass::MenuItem;
 use moon_core::{ModId, ModKind, Session, Side};
 use moon_grid::Selection;
@@ -11,19 +11,6 @@ use crate::{
     app::{Action, Manage, ModTool, SendTo},
     ui::dialogs::{Dialog, Then},
 };
-
-/// Separator colors offered in the menu (MO2 lets any color be picked; these cover the usual
-/// "group by kind" uses and look right on the glass themes).
-const SEPARATOR_COLORS: [[u8; 3]; 8] = [
-    [0xff, 0xf5, 0x7a],
-    [0xf0, 0xa0, 0x40],
-    [0xe0, 0x5a, 0x5a],
-    [0xc0, 0x6e, 0xd8],
-    [0x5a, 0x8e, 0xe8],
-    [0x4c, 0xb8, 0xc4],
-    [0x5c, 0xc0, 0x6c],
-    [0xe8, 0xe8, 0xe8],
-];
 
 /// A menu entry that queues an action.
 fn act(ui: &mut Ui, out: &mut Vec<Action>, label: &str, action: Action) {
@@ -180,7 +167,8 @@ pub(crate) fn row(ui: &mut Ui, session: &Session, selection: &Selection, id: Mod
             ui.separator();
             send_to(ui, session, &ids, &mut out);
             ui.separator();
-            ui.menu_button(t(k::mods::SELECT_COLOR), |ui| colors(ui, id, &mut out));
+            let current = session.meta(id).and_then(|m| m.color);
+            ui.menu_button(t(k::mods::SELECT_COLOR), |ui| colors(ui, id, current, &mut out));
             act(ui, &mut out, t(k::mods::RESET_COLOR), Action::Manage(Manage::SetColor(id, None)));
         }
         // Not ours to edit (DLC, hand-installed files): it can only be moved and looked at.
@@ -203,18 +191,19 @@ fn remove(ui: &mut Ui, ids: &[ModId], name: &str, label: &str, out: &mut Vec<Act
     act(ui, out, label, Action::Open(confirm));
 }
 
-fn colors(ui: &mut Ui, id: ModId, out: &mut Vec<Action>) {
-    ui.horizontal(|ui| {
-        for rgb in SEPARATOR_COLORS {
-            let [r, g, b] = rgb;
-            let (rect, resp) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), Sense::click());
-            ui.painter().rect_filled(rect, 4, egui::Color32::from_rgb(r, g, b));
-            if resp.clicked() {
-                out.push(Action::Manage(Manage::SetColor(id, Some(rgb))));
-                ui.close();
-            }
-        }
-    });
+/// egui's color picker (any color, as MO2's color dialog), applied with OK: a change per
+/// drag step would rewrite `meta.ini` every frame.
+fn colors(ui: &mut Ui, id: ModId, current: Option<[u8; 3]>, out: &mut Vec<Action>) {
+    let key = ui.scope_id().with(("separator_color", id));
+    let [r, g, b] = current.unwrap_or([0xff, 0xf5, 0x7a]);
+    let mut color = ui.data_mut(|d| *d.get_temp_mut_or(key, egui::Color32::from_rgb(r, g, b)));
+    egui::color_picker::color_picker_color32(ui, &mut color, egui::color_picker::Alpha::Opaque);
+    ui.data_mut(|d| d.insert_temp(key, color));
+    if ui.button(t(k::common::OK)).clicked() {
+        ui.data_mut(|d| d.remove::<egui::Color32>(key));
+        out.push(Action::Manage(Manage::SetColor(id, Some([color.r(), color.g(), color.b()]))));
+        ui.close();
+    }
 }
 
 /// MO2's "Send to" submenu: top, bottom, a priority, a separator's group.
