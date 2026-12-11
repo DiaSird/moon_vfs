@@ -59,6 +59,7 @@ return {
   version = "1.0.0",
   author = "someone",
   description = "Puts REFramework scripts and pak mods where the game reads them.",
+  license = "MIT OR Apache-2.0",   -- SPDX, as in Cargo.toml; MIT OR Apache-2.0 is suggested
   games = { "monsterhunterwilds" }, -- empty or absent: every game
 
   settings = { ... },               -- see Settings

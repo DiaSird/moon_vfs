@@ -48,7 +48,7 @@ impl App {
                         reload = true;
                     }
                     if let Some(info) = &plugin.info {
-                        let by = [info.version.as_str(), info.author.as_str()]
+                        let by = [info.version.as_str(), info.author.as_str(), info.license.as_str()]
                             .into_iter()
                             .filter(|s| !s.is_empty())
                             .collect::<Vec<_>>()

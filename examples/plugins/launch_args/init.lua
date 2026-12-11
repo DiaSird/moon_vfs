@@ -5,6 +5,7 @@ return {
   version = "1.0.0",
   author = "moon_vfs",
   description = "Adds the arguments below to every program run from moon_vfs. Leave empty to change nothing.",
+  license = "MIT OR Apache-2.0",
 
   settings = {
     { id = "args", kind = "text", label = "Arguments (space separated)", default = "" },

@@ -6,6 +6,7 @@ return {
   version = "1.0.0",
   author = "moon_vfs",
   description = "Installs archives that hold .pak files and nothing else of use: the paks go to pak_mods/.",
+  license = "MIT OR Apache-2.0",
 
   installer = {
     priority = 50,

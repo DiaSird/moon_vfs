@@ -5,6 +5,7 @@ return {
   version = "1.0.0",
   author = "moon_vfs",
   description = "Tools menu › Hello: counts the mods of the profile. Try its settings.",
+  license = "MIT OR Apache-2.0",
 
   settings = {
     { id = "greeting", kind = "text", label = "Greeting", default = "Hello" },

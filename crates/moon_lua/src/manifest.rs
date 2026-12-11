@@ -99,6 +99,8 @@ pub struct Info {
     pub version: String,
     pub author: String,
     pub description: String,
+    /// An SPDX expression as in `Cargo.toml` (`MIT OR Apache-2.0`); empty: not said.
+    pub license: String,
     /// Game ids it is for; empty: every game.
     pub games: Vec<String>,
     pub settings: Vec<Field>,
@@ -140,6 +142,7 @@ impl Info {
             version: text("version")?,
             author: text("author")?,
             description: text("description")?,
+            license: text("license")?,
             games: t.get::<Option<Vec<String>>>("games")?.unwrap_or_default(),
             settings: fields(t.get("settings")?)?,
             installer,
@@ -176,7 +179,7 @@ mod tests {
     fn reads_the_plugin_table() {
         let i = info(
             r#"return {
-                name = "Wilds", version = "1.0", games = { "monsterhunterwilds" },
+                name = "Wilds", version = "1.0", license = "MIT OR Apache-2.0", games = { "monsterhunterwilds" },
                 settings = {
                     { id = "on", kind = "bool", label = "On", default = true },
                     { id = "mode", kind = "choice", choices = { "a", "b" } },
@@ -192,6 +195,7 @@ mod tests {
             ("folder", "Wilds", Some(50), Some("Rename"))
         );
         assert_eq!(i.events, ["before_run"]);
+        assert_eq!(i.license, "MIT OR Apache-2.0");
         let defaults: Vec<_> = i.settings.iter().map(|f| f.default.clone()).collect();
         assert_eq!(defaults, [Value::Bool(true), Value::Text("a".into()), Value::Number(2.0)]);
         assert!(i.applies_to("MonsterHunterWilds") && !i.applies_to("skyrimse"));
