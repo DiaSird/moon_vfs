@@ -25,6 +25,7 @@ eframe                      = { workspace = true, features = ["accesskit", "clip
 egui.workspace              = true
 egui_extras.workspace       = true
 egui_glass.workspace        = true
+egui_code_editor.workspace  = true
 exe_icon.workspace          = true
 image.workspace             = true
 moon_archive.workspace      = true

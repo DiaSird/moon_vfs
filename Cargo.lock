@@ -1214,6 +1214,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "egui_code_editor"
+version = "0.1.0"
+source = "git+https://github.com/SARDONYX-sard/egui_widgets?rev=2d1faaf0a81b3ac1b3f2f584d7245f814da70965#2d1faaf0a81b3ac1b3f2f584d7245f814da70965"
+dependencies = [
+ "egui",
+ "egui_widgets",
+ "imara-diff",
+ "regex",
+]
+
+[[package]]
 name = "egui_extras"
 version = "0.38.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1254,6 +1265,14 @@ dependencies = [
  "log",
  "profiling",
  "winit",
+]
+
+[[package]]
+name = "egui_widgets"
+version = "0.1.0"
+source = "git+https://github.com/SARDONYX-sard/egui_widgets?rev=2d1faaf0a81b3ac1b3f2f584d7245f814da70965#2d1faaf0a81b3ac1b3f2f584d7245f814da70965"
+dependencies = [
+ "egui",
 ]
 
 [[package]]
@@ -2040,6 +2059,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65b27460c2c92b037f3f94c538ed9a3342f3fdf923606781629ccb35f82d042a"
 
 [[package]]
+name = "imara-diff"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2f01d462f766df78ab820dd06f5eb700233c51f0f4c2e846520eaf4ba6aa5c5c"
+dependencies = [
+ "hashbrown 0.15.5",
+ "memchr",
+]
+
+[[package]]
 name = "indexmap"
 version = "2.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2598,6 +2627,7 @@ dependencies = [
  "dirs 7.0.0",
  "eframe",
  "egui",
+ "egui_code_editor",
  "egui_extras",
  "egui_glass",
  "exe_icon",

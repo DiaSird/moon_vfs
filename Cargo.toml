@@ -16,6 +16,8 @@ repository   = "https://github.com/SARDONYX-sard/moon_vfs"
 # workspace members
 bethesda_save = { path = "crates/bethesda_save" }
 egui_glass    = { path = "crates/egui_glass" }
+# The INI editor's text area; pinned: the crate has no releases.
+egui_code_editor = { git = "https://github.com/SARDONYX-sard/egui_widgets", rev = "2d1faaf0a81b3ac1b3f2f584d7245f814da70965" }
 exe_icon      = { path = "crates/exe_icon" }
 moon_archive  = { path = "crates/moon_archive" }
 moon_core     = { path = "crates/moon_core" }

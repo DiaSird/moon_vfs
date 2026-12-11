@@ -3,10 +3,15 @@
 //!
 //! The games write INIs in the system code page; a file that is not UTF-8 is edited as one
 //! character per byte and written back the same way, so no byte changes unless edited.
+//!
+//! The text area is `egui_code_editor`'s: INI highlighting, line numbers, find; `Ctrl+S` saves.
+
+mod language;
 
 use std::path::PathBuf;
 
 use egui::{RichText, Ui};
+use egui_code_editor::{CodeEditor, CodeEditorState, EditorCommand};
 use egui_glass::{Button, Palette};
 use moon_i18n::{k, t};
 use moon_plugin::{PanelCtx, Request, Tool};
@@ -21,11 +26,14 @@ pub(super) struct IniEditor {
     /// The text differs from the file.
     dirty: bool,
     error: Option<String>,
+    /// The editor's cursor, undo and search; one per open file.
+    state: CodeEditorState,
 }
 
 impl IniEditor {
     fn load(&mut self) {
         self.dirty = false;
+        self.state = CodeEditorState::default();
         self.error = None;
         let Some(path) = self.files.get(self.selected) else {
             self.text.clear();
@@ -95,8 +103,7 @@ impl Tool for IniEditor {
             let save =
                 Button::new(if self.dirty { t(k::ini_editor::SAVE_DIRTY) } else { t(k::common::SAVE) }).primary();
             if ui.add_enabled(self.dirty, save).clicked() {
-                ctx.requests.push(Request::WriteFile(self.files[self.selected].clone(), self.bytes()));
-                self.dirty = false;
+                self.save(ctx);
             }
             if ui.add(Button::new(t(k::ini_editor::RELOAD)).ghost()).clicked() {
                 self.load();
@@ -106,9 +113,20 @@ impl Tool for IniEditor {
         if let Some(error) = &self.error {
             ui.colored_label(p.danger, error);
         }
-        egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
-            let editor = egui::TextEdit::multiline(&mut self.text).code_editor().desired_width(f32::INFINITY);
-            self.dirty |= ui.add_sized(ui.available_size(), editor).changed();
-        });
+        let output = CodeEditor::new("ini_editor", &mut self.text).language(&language::Ini).show(ui, &mut self.state);
+        self.dirty |= output.changed;
+        // The plain keymap leaves Ctrl+S to the host; Vim's `:w` comes as a command.
+        let ctrl_s = egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::S);
+        let shortcut = output.response.has_focus() && ui.input_mut(|i| i.consume_shortcut(&ctrl_s));
+        if (shortcut || output.command == Some(EditorCommand::Save)) && self.dirty {
+            self.save(ctx);
+        }
+    }
+}
+
+impl IniEditor {
+    fn save(&mut self, ctx: &mut PanelCtx<'_>) {
+        ctx.requests.push(Request::WriteFile(self.files[self.selected].clone(), self.bytes()));
+        self.dirty = false;
     }
 }
