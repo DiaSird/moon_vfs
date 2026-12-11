@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use moon_store::Store;
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq as _};
 
-use crate::{ModKind, ModList, error::Result};
+use crate::{Instance, ModKind, ModList, error::Result};
 
 #[derive(Debug, Clone)]
 pub struct Profile {
@@ -72,6 +72,28 @@ impl Profile {
     }
 }
 
+impl Instance {
+    /// Rename a mod or separator entry in every stored profile except `skip` (the open one,
+    /// which the session saves itself). Like MO2: without this the other profiles would drop
+    /// the old name and pick the new directory up as a new, disabled mod at the end.
+    ///
+    /// # Errors
+    /// Fails on a store error; profiles before the failing one are already updated.
+    pub fn rename_in_profiles(&self, from: &str, to: &str, kind: ModKind, skip: &str) -> Result<()> {
+        for name in self.profile_names()? {
+            if name == skip {
+                continue;
+            }
+            let Some(mut mods) = Profile::read(&self.store, &self.profiles_ns, &name)? else { continue };
+            let id = mods.entries().iter().find(|e| e.kind == kind && e.name.eq_ignore_ascii_case(from)).map(|e| e.id);
+            let Some(entry) = id.and_then(|id| mods.get_mut(id)) else { continue };
+            to.clone_into(&mut entry.name);
+            self.profile(&name, mods).save()?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::{AppHome, GameRegistry, Instance, InstanceConfig, ModKind, ModList};
@@ -105,5 +127,14 @@ mod tests {
         assert_eq!(instance.config.selected_profile, "Main");
         instance.remove_profile("Q").unwrap();
         assert_eq!(instance.profile_names().unwrap(), ["Main", "P"]);
+
+        instance.rename_in_profiles("A", "b", ModKind::Regular, "Main").unwrap();
+        let names = |p: &str| {
+            let mods = super::Profile::read(&instance.store, &instance.profiles_ns, p).unwrap().unwrap();
+            mods.entries().iter().map(|e| (e.name.clone(), e.enabled)).collect::<Vec<_>>()
+        };
+        let renamed = [("DLC".to_owned(), true), ("Group".to_owned(), false), ("b".to_owned(), true)];
+        assert_eq!(names("P"), renamed);
+        assert_ne!(names("Main"), names("P"));
     }
 }

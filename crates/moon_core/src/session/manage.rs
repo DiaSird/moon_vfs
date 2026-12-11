@@ -81,13 +81,15 @@ impl Session {
         if to.exists() && !from.to_string_lossy().eq_ignore_ascii_case(&to.to_string_lossy()) {
             return Err(Error::Invalid(format!("`{new_name}` already exists")));
         }
+        let (old_name, kind) = (entry.name.clone(), entry.kind);
         std::fs::rename(&from, &to).at(&from)?;
         self.edit(|list| {
             if let Some(entry) = list.get_mut(id) {
                 new_name.clone_into(&mut entry.name);
             }
         });
-        self.save()
+        self.save()?;
+        self.instance.rename_in_profiles(&old_name, new_name, kind, &self.profile.name)
     }
 
     /// Move mod directories to the recycle bin and drop them from the list. Returns how many
