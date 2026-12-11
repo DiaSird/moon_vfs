@@ -15,8 +15,10 @@ use crate::jobs::Done;
 pub(crate) struct Downloads {
     /// Links from other processes; `None` when listening failed.
     pub inbox: Option<Inbox>,
-    /// Links that came before the Nexus login finished.
+    /// Links that came before the Nexus login finished, or while an instance opens.
     waiting: Vec<String>,
+    /// An instance being opened for a link of its game: links wait until it is open.
+    pub opening: Option<String>,
     active: Vec<Active>,
     next_id: u64,
     /// Downloads finished so far: the downloads tab reads its folder again when it changes.
@@ -36,7 +38,8 @@ impl App {
     /// Start a download for `link` (as the browser passed it).
     pub(crate) fn nxm_link(&mut self, link: String) {
         // At start the saved key is still being checked, or the instance still opening.
-        if self.nexus.checking || (self.session.is_none() && self.jobs.is_busy()) {
+        let starting = self.session.is_none() && self.jobs.is_busy();
+        if self.nexus.checking || starting || self.downloads.opening.is_some() {
             self.downloads.waiting.push(link);
             return;
         }
@@ -47,12 +50,28 @@ impl App {
         let Some(client) = self.nexus.client.clone() else {
             return self.error(t(k::nexus::DOWNLOAD_NEEDS_LOGIN));
         };
-        let Some(session) = &self.session else { return self.error(t(k::nexus::DOWNLOAD_NEEDS_INSTANCE)) };
-        let domain = &session.instance.game.nexus_domain;
-        if !domain.is_empty() && !domain.eq_ignore_ascii_case(&parsed.game) {
-            let args = [("game", parsed.game.as_str()), ("instance", session.instance.name())];
-            return self.error(tf(k::nexus::DOWNLOAD_OTHER_GAME, &args));
+        let current = self.session.as_ref().map(|s| &s.instance);
+        let fits = current
+            .is_some_and(|i| i.game.nexus_domain.is_empty() || i.game.nexus_domain.eq_ignore_ascii_case(&parsed.game));
+        if !fits {
+            // MO2 downloads into the open instance only; the instance of the link's game is
+            // what the user means, so open it when there is one.
+            if let Some(name) = self.instance_for(&parsed.game) {
+                self.info(tf(k::nexus::DOWNLOAD_OPENING, &[("instance", &name)]));
+                self.downloads.waiting.push(link);
+                self.downloads.opening = Some(name.clone());
+                self.open_instance(&name);
+                return;
+            }
+            return match current {
+                Some(i) => {
+                    let args = [("game", parsed.game.as_str()), ("instance", i.name())];
+                    self.error(tf(k::nexus::DOWNLOAD_OTHER_GAME, &args));
+                }
+                None => self.error(t(k::nexus::DOWNLOAD_NEEDS_INSTANCE)),
+            };
         }
+        let Some(session) = &self.session else { return };
         let dir = session.instance.downloads_dir();
         let id = self.downloads.next_id;
         self.downloads.next_id += 1;
@@ -69,7 +88,18 @@ impl App {
         }
     }
 
-    /// Links that waited for the login.
+    /// The instance whose game Nexus calls `domain`; the last used one first.
+    fn instance_for(&self, domain: &str) -> Option<String> {
+        let last = self.settings.last_instance.iter();
+        last.chain(&self.instances)
+            .find(|name| {
+                moon_core::Instance::nexus_domain_of(&self.home, &self.games, name)
+                    .is_some_and(|d| d.eq_ignore_ascii_case(domain))
+            })
+            .cloned()
+    }
+
+    /// Links that waited for the login or for an instance to open.
     pub(super) fn nxm_after_login(&mut self) {
         for link in std::mem::take(&mut self.downloads.waiting) {
             self.nxm_link(link);

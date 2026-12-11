@@ -202,6 +202,7 @@ impl App {
                 }
                 self.session = Some(*session);
                 self.restore_collapsed();
+                self.downloads.opening = None;
                 self.nxm_after_login();
                 // Started from a shortcut: run its program now that the instance is open.
                 if let Some(title) = self.pending_run.take() {
@@ -215,7 +216,12 @@ impl App {
                     }
                 }
             }
-            Done::Opened(Err(e)) => self.error(e),
+            Done::Opened(Err(e)) => {
+                self.error(e);
+                // Links waiting for this instance report why they cannot go anywhere.
+                self.downloads.opening = None;
+                self.nxm_after_login();
+            }
             Done::Installed(Ok(name)) => {
                 if let Some(session) = &mut self.session {
                     match session.add_installed(&name) {
@@ -269,16 +275,20 @@ impl App {
         }
     }
 
-    fn open_instance(&mut self, name: &str) {
+    pub(super) fn open_instance(&mut self, name: &str) {
         match Instance::open(&self.home, &self.games, name) {
             Ok(instance) => {
                 let profile = instance.config.selected_profile.clone();
-                self.info(format!("Scanning {name}…"));
+                self.info(tf(k::status::SCANNING, &[("name", name)]));
                 self.jobs.open(instance, profile);
             }
             Err(e) => {
                 self.settings.last_instance = None;
                 self.error(e.to_string());
+                // Links waiting for it would wait forever.
+                if self.downloads.opening.take().is_some() {
+                    self.nxm_after_login();
+                }
             }
         }
     }

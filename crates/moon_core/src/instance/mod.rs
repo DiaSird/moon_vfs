@@ -89,6 +89,13 @@ impl Instance {
         games.get(&config.game)?.program(&config.game_dir)
     }
 
+    /// The Nexus site name of instance `name`'s game, read without opening the instance (to
+    /// send a download to the instance of its game). `None`: unknown.
+    pub fn nexus_domain_of(home: &AppHome, games: &GameRegistry, name: &str) -> Option<String> {
+        let config: InstanceConfig = home.store().get(ns::INSTANCE, name).ok()??;
+        games.get(&config.game).map(|g| g.nexus_domain.clone()).filter(|d| !d.is_empty())
+    }
+
     fn with(home: &AppHome, name: &str, config: InstanceConfig, game: GameDef) -> Self {
         Self {
             name: name.to_owned(),
