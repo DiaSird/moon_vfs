@@ -142,7 +142,8 @@ impl Row<'_> {
                 band,
                 entry,
                 !row_ctx.collapsed,
-                self.session.meta(id).and_then(|m| m.color),
+                crate::ui::mod_menu::color_preview(ui.ctx(), id)
+                    .or_else(|| self.session.meta(id).and_then(|m| m.color)),
             ));
         }
         resp.context_menu(|ui| {

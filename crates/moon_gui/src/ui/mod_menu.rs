@@ -209,16 +209,35 @@ fn remove(ui: &mut Ui, ids: &[ModId], name: &str, label: &str, out: &mut Vec<Act
     act(ui, out, label, Action::Open(confirm));
 }
 
-/// egui's color picker (any color, as MO2's color dialog), applied with OK: a change per
-/// drag step would rewrite `meta.ini` every frame.
+/// Where the picker keeps the colour being chosen, with the pass it was last shown in.
+fn preview_key(id: ModId) -> egui::Id {
+    egui::Id::unique(("separator_color", id))
+}
+
+/// The colour being picked for separator `id`, while its picker is open: the row shows it
+/// at once, before OK writes it.
+pub(crate) fn color_preview(ctx: &egui::Context, id: ModId) -> Option<[u8; 3]> {
+    let (color, pass) = ctx.data(|d| d.get_temp::<(egui::Color32, u64)>(preview_key(id)))?;
+    // Shown this pass or the last: a picker closed without OK leaves the saved colour.
+    (ctx.cumulative_pass_nr().saturating_sub(pass) <= 1).then(|| [color.r(), color.g(), color.b()])
+}
+
+/// egui's color picker (any color, as MO2's color dialog). The row follows it live; OK
+/// writes it: a change per drag step would rewrite `meta.ini` every frame.
 fn colors(ui: &mut Ui, id: ModId, current: Option<[u8; 3]>, out: &mut Vec<Action>) {
-    let key = ui.scope_id().with(("separator_color", id));
+    let key = preview_key(id);
     let [r, g, b] = current.unwrap_or([0xff, 0xf5, 0x7a]);
-    let mut color = ui.data_mut(|d| *d.get_temp_mut_or(key, egui::Color32::from_rgb(r, g, b)));
+    let saved = egui::Color32::from_rgb(r, g, b);
+    // A picker opened again starts from the saved colour, not from one left without OK.
+    let pass = ui.ctx().cumulative_pass_nr();
+    let mut color = ui
+        .data(|d| d.get_temp::<(egui::Color32, u64)>(key))
+        .filter(|&(_, at)| pass.saturating_sub(at) <= 1)
+        .map_or(saved, |(c, _)| c);
     egui::color_picker::color_picker_color32(ui, &mut color, egui::color_picker::Alpha::Opaque);
-    ui.data_mut(|d| d.insert_temp(key, color));
+    ui.data_mut(|d| d.insert_temp(key, (color, pass)));
     if ui.button(t(k::common::OK)).clicked() {
-        ui.data_mut(|d| d.remove::<egui::Color32>(key));
+        ui.data_mut(|d| d.remove::<(egui::Color32, u64)>(key));
         out.push(Action::Manage(Manage::SetColor(id, Some([color.r(), color.g(), color.b()]))));
         ui.close();
     }
