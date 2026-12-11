@@ -42,7 +42,7 @@ pub(super) struct Env<'a> {
 impl Pick {
     pub(super) fn load() -> Self {
         let steam = Steam::locate();
-        let mo2 = moon_core::mo2::instances::global_instances();
+        let mo2 = moon_core::mo2::instances::known_instances();
         Self {
             steam_found: steam.is_some(),
             apps: steam.map(|s| s.installed_apps()).unwrap_or_default(),

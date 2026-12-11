@@ -2,10 +2,16 @@
 //
 // Written with reference to Mod Organizer 2 (https://github.com/ModOrganizer2/modorganizer):
 // - src/instancemanager.cpp (global instances in %LOCALAPPDATA%/ModOrganizer)
+// - src/nxmhandler (nxmhandler.ini: the MO2 installations registered for nxm links)
 
-//! MO2's global instances: one folder per instance in `%LOCALAPPDATA%/ModOrganizer`, each
-//! with its `ModOrganizer.ini`. Listed so they can be imported with one click; the INI
+//! MO2's instances on this machine, listed so they can be imported with one click; the INI
 //! usually points mods, downloads and profiles at other drives, which import keeps.
+//!
+//! * Global ones: one folder per instance in `%LOCALAPPDATA%/ModOrganizer`, each with its
+//!   `ModOrganizer.ini`.
+//! * Portable ones: the `ModOrganizer.ini` next to an MO2 installation. Nothing lists those
+//!   installations but `nxmhandler.ini`, where every MO2 that took `nxm://` links is
+//!   recorded with its executable.
 
 use std::path::{Path, PathBuf};
 
@@ -36,6 +42,35 @@ pub fn global_instances() -> Vec<FoundInstance> {
     global_dir().map_or_else(Vec::new, |dir| instances_in(&dir))
 }
 
+/// Every MO2 instance found: the global ones, then the portable ones of the installations
+/// `nxmhandler.ini` names (one whose folder is a global instance's data folder is that
+/// instance, not another).
+pub fn known_instances() -> Vec<FoundInstance> {
+    let Some(global) = global_dir() else { return Vec::new() };
+    let mut found = instances_in(&global);
+    let installs =
+        std::fs::read_to_string(global.join("nxmhandler.ini")).map(|t| installations(&t)).unwrap_or_default();
+    for dir in installs {
+        let same = |f: &FoundInstance| normalize(&f.base) == normalize(&dir) || normalize(&f.dir) == normalize(&dir);
+        if !found.iter().any(same)
+            && let Some(portable) = read(&dir)
+        {
+            found.push(portable);
+        }
+    }
+    found
+}
+
+/// The folders of the MO2 executables `nxmhandler.ini` lists (`[handlers]`, `N\executable`).
+fn installations(text: &str) -> Vec<PathBuf> {
+    let ini = Ini::parse(text);
+    let count = ini.get("handlers", "size").and_then(|n| n.parse::<usize>().ok()).unwrap_or(0);
+    (1..=count)
+        .filter_map(|i| ini.get("handlers", &format!("{i}\\executable")))
+        .filter_map(|exe| Path::new(exe.trim_matches('"')).parent().map(Path::to_path_buf))
+        .collect()
+}
+
 /// Instances in `dir`: each subfolder with a readable `ModOrganizer.ini` naming a game.
 pub fn instances_in(dir: &Path) -> Vec<FoundInstance> {
     let mut found: Vec<FoundInstance> =
@@ -48,7 +83,7 @@ pub fn instances_in(dir: &Path) -> Vec<FoundInstance> {
 /// (with `ModOrganizer.ini`, portable or global), or the data folder of a global instance
 /// (its `base_directory`, which has no INI) or any folder inside that (`mods`, `profiles`).
 pub fn find(dir: &Path) -> Option<FoundInstance> {
-    find_in(dir, &global_instances())
+    find_in(dir, &known_instances())
 }
 
 fn find_in(dir: &Path, globals: &[FoundInstance]) -> Option<FoundInstance> {
@@ -118,5 +153,12 @@ mod tests {
         }
         assert_eq!(find_in(Path::new("D:/GAME/MO SSE2"), &found), None);
         assert_eq!(find_in(&sse, &[]).map(|f| f.name), Some("SkyrimSE".into()));
+    }
+
+    #[test]
+    fn reads_the_installations_of_nxmhandler_ini() {
+        let ini = "[General]\nnoregister=true\n\n[handlers]\nsize=2\n1\\games=\"skyrimse\"\n\
+                   1\\executable=D:\\\\GAME\\\\MO2 SSE\\\\ModOrganizer.exe\n2\\executable=E:/MO2/ModOrganizer.exe\n";
+        assert_eq!(installations(ini), [PathBuf::from("D:\\GAME\\MO2 SSE"), PathBuf::from("E:/MO2")]);
     }
 }

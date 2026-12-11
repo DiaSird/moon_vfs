@@ -8,7 +8,7 @@ use moon_core::{GameRegistry, mo2};
 
 fn main() {
     let games = GameRegistry::default();
-    for found in mo2::instances::global_instances() {
+    for found in mo2::instances::known_instances() {
         match mo2::read_config(&games, &found.dir) {
             Ok(c) => println!(
                 "{}: {} | game {} | base {:?} | mods {} | profile {}",

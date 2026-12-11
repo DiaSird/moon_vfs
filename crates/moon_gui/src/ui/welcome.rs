@@ -74,8 +74,7 @@ impl App {
     fn mo2_card(&mut self, ui: &mut Ui, p: &Palette) {
         // Read once and kept: listing reads every instance's ini.
         let found: Vec<FoundInstance> = ui.data_mut(|d| {
-            d.get_temp_mut_or_insert_with(Id::unique("welcome_mo2"), moon_core::mo2::instances::global_instances)
-                .clone()
+            d.get_temp_mut_or_insert_with(Id::unique("welcome_mo2"), moon_core::mo2::instances::known_instances).clone()
         });
         let missing: Vec<&FoundInstance> =
             found.iter().filter(|f| !self.instances.iter().any(|i| i.eq_ignore_ascii_case(&f.name))).collect();
