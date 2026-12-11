@@ -88,16 +88,20 @@ impl Steam {
     }
 }
 
-/// The Steam app installed at `game_dir`, found from the manifests of its library (the
-/// folder two levels up, `<library>/steamapps/common/<installdir>`): a game set up from a
-/// folder or an MO2 instance gets its app id without Steam being located.
+/// The Steam app installed at `game_dir` or a folder above it (MO2 instances of Unreal games
+/// often point at `<game>/<project>/Binaries/Win64`), found from the manifests of its library
+/// (`<library>/steamapps/common/<installdir>`): a game set up from a folder or an MO2 instance
+/// gets its app id without Steam being located.
 pub fn app_at(game_dir: &Path) -> Option<AppInstall> {
-    let install_dir = game_dir.file_name()?.to_str()?;
-    let common = game_dir.parent()?;
-    let steamapps = common.parent()?;
-    if !common.file_name()?.eq_ignore_ascii_case("common") {
-        return None;
-    }
+    game_dir.ancestors().find_map(|dir| {
+        let common = dir.parent().filter(|c| c.file_name().is_some_and(|n| n.eq_ignore_ascii_case("common")))?;
+        let steamapps = common.parent()?;
+        app_in(steamapps, dir.file_name()?.to_str()?)
+    })
+}
+
+/// The app of `steamapps` whose manifest names `install_dir`.
+fn app_in(steamapps: &Path, install_dir: &str) -> Option<AppInstall> {
     let library = steamapps.parent()?;
     fs::read_dir(steamapps).ok()?.filter_map(|e| e.ok()).find_map(|entry| {
         let name = entry.file_name().into_string().ok()?;
@@ -151,6 +155,8 @@ mod tests {
         fs::write(apps.join("appmanifest_7.acf"), r#""AppState" { "name" "Other" "installdir" "Other" }"#).unwrap();
         fs::write(apps.join("appmanifest_42.acf"), r#""AppState" { "name" "One" "installdir" "Game One" }"#).unwrap();
         assert_eq!(app_at(&apps.join("common/game one")).map(|a| a.app_id), Some(42));
+        // A folder inside the game, as MO2 instances of Unreal games name it.
+        assert_eq!(app_at(&apps.join("common/Game One/Game/Binaries/Win64")).map(|a| a.app_id), Some(42));
         assert_eq!(app_at(lib.path()), None);
     }
 
