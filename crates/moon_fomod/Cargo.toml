@@ -1,0 +1,19 @@
+[package]
+name = "moon_fomod"
+description = "Read FOMOD installers (ModuleConfig.xml), evaluate their conditions and plan the files to install"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT OR Apache-2.0"
+repository.workspace = true
+
+[dependencies]
+roxmltree.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -2521,6 +2521,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "moon_fomod"
+version = "0.1.0"
+dependencies = [
+ "roxmltree",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "moon_grid"
 version = "0.1.0"
 dependencies = [
