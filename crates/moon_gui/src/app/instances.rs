@@ -11,8 +11,9 @@ pub(crate) enum InstanceOp {
     /// Make an instance of a Steam game the manager listed.
     Create(Box<SteamCandidate>),
     Rename(String, String),
-    /// Forget an instance (its folders stay).
-    Remove(String),
+    /// Forget an instance; its folders stay, except the mods folder given (moved to the
+    /// recycle bin; only one `AppHome::own_mods_dir` allows).
+    Remove(String, Option<std::path::PathBuf>),
 }
 
 impl App {
@@ -54,11 +55,18 @@ impl App {
                 tf(k::instances::CREATED, &[("name", &name)])
             }),
             InstanceOp::Rename(from, to) => self.rename_instance(&from, &to),
-            InstanceOp::Remove(name) => {
+            InstanceOp::Remove(name, mods) => {
                 if self.session.as_ref().is_some_and(|s| s.instance.name() == name) {
                     self.apply(super::Action::CloseInstance);
                 }
-                self.home.remove_instance(&name).map(|()| tf(k::instances::REMOVED, &[("name", &name)]))
+                self.home.remove_instance(&name).and_then(|()| {
+                    // After the rows are gone: a failed move leaves files, never a half instance.
+                    if let Some(dir) = mods {
+                        trash::delete(&dir)
+                            .map_err(|e| moon_core::Error::Invalid(format!("{}: {e}", dir.display())))?;
+                    }
+                    Ok(tf(k::instances::REMOVED, &[("name", &name)]))
+                })
             }
         };
         self.instances = self.home.instance_names().unwrap_or_default();

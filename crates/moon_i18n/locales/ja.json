@@ -210,6 +210,7 @@
     "instances": "インスタンス",
     "location": "ロケーション",
     "manager": "インスタンスマネージャー",
+    "mods_stay": "modsフォルダーは残ります (無い、または別のインスタンスが使用中)。",
     "move_from_mod_organizer_2": "MOD ORGANIZER 2 から移行",
     "new_instance": "新しいインスタンス",
     "none_yet": "まだない。",
@@ -219,7 +220,8 @@
     "rename": "名前を変更",
     "renamed": "{from} を {to} に改名",
     "steam_candidates": "インスタンスのない Steam ゲーム",
-    "switch": "このインスタンスに切り替え"
+    "switch": "このインスタンスに切り替え",
+    "trash_mods": "modsフォルダーもごみ箱へ移動"
   },
   "new_game": {
     "a_steam_game_any_folder_or_an_mo2_instance": "Steam のゲーム、任意のフォルダ、または MO2 インスタンス",

@@ -39,6 +39,11 @@ pub(crate) struct InstanceManager {
     /// Steam games without an instance, after "Detect Steam games".
     pub(crate) candidates: Option<Vec<SteamCandidate>>,
     confirm_delete: bool,
+    /// The mods folder the delete may also throw away (read when Delete… is pressed); `None`
+    /// when it is shared or missing.
+    own_mods: Option<std::path::PathBuf>,
+    /// Throw the mods folder away with the instance.
+    trash_mods: bool,
 }
 
 impl InstanceManager {
@@ -52,6 +57,7 @@ impl InstanceManager {
         self.selected = name;
         self.details = None;
         self.confirm_delete = false;
+        self.trash_mods = false;
     }
 }
 
@@ -101,7 +107,13 @@ impl App {
                         }
                         let icon = self.instance_icon(ui.ctx(), &name);
                         let active = m.selected.as_ref() == Some(&name);
-                        if widgets::nav_item_icon(ui, active, icon, &name, "", None).clicked() {
+                        let row = widgets::nav_item_icon(ui, active, icon, &name, "", None);
+                        let current = self.session.as_ref().is_some_and(|s| s.instance.name() == name);
+                        // A second click on the picked one (or a double click) switches to it.
+                        if (row.clicked() && active || row.double_clicked()) && !current {
+                            self.actions.push(Action::OpenInstance(name));
+                            *open = false;
+                        } else if row.clicked() {
                             m.select(Some(name));
                         }
                     }
@@ -191,9 +203,19 @@ impl App {
         ui.add_space(8.0);
         if m.confirm_delete {
             ui.label(RichText::new(tf(k::instances::DELETE_Q, &[("name", &d.name)])).color(p.warn));
+            match &m.own_mods {
+                Some(dir) => {
+                    ui.checkbox(&mut m.trash_mods, t(k::instances::TRASH_MODS));
+                    ui.label(RichText::new(dir.display().to_string()).small().color(p.text3));
+                }
+                None => {
+                    ui.label(RichText::new(t(k::instances::MODS_STAY)).small().color(p.text3));
+                }
+            }
             ui.horizontal(|ui| {
                 if ui.add(Button::new(t(k::instances::DELETE)).danger()).clicked() {
-                    self.actions.push(Action::Instances(InstanceOp::Remove(d.name.clone())));
+                    let mods = m.own_mods.clone().filter(|_| m.trash_mods);
+                    self.actions.push(Action::Instances(InstanceOp::Remove(d.name.clone(), mods)));
                     m.select(None);
                 }
                 if ui.add(Button::new(t(k::common::CANCEL)).ghost()).clicked() {
@@ -202,6 +224,8 @@ impl App {
             });
         } else if ui.add(Button::new(t(k::instances::DELETE_ELLIPSIS)).ghost()).clicked() {
             m.confirm_delete = true;
+            m.trash_mods = false;
+            m.own_mods = self.home.own_mods_dir(&d.name).ok().flatten();
         }
         ui.add_space(12.0);
         let current = self.session.as_ref().is_some_and(|s| s.instance.name() == d.name);

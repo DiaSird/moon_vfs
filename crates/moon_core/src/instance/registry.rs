@@ -2,10 +2,14 @@
 //!
 //! An instance's rows are its config plus three namespace trees (profiles, load orders,
 //! backups), changed in one transaction. Its data folders (mods, downloads, overwrite) are
-//! never deleted here: they may be an MO2 instance's, used in place.
+//! never deleted here: they may be an MO2 instance's, used in place. The instance manager
+//! may move the mods folder to the recycle bin on request, only when [`AppHome::own_mods_dir`]
+//! says no other instance uses it.
+
+use std::path::{Path, PathBuf};
 
 use crate::{
-    AppHome,
+    AppHome, InstanceConfig,
     error::{Error, IoAt as _, Result},
     home::ns,
     session::validate_name,
@@ -17,6 +21,35 @@ fn trees(name: &str) -> [String; 3] {
 }
 
 impl AppHome {
+    /// The mods folder of instance `name` when it may be thrown away with the instance:
+    /// `None` when it does not exist, another instance uses it (or a folder inside it, or
+    /// holds it), or it holds the home or the game.
+    ///
+    /// # Errors
+    /// Fails on a store error.
+    pub fn own_mods_dir(&self, name: &str) -> Result<Option<PathBuf>> {
+        let Some(mods) = self.mods_dir_of(name)? else { return Ok(None) };
+        let Ok(mods) = mods.canonicalize() else { return Ok(None) };
+        // A drive root or a folder holding the home or the game is never "the mods".
+        let holds = |other: &Path| other.canonicalize().is_ok_and(|o| o.starts_with(&mods));
+        let config: Option<InstanceConfig> = self.store().get(ns::INSTANCE, name)?;
+        if mods.parent().is_none() || holds(self.root()) || config.is_some_and(|c| holds(&c.game_dir)) {
+            return Ok(None);
+        }
+        for other in self.instance_names()?.iter().filter(|o| o.as_str() != name) {
+            let Some(dir) = self.mods_dir_of(other)? else { continue };
+            if dir.canonicalize().is_ok_and(|d| d.starts_with(&mods) || mods.starts_with(&d)) {
+                return Ok(None);
+            }
+        }
+        Ok(Some(mods))
+    }
+
+    fn mods_dir_of(&self, name: &str) -> Result<Option<PathBuf>> {
+        let config: Option<InstanceConfig> = self.store().get(ns::INSTANCE, name)?;
+        Ok(config.map(|c| c.expand(&c.mods_dir, &self.instance_dir(name))))
+    }
+
     /// Forget an instance: its config, profiles, load orders and backups. Its folders stay.
     ///
     /// # Errors
@@ -97,5 +130,27 @@ mod tests {
         assert!(home.instance_names().unwrap().is_empty());
         assert!(home.store().keys(&crate::home::ns::profiles("B")).unwrap().is_empty());
         assert!(home.instance_dir("B").is_dir(), "folders stay");
+    }
+
+    #[test]
+    fn a_mods_folder_another_instance_uses_is_not_its_own() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = AppHome::open(tmp.path().join(".moon_vfs")).unwrap();
+        let games = GameRegistry::default();
+        let shared = tmp.path().join("mo2");
+        std::fs::create_dir_all(shared.join("mods")).unwrap();
+        for name in ["A", "B"] {
+            let mut config = InstanceConfig::new("skyrimse", tmp.path().join("game"));
+            config.base_dir = Some(shared.clone());
+            Instance::create(&home, &games, name, config).unwrap();
+        }
+        let config = InstanceConfig::new("skyrimse", tmp.path().join("game"));
+        Instance::create(&home, &games, "C", config).unwrap();
+
+        assert_eq!(home.own_mods_dir("A").unwrap(), None, "shared with B");
+        assert_eq!(home.own_mods_dir("C").unwrap(), None, "no folder yet");
+        std::fs::create_dir_all(home.instance_dir("C").join("mods")).unwrap();
+        let own = home.own_mods_dir("C").unwrap().unwrap();
+        assert!(own.ends_with("mods"));
     }
 }

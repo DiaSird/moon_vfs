@@ -211,6 +211,7 @@
     "instances": "INSTANCES",
     "location": "Location",
     "manager": "Instance manager",
+    "mods_stay": "Its mods folder stays (missing, or used by another instance).",
     "move_from_mod_organizer_2": "MOVE FROM MOD ORGANIZER 2",
     "new_instance": "New instance",
     "none_yet": "None yet.",
@@ -220,7 +221,8 @@
     "rename": "Rename",
     "renamed": "Renamed {from} to {to}",
     "steam_candidates": "STEAM GAMES WITHOUT AN INSTANCE",
-    "switch": "Switch to this instance"
+    "switch": "Switch to this instance",
+    "trash_mods": "Also move its mods folder to the recycle bin"
   },
   "new_game": {
     "a_steam_game_any_folder_or_an_mo2_instance": "A Steam game, any folder, or an MO2 instance",
