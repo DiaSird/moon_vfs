@@ -120,15 +120,20 @@ pub fn paint_window(ctx: &egui::Context, s: &Surface<'_>) -> Rect {
     let cr = CornerRadius::same(radius);
     let painter = ctx.layer_painter(egui::LayerId::background());
     let os = s.backdrop.is_os() && s.transparent;
+    // Under an OS backdrop, the glass is a lighter tint: the OS already frosts it.
+    let fill = if os { p.glass.gamma_multiply(0.55) } else { p.glass };
+    let mut frost = None;
     if s.backdrop == Backdrop::Wallpaper || !s.transparent {
         let tex = paint::wallpaper_texture(ctx, &p);
         paint::cover_image(&painter, rect, cr, &tex, Color32::WHITE);
+        frost = Some((rect, paint::cover_uv(rect, &tex), tex, fill));
     }
     if let Some((tex, opacity)) = s.image {
         paint::cover_image(&painter, rect, cr, tex, Color32::WHITE.gamma_multiply(opacity.clamp(0.0, 1.0)));
+        // A picture is sharp: sampled under a dialog it would show through, not frost.
+        frost = None;
     }
-    // Under an OS backdrop, the glass is a lighter tint: the OS already frosts it.
-    let fill = if os { p.glass.gamma_multiply(0.55) } else { p.glass };
+    crate::frost::set_source(ctx, frost);
     painter.rect_filled(rect, cr, fill);
     if s.custom_frame && radius > 0 {
         painter.rect_stroke(rect.shrink(0.5), cr, Stroke::new(1.0, p.glass_border), egui::StrokeKind::Inside);

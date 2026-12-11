@@ -135,14 +135,27 @@ pub fn vsep(ui: &mut Ui, height: f32) {
 /// A card: a panel on the glass.
 pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {
     let p = Palette::get(ui.ctx());
-    Frame::new().fill(p.fill).stroke(Stroke::new(1.0, p.line)).corner_radius(10).inner_margin(Margin::same(10)).show(
-        ui,
-        |ui| {
+    let out = Frame::new()
+        .fill(p.fill)
+        .stroke(Stroke::new(1.0, p.line))
+        .corner_radius(CARD_RADIUS)
+        .inner_margin(Margin::same(10))
+        .show(ui, |ui| {
             ui.set_width(ui.available_width());
             add(ui)
-        },
-    )
+        });
+    // CSS glass's `inset 0 1px 0` highlight: the card reads as a raised pane, not a box.
+    let r = out.response.rect;
+    let corner = f32::from(CARD_RADIUS);
+    ui.painter().hline(
+        (r.left() + corner)..=(r.right() - corner),
+        r.top() + 1.0,
+        Stroke::new(1.0, p.glass_hi.gamma_multiply(0.5)),
+    );
+    out
 }
+
+const CARD_RADIUS: u8 = 10;
 
 /// A thin capsule progress bar.
 pub fn progress(ui: &mut Ui, frac: f32, width: f32) -> Response {

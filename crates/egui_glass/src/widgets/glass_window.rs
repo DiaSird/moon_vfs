@@ -19,6 +19,10 @@ pub struct GlassWindow {
     scroll: bool,
 }
 
+/// Room between the window's edge and its content.
+const MARGIN: i8 = 18;
+const RADIUS: u8 = 14;
+
 /// The screen share [`GlassWindow::tall`] uses: high enough for long lists, low enough to
 /// leave the main window visible around it.
 pub const TALL_SHARE: f32 = 0.7;
@@ -73,7 +77,12 @@ impl GlassWindow {
             // The frame's margins (18 each side) are outside the size.
             size.y = (ctx.content_rect().height() * share - 36.0).max(240.0);
         }
-        let frame = egui::Frame::window(&ctx.global_style()).inner_margin(18).corner_radius(14);
+        // The sheet is painted by `frost::paint_sheet` (first thing in the content, so under
+        // it); the frame keeps the border and the shadow.
+        let frame = egui::Frame::window(&ctx.global_style())
+            .inner_margin(MARGIN)
+            .corner_radius(RADIUS)
+            .fill(egui::Color32::TRANSPARENT);
         let window = egui::Window::new(&self.title)
             .id(self.id)
             .title_bar(false)
@@ -87,6 +96,9 @@ impl GlassWindow {
         let window = if fixed { window.default_size(size) } else { window.default_width(size.x) };
         let mut close = false;
         let out = window.show(ctx, |ui| {
+            let sheet = ui.max_rect().expand(f32::from(MARGIN));
+            let painter = ui.ctx().layer_painter(ui.layer_id()).with_clip_rect(sheet);
+            crate::frost::paint_sheet(&painter, sheet, egui::CornerRadius::same(RADIUS));
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
                     ui.label(RichText::new(&self.title).size(17.0).strong().color(p.text));

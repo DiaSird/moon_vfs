@@ -10,6 +10,7 @@
 
 pub mod chrome;
 pub mod fonts;
+pub mod frost;
 pub mod paint;
 pub mod palette;
 pub mod widgets;

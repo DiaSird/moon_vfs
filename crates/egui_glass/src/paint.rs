@@ -69,11 +69,15 @@ pub fn wallpaper_texture(ctx: &egui::Context, p: &Palette) -> TextureHandle {
 
 /// Paints a texture covering `rect` (cropped to keep its aspect), with rounded corners.
 pub fn cover_image(painter: &Painter, rect: Rect, radius: CornerRadius, tex: &TextureHandle, tint: Color32) {
+    painter.add(RectShape::filled(rect, radius, tint).with_texture(tex.id(), cover_uv(rect, tex)));
+}
+
+/// The UVs of `tex` that [`cover_image`] shows over `rect`.
+pub fn cover_uv(rect: Rect, tex: &TextureHandle) -> Rect {
     let size = tex.resolution_vec2();
     let scale = (rect.width() / size.x).max(rect.height() / size.y);
     let shown = rect.size() / (size * scale);
-    let uv = Rect::from_center_size(pos2(0.5, 0.5), shown);
-    painter.add(RectShape::filled(rect, radius, tint).with_texture(tex.id(), uv));
+    Rect::from_center_size(pos2(0.5, 0.5), shown)
 }
 
 /// A rounded rectangle filled with a vertical gradient.
