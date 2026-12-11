@@ -45,6 +45,11 @@ pub(crate) struct RowsCache {
 }
 
 impl RowsCache {
+    /// Background of the overwrite row while the picked mod shares files with it.
+    pub(crate) fn overwrite_tint(&self, p: &Palette) -> Option<egui::Color32> {
+        self.links.overwrite_tint(p)
+    }
+
     /// Bumped on every edit of the list: what panels compare to refresh their caches.
     pub(crate) const fn generation(&self) -> u64 {
         self.generation
@@ -113,11 +118,13 @@ pub(crate) struct Grid<'a> {
     pub drag: &'a mut Option<Drag>,
     pub cache: &'a mut RowsCache,
     pub actions: &'a mut Vec<Action>,
+    /// The overwrite row (under the list) is the selection.
+    pub overwrite_picked: bool,
 }
 
 impl Grid<'_> {
     pub(crate) fn show(self, ui: &mut Ui) {
-        let Self { session, registry, view, selection, drag, cache, actions } = self;
+        let Self { session, registry, view, selection, drag, cache, actions, overwrite_picked } = self;
         let cols = column_layout(registry, view, ui.available_width() - links::GUTTER);
         cache.refresh(session, view, registry);
         let all_enabled = all_enabled(session, cache.visible_ids());
@@ -129,7 +136,8 @@ impl Grid<'_> {
             selection.select_all(cache.visible_ids());
         }
         let picked = match selection.ids() {
-            [one] => Some(*one),
+            _ if overwrite_picked => Some(links::Pick::Overwrite),
+            [one] => Some(links::Pick::Mod(*one)),
             _ => None,
         };
         cache.links.refresh(cache.version, &cache.ids, session, picked);
@@ -174,8 +182,11 @@ impl Grid<'_> {
         if fade > 0.0 {
             let area = body.inner_rect;
             let gutter = Rect::from_min_max(area.min, egui::pos2(area.left() + links::GUTTER, area.bottom()));
-            let painter = ui.painter_at(area);
-            links.paint(&painter, &Palette::get(ui.ctx()), gutter, area.top() - body.state.clamped_offset().y, fade);
+            // The overwrite row sits right under the list: its lines end (or start) there.
+            let below = crate::ui::overwrite_row::ROW_H;
+            let painter = ui.painter_at(area.with_max_y(area.bottom() + below));
+            let top = area.top() - body.state.clamped_offset().y;
+            links.paint(&painter, &Palette::get(ui.ctx()), gutter, top, area.bottom() + below / 2.0, fade);
         }
 
         let (hovered, dropped) = ui.input(|i| {

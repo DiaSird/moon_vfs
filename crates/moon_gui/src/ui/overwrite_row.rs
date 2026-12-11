@@ -16,14 +16,22 @@ pub(crate) const ROW_H: f32 = 26.0;
 /// Mods listed in "Move content to mod" before it scrolls.
 const MENU_H: f32 = 360.0;
 
-/// `selected`: the row is the selection, its files are in the Files tab.
-pub(crate) fn overwrite_row(ui: &mut Ui, session: &Session, selected: bool, out: &mut Vec<Action>) {
+/// `selected`: the row is the selection, its files are in the Files tab. `tint`: the picked
+/// mod shares files with it (see `grid::links`).
+pub(crate) fn overwrite_row(
+    ui: &mut Ui,
+    session: &Session,
+    selected: bool,
+    tint: Option<egui::Color32>,
+    out: &mut Vec<Action>,
+) {
     let p = Palette::get(ui.ctx());
     let files = session.overwrite_files().len();
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
     // Red when files wait there, as MO2 marks it: they apply to every game start but belong
     // to no mod, so a profile switch or a clean-up would lose them.
     let (fill, text) = if files > 0 { (p.danger.gamma_multiply(0.18), p.text) } else { (p.fill, p.text3) };
+    let fill = tint.unwrap_or(fill);
     let fill = if response.hovered() { fill.gamma_multiply(1.6) } else { fill };
     let shape = rect.shrink2(vec2(2.0, 1.0));
     ui.painter().rect_filled(shape, 4.0, fill);

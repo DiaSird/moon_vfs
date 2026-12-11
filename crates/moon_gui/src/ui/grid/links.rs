@@ -6,7 +6,10 @@
 //!  │    [☑] Flinching       <- green: the picked mod replaces its files
 //!  ╰──● [☑] Precision       <- red: it replaces the picked mod's; orange: both
 //!  ^ the gutter: thicker lines for more shared files
+//!  ╰──●  Overwrite         <- under the list, and always last: it replaces whatever it shares
 //! ```
+//!
+//! The overwrite row can be the pick too: its lines then start under the list.
 //!
 //! The relations are computed once per pick (and again after an edit), not per frame; a frame
 //! only looks them up.
@@ -31,12 +34,24 @@ const LINE_DOT: (f32, f32) = (1.5, 3.0);
 const BEND_DISTANCE: f32 = 400.0;
 const BEND_MIN: f32 = 0.3;
 
+/// What the links start from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Pick {
+    Mod(ModId),
+    /// The overwrite row under the list.
+    Overwrite,
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Links {
-    /// What the links were computed from: rows version and the picked mod.
-    key: Option<(u64, ModId)>,
-    /// Display index of the picked row.
+    /// What the links were computed from: rows version and the pick.
+    key: Option<(u64, Pick)>,
+    /// Display index of the picked row (`None` for the overwrite row or a hidden mod).
     picked_row: Option<usize>,
+    /// The pick is the overwrite row.
+    from_overwrite: bool,
+    /// The picked mod's relation with the overwrite folder.
+    overwrite: Option<Relation>,
     /// Related mods, sorted by id (looked up per drawn row).
     by_id: Vec<(ModId, Relation)>,
     /// Related rows by display index (for the lines; also rows scrolled out of view).
@@ -47,9 +62,10 @@ pub(crate) struct Links {
 }
 
 impl Links {
-    /// Recompute when the rows or the pick changed. `picked`: the only selected mod.
-    pub(super) fn refresh(&mut self, rows_version: u64, ids: &[ModId], session: &Session, picked: Option<ModId>) {
-        let key = picked.map(|id| (rows_version, id));
+    /// Recompute when the rows or the pick changed. `picked`: the only selected mod, or the
+    /// overwrite row.
+    pub(super) fn refresh(&mut self, rows_version: u64, ids: &[ModId], session: &Session, picked: Option<Pick>) {
+        let key = picked.map(|pick| (rows_version, pick));
         if key == self.key {
             return;
         }
@@ -58,15 +74,27 @@ impl Links {
         self.rows.clear();
         self.max = 0;
         self.picked_row = None;
+        self.from_overwrite = false;
+        self.overwrite = None;
         self.cursor = None;
-        let Some(picked) = picked else { return };
-        self.picked_row = ids.iter().position(|&id| id == picked);
-        let Some(layer) = session.layer_of(picked) else { return };
-        for relation in session.overlay().relations(layer) {
-            if let Some(id) = session.mod_of_layer(relation.layer) {
-                self.by_id.push((id, relation));
-                self.max = self.max.max(relation.count());
+        let layer = match picked {
+            None => return,
+            Some(Pick::Overwrite) => {
+                self.from_overwrite = true;
+                session.overwrite_layer()
             }
+            Some(Pick::Mod(picked)) => {
+                self.picked_row = ids.iter().position(|&id| id == picked);
+                let Some(layer) = session.layer_of(picked) else { return };
+                layer
+            }
+        };
+        for relation in session.overlay().relations(layer) {
+            match session.mod_of_layer(relation.layer) {
+                Some(id) => self.by_id.push((id, relation)),
+                None => self.overwrite = Some(relation),
+            }
+            self.max = self.max.max(relation.count());
         }
         self.by_id.sort_unstable_by_key(|(id, _)| *id);
         // One pass over the rows; the related mods are found by binary search.
@@ -117,24 +145,39 @@ impl Links {
         Some(color(p, relation).gamma_multiply(scaled(ROW_TINT, strength(relation.count(), self.max))))
     }
 
+    /// Background of the overwrite row while it shares files with the picked mod.
+    pub(crate) fn overwrite_tint(&self, p: &Palette) -> Option<Color32> {
+        let relation = self.overwrite?;
+        Some(color(p, relation).gamma_multiply(scaled(ROW_TINT, strength(relation.count(), self.max))))
+    }
+
     /// The lines in the gutter. `top`: screen y of row 0 (may be above the view);
-    /// `fade`: 0..1 while the pick appears.
-    pub(super) fn paint(&self, painter: &Painter, p: &Palette, gutter: Rect, top: f32, fade: f32) {
-        let Some(picked) = self.picked_row else { return };
+    /// `overwrite_y`: screen y of the overwrite row's middle; `fade`: 0..1 while the pick
+    /// appears.
+    pub(super) fn paint(&self, painter: &Painter, p: &Palette, gutter: Rect, top: f32, overwrite_y: f32, fade: f32) {
         let y = |row: usize| top + (row as f32 + 0.5) * ROW_H;
-        let from = pos2(gutter.right(), y(picked));
-        for &(row, relation) in &self.rows {
+        let from = match self.picked_row {
+            _ if self.from_overwrite => pos2(gutter.right(), overwrite_y),
+            Some(picked) => pos2(gutter.right(), y(picked)),
+            None => return,
+        };
+        let line = |to: egui::Pos2, relation: Relation| {
             let strength = strength(relation.count(), self.max);
             let c = color(p, relation).gamma_multiply(scaled(LINE_ALPHA, strength) * fade);
-            let to = pos2(gutter.right(), y(row));
             let far = ((to.y - from.y).abs() / BEND_DISTANCE).clamp(BEND_MIN, 1.0);
             let bend = egui::lerp(gutter.right()..=gutter.left() + 2.0, far);
             let points = [from, pos2(bend, from.y), pos2(bend, to.y), to];
             let stroke = Stroke::new(scaled(LINE_WIDTH, strength), c);
             painter.add(CubicBezierShape::from_points_stroke(points, false, Color32::TRANSPARENT, stroke));
             painter.circle_filled(to, scaled(LINE_DOT, strength), c);
+        };
+        for &(row, relation) in &self.rows {
+            line(pos2(gutter.right(), y(row)), relation);
         }
-        if !self.rows.is_empty() {
+        if let Some(relation) = self.overwrite {
+            line(pos2(gutter.right(), overwrite_y), relation);
+        }
+        if !self.rows.is_empty() || self.overwrite.is_some() {
             painter.circle_filled(from, 3.5, p.accent.gamma_multiply(fade));
         }
         if let Some(row) = self.cursor_row() {

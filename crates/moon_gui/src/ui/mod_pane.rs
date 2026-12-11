@@ -61,7 +61,8 @@ impl App {
         let grid_h = (ui.available_height() - FILTER_H - super::overwrite_row::ROW_H).max(60.0);
         ui.allocate_ui(vec2(ui.available_width(), grid_h), |ui| self.grid(ui));
         if let Some(session) = &self.session {
-            super::overwrite_row::overwrite_row(ui, session, self.overwrite_selected, &mut self.actions);
+            let tint = self.rows.overwrite_tint(&p);
+            super::overwrite_row::overwrite_row(ui, session, self.overwrite_selected, tint, &mut self.actions);
         }
 
         ui.horizontal(|ui| {

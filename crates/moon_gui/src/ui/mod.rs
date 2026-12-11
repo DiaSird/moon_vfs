@@ -88,6 +88,7 @@ impl App {
             drag: &mut self.drag,
             cache: &mut self.rows,
             actions: &mut self.actions,
+            overwrite_picked: self.overwrite_selected,
         }
         .show(ui);
     }

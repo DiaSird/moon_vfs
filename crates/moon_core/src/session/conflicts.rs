@@ -41,7 +41,7 @@ impl Session {
     }
 
     /// The overlay layer of the overwrite directory: after every active mod.
-    fn overwrite_layer(&self) -> u32 {
+    pub fn overwrite_layer(&self) -> u32 {
         self.layers.len() as u32
     }
 
