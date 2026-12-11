@@ -5,7 +5,7 @@
 use moon_nexus::{Client, User};
 
 use super::App;
-use crate::jobs::NexusLogin;
+use crate::jobs::{KeySource, NexusLogin};
 
 /// The program's name and version, sent to Nexus with every request.
 const APP_NAME: &str = "moon_vfs";
@@ -32,7 +32,7 @@ pub(crate) fn client(key: &str) -> Client {
 impl App {
     /// Log in with the saved key, if there is one: at start, so the account is ready.
     pub(super) fn nexus_resume(&mut self) {
-        self.nexus.checking = self.jobs.nexus_login(None);
+        self.nexus.checking = self.jobs.nexus_login(KeySource::Saved);
     }
 
     /// Check a pasted key; saved only if Nexus accepts it.
@@ -42,7 +42,16 @@ impl App {
             return;
         }
         self.nexus.error = None;
-        self.nexus.checking = self.jobs.nexus_login(Some(key));
+        self.nexus.checking = self.jobs.nexus_login(KeySource::Typed(key));
+    }
+
+    /// Take over the key MO2 saved; ours from then on (MO2's is left as it is).
+    pub(crate) fn nexus_import_mo2(&mut self) {
+        if self.nexus.checking {
+            return;
+        }
+        self.nexus.error = None;
+        self.nexus.checking = self.jobs.nexus_login(KeySource::Mo2);
     }
 
     /// Forget the key here and in the credential store.

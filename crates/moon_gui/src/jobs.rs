@@ -38,10 +38,21 @@ impl Done {
     }
 }
 
+/// Where a Nexus login gets its key.
+#[derive(Debug)]
+pub(crate) enum KeySource {
+    /// Ours, saved at the last login.
+    Saved,
+    /// Pasted in Settings.
+    Typed(String),
+    /// The one MO2 saved.
+    Mo2,
+}
+
 /// The end of a Nexus login.
 #[derive(Debug)]
 pub(crate) struct NexusLogin {
-    /// The key was typed in Settings (not the saved one read at start).
+    /// The user asked for it (not the saved key read at start): report the result.
     pub typed: bool,
     /// The client and its user; `None`: no key saved.
     pub result: Result<Option<(moon_nexus::Client, moon_nexus::User)>, String>,
@@ -158,28 +169,31 @@ impl Jobs {
         self.spawn("loot", move || Done::Sorted(moon_loot::sort(&request).map_err(|e| e.to_string())));
     }
 
-    /// Log in to Nexus: with a typed key (saved in the credential store once it works), or
-    /// the saved one. Reading the store can block on a locked keyring, hence the thread.
+    /// Log in to Nexus with a key from `source`; a new key is saved in the credential store
+    /// once it works. Reading a store can block on a locked keyring, hence the thread.
     /// Whether it started.
-    pub(crate) fn nexus_login(&self, typed: Option<String>) -> bool {
+    pub(crate) fn nexus_login(&self, source: KeySource) -> bool {
         self.spawn_quiet("nexus", move || {
-            let is_typed = typed.is_some();
+            let typed = !matches!(source, KeySource::Saved);
             let result = (|| {
-                let key = match typed {
-                    Some(key) => key,
-                    None => match moon_nexus::key::load().map_err(|e| e.to_string())? {
-                        Some(key) => key,
-                        None => return Ok(None),
-                    },
+                let key = match source {
+                    KeySource::Typed(key) => Some(key),
+                    KeySource::Saved => moon_nexus::key::load().map_err(|e| e.to_string())?,
+                    KeySource::Mo2 => Some(
+                        moon_nexus::key::load_mo2()
+                            .map_err(|e| e.to_string())?
+                            .ok_or("MO2 has no saved Nexus key (connect in MO2 first, or paste one)")?,
+                    ),
                 };
+                let Some(key) = key else { return Ok(None) };
                 let client = crate::app::nexus::client(&key);
                 let user = client.validate().map_err(|e| e.to_string())?;
-                if is_typed {
+                if typed {
                     moon_nexus::key::save(&key).map_err(|e| format!("the key works but was not saved: {e}"))?;
                 }
                 Ok(Some((client, user)))
             })();
-            Done::Nexus(NexusLogin { typed: is_typed, result })
+            Done::Nexus(NexusLogin { typed, result })
         })
     }
 

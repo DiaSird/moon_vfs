@@ -49,6 +49,7 @@ impl App {
         );
         ui.add_space(4.0);
         let mut connect = false;
+        let mut import = false;
         ui.horizontal(|ui| {
             let edit = TextEdit::singleline(&mut self.nexus.key_input)
                 .password(true)
@@ -62,6 +63,13 @@ impl App {
                 let _ = open::that_detached(KEYS_PAGE);
             }
         });
+        if cfg!(windows) {
+            let button = Button::new("Use MO2's key").small();
+            import = ui
+                .add_enabled(!self.nexus.checking, button)
+                .on_hover_text("Copy the key MO2 keeps in the Credential Manager; MO2 keeps its own")
+                .clicked();
+        }
         if self.nexus.checking {
             ui.horizontal(|ui| {
                 ui.add(egui::Spinner::new().size(12.0));
@@ -72,6 +80,9 @@ impl App {
         }
         if connect {
             self.nexus_connect();
+        }
+        if import {
+            self.nexus_import_mo2();
         }
     }
 }

@@ -58,6 +58,7 @@ unrar = "0.5.8"
 thiserror = "2.0.21"
 ureq = { version = "3.6.0", features = ["json"] }
 keyring = "4.2.0"
+keyring-core = "1.1.0"
 toml = "1.2.3"
 window-vibrancy = "0.8.1"
 winresource = "0.1.34"
