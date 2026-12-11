@@ -143,8 +143,9 @@ pub(crate) fn row(ui: &mut Ui, session: &Session, selection: &Selection, id: Mod
                     let _ = open::that_detached(url);
                 }
             }
-            // MO2's "Query info": the archive it came from, found on Nexus by its MD5.
-            if !domain.is_empty() {
+            // MO2's "Query info": the archive it came from, found on Nexus by its MD5. Shown
+            // only while that archive is in the downloads: without it there is nothing to hash.
+            if !domain.is_empty() && crate::app::nexus_info::mod_archive(session, id).is_some() {
                 act(ui, &mut out, t(k::nexus::QUERY_INFO), Action::QueryNexus(id));
             }
         }

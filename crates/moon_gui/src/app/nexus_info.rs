@@ -23,6 +23,13 @@ pub(crate) enum NexusTarget {
     Download,
 }
 
+/// The archive mod `id` was installed from, when it is still in the downloads folder: what
+/// "Query info" hashes. MO2 records the file name only, so it is looked for there.
+pub(crate) fn mod_archive(session: &moon_core::Session, id: moon_core::ModId) -> Option<std::path::PathBuf> {
+    let file = session.meta(id).map(|m| m.installation_file.clone()).filter(|f| !f.is_empty())?;
+    Some(session.instance.downloads_dir().join(file)).filter(|p| p.is_file())
+}
+
 impl App {
     /// Look `archive` up on Nexus by its MD5. `quiet`: after an install, where a missing
     /// login or an unknown file is no news worth showing.

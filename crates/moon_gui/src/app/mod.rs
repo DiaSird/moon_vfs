@@ -15,7 +15,7 @@ mod lua;
 mod manage;
 mod mod_tools;
 pub(crate) mod nexus;
-mod nexus_info;
+pub(crate) mod nexus_info;
 pub(crate) mod nxm_ipc;
 pub(crate) mod reveal;
 pub(crate) mod shortcut;

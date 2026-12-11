@@ -96,12 +96,9 @@ impl App {
             Action::QueryNexus(id) => {
                 let Some(session) = &self.session else { return };
                 let Some(entry) = session.mods().get(id) else { return };
-                let file = session.meta(id).map(|m| m.installation_file.clone()).unwrap_or_default();
-                // MO2 records the file name only: the archive is looked for in the downloads.
-                let archive = session.instance.downloads_dir().join(&file);
-                if file.is_empty() || !archive.is_file() {
+                let Some(archive) = super::nexus_info::mod_archive(session, id) else {
                     return self.error(tf(k::nexus::ARCHIVE_NOT_FOUND, &[("name", &entry.name)]));
-                }
+                };
                 let target = super::NexusTarget::Mod(entry.name.clone());
                 self.query_nexus(target, archive, false);
             }
