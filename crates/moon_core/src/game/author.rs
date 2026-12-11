@@ -140,7 +140,9 @@ mod tests {
         let home = AppHome::open(dir.path().join("home")).unwrap();
         let mut registry = GameRegistry::default();
         registry.save_user_game(&home, def.clone()).unwrap();
-        assert_eq!(GameRegistry::load(&home).unwrap().get(&def.id), Some(&def));
+        // Registered with MO2's default Nexus name: the id.
+        let expected = GameDef { nexus_domain: def.id.clone(), ..def.clone() };
+        assert_eq!(GameRegistry::load(&home).unwrap().get(&def.id), Some(&expected));
         assert_eq!(subdirs(&game), ["bin", "Data"]);
     }
 }

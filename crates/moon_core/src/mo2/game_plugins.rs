@@ -200,6 +200,8 @@ fn to_game(attrs: &Attrs) -> Option<GameDef> {
         mo2_names.push(short.to_owned());
     }
     let path = |key: &str| text(key).map(|p| p.replace('\\', "/")).unwrap_or_default();
+    // MO2's default: the short name (our id).
+    let nexus_domain = text("GameNexusName").map_or_else(|| id.clone(), str::to_owned);
     Some(GameDef {
         id,
         name: name.to_owned(),
@@ -210,7 +212,7 @@ fn to_game(attrs: &Attrs) -> Option<GameDef> {
         documents_dir: path("GameDocumentsDirectory"),
         saves_dir: path("GameSavesDirectory"),
         save_ext: text("GameSaveExtension").unwrap_or_default().to_owned(),
-        nexus_domain: text("GameNexusName").unwrap_or_default().to_owned(),
+        nexus_domain,
         nexus_id: match get("GameNexusId") {
             Some(Value::Ints(ids)) => ids.first().copied().unwrap_or_default(),
             _ => 0,

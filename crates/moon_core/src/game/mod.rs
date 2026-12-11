@@ -151,6 +151,12 @@ fn one_or_many<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Ve
     })
 }
 
+/// The Nexus site name, as MO2's basic games take it: `GameNexusName`, else the short name
+/// (our id), which is what Nexus uses for most games (`monsterhunterwilds`).
+fn nexus_or_id(domain: &str, id: &str) -> String {
+    if domain.is_empty() { id.to_ascii_lowercase() } else { domain.to_owned() }
+}
+
 impl From<&moon_game_db::Game> for GameDef {
     fn from(g: &moon_game_db::Game) -> Self {
         let owned = |list: &[&str]| list.iter().map(|&s| s.to_owned()).collect();
@@ -160,7 +166,7 @@ impl From<&moon_game_db::Game> for GameDef {
             steam_ids: g.steam_ids.to_vec(),
             data_dir: g.data_dir.into(),
             mo2_names: owned(g.mo2_names),
-            nexus_domain: g.nexus_domain.into(),
+            nexus_domain: nexus_or_id(g.nexus_domain, g.id),
             nexus_id: g.nexus_id,
             executables: g
                 .executables
@@ -246,7 +252,10 @@ impl GameRegistry {
     }
 
     /// Add a game, replacing one with the same id.
-    pub fn insert(&mut self, game: GameDef) {
+    pub fn insert(&mut self, mut game: GameDef) {
+        if game.nexus_domain.is_empty() {
+            game.nexus_domain = nexus_or_id("", &game.id);
+        }
         match self.games.iter_mut().find(|g| g.id == game.id) {
             Some(slot) => *slot = game,
             None => self.games.push(game),
