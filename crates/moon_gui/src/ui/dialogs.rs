@@ -108,6 +108,9 @@ impl App {
                 }
                 Dialog::Install { archive, guess, mods_dir, on } => install(ui, archive, guess, mods_dir, on),
                 Dialog::Color { id, color } => {
+                    // The width `color_edit_button_srgba` gives its picker (the theme editor's):
+                    // egui's default is a cramped one.
+                    ui.spacing_mut().slider_width = 275.0;
                     egui::color_picker::color_picker_color32(ui, color, egui::color_picker::Alpha::Opaque);
                     super::mod_menu::preview_color(ui.ctx(), *id, *color);
                     buttons(ui, true, "OK", true)
