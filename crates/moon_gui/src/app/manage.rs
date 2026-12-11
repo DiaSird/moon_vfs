@@ -272,6 +272,7 @@ impl App {
             moon_plugin::Request::Select(id) => self.selection.click(id, false, false, &[]),
             moon_plugin::Request::HideFiles(id, rels) => self.manage(Manage::HideFiles(id, rels)),
             moon_plugin::Request::UnhideFiles(id, rels) => self.manage(Manage::UnhideFiles(id, rels)),
+            moon_plugin::Request::EnableMods(ids) => self.edit(|m| m.set_enabled(&ids, true)),
             moon_plugin::Request::SetPluginsEnabled(names, enabled) => {
                 self.edit_plugins(|list| list.set_enabled(&names, enabled));
             }

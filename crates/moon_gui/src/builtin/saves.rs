@@ -44,6 +44,8 @@ pub(super) struct SavesPanel {
     filter: String,
     /// The screenshot and plugins of the last hovered save.
     detail: Option<(PathBuf, Detail)>,
+    /// The open "Fix enabled mods" dialog.
+    fix: Option<super::saves_fix::FixMods>,
 }
 
 /// What the tooltip shows beyond the row, read when a save is hovered (the whole file).
@@ -131,6 +133,14 @@ impl SavesPanel {
             None => cells.tooltip(response, false, |_| {}),
         };
         response.context_menu(|ui| {
+            // Reads the whole save for its plugin list, only when picked.
+            if ui.add(MenuItem::new(t(k::saves::FIX_MODS))).clicked() {
+                if let Ok(Some(plugins)) = bethesda_save::read_file(&path, true).map(|h| h.plugins) {
+                    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    self.fix = Some(super::saves_fix::FixMods::new(ctx.session, name, plugins.all()));
+                }
+                ui.close();
+            }
             if ui.add(MenuItem::new(t(k::tree::REVEAL))).clicked() {
                 ctx.requests.push(Request::Reveal(path.clone()));
                 ui.close();
@@ -160,6 +170,11 @@ impl Panel for SavesPanel {
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
         let p = Palette::get(ui.ctx());
+        if let Some(fix) = &mut self.fix
+            && !fix.show(ui.ctx(), ctx.session, ctx.requests)
+        {
+            self.fix = None;
+        }
         let Some(dir) = ctx.session.instance.saves_dir() else {
             ui.label(RichText::new(t(k::saves::UNKNOWN_DIR)).color(p.text3));
             return;

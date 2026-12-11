@@ -176,7 +176,7 @@ impl App {
 
     /// Edit the mod list, re-resolve and save. Saving after each edit means a crash or a
     /// killed process never loses an ordering the user spent time on.
-    fn edit(&mut self, edit: impl FnOnce(&mut moon_core::ModList)) {
+    pub(super) fn edit(&mut self, edit: impl FnOnce(&mut moon_core::ModList)) {
         let Some(session) = &mut self.session else { return };
         session.edit(edit);
         let saved = session.save();

@@ -12,6 +12,7 @@ mod list;
 mod mod_files;
 mod plugins;
 mod saves;
+mod saves_fix;
 
 use moon_plugin::{Column, Panel, Plugin, Tool};
 

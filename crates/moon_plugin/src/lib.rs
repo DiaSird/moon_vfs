@@ -83,6 +83,8 @@ pub enum Request {
     HideFiles(ModId, Vec<String>),
     /// Unhide files of a mod: paths with the `.mohidden` suffix.
     UnhideFiles(ModId, Vec<String>),
+    /// Enable mods (a save's "Fix enabled mods"); applied before the requests after it.
+    EnableMods(Vec<ModId>),
     /// Enable or disable plugins (`.esp`/`.esm`/`.esl`) by name.
     SetPluginsEnabled(Vec<String>, bool),
     /// Move plugins (by name) to an index of the load order.
