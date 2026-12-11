@@ -11,9 +11,9 @@ publish                = false
 
 [dependencies]
 moon_lua.workspace = true
-sha2.workspace = true
-ureq.workspace = true
-zip.workspace  = true
+sha2.workspace     = true
+ureq.workspace     = true
+zip.workspace      = true
 
 [dev-dependencies]
 tempfile.workspace = true
