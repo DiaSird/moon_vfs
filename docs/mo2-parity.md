@@ -70,7 +70,8 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [x] Export to CSV
 - [ ] Ignore missing data, mark as converted
 - [x] Visit on Nexus
-- [x] Check for updates (list options; newer versions in red, as MO2)
+- [x] Check for updates (list options; newer versions in red, as MO2), and for the
+      selected mods (row menu, MO2's forced update check)
 
 ### Run area (right, top)
 - [x] Executables combo with icons, `<Edit...>` entry
@@ -82,6 +83,7 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [x] Sort button (LOOT)
 - [x] Load order backup: save, restore
 - [x] Active plugin counter
+- [x] Tooltip: origin, author, description, masters (loaded or missing), ESL / ESM
 - [x] Context menu: enable / disable selected and all, send to top / bottom, open origin
       in Explorer, select origin mod
 - [ ] Context menu: priority…, open origin info, lock / unlock load order
@@ -100,7 +102,7 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 
 ### Saves tab
 - [x] Save list (character, level, location, date, screenshot tooltip)
-- [~] Missing plugins of a save (tooltip); "Fix enabled mods…" missing
+- [x] Missing plugins of a save (tooltip), "Fix enabled mods…" (a providing mod per plugin)
 - [x] Delete (recycle bin)
 
 ### Downloads tab
@@ -159,7 +161,9 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 
 ### Install
 - [x] Archive install with name guess, replace
-- [x] FOMOD installer
+- [x] FOMOD installer (extraction progress in the status bar)
+- [x] Drop archives on the mod list: installed at the row under the pointer (insertion
+      line), at the bottom elsewhere
 - [x] Merge / replace / rename choice when the mod exists
 
 ## Beyond MO2 (asked for by users)
@@ -176,4 +180,12 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [x] Data tree: expand / collapse from the context menu, reveal files and folders
 - [x] Morrowind: plugins tab from `Morrowind.ini`, load order by file times (also for the
       older games that order plugins by them)
+- [x] Conflict jump: ▲ n/m ▼ beside the filter steps through the picked mod's conflicts
+- [x] Side tabs can be hidden (right-click the tab bar)
+- [x] Links show their URL on hover
+- [x] Theme editor in its own window (live preview), background image
+- [x] Data folder beside the program or in the user's data folder, moved on request; the
+      data exported and imported as JSON
+- [x] Install placement rules: Unreal Engine paks to `<Project>/Content/Paks`, DLLs to
+      `Binaries/Win64`; loose files of an unknown type are asked about once per game
 - [x] Packaging: `cargo xtask dist` ships the x64 / x86 usvfs DLLs and proxies
