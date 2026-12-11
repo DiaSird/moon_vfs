@@ -129,6 +129,8 @@ pub(crate) struct App {
     pub run_index: usize,
     /// A program to start once the instance is open (`--run`, from a shortcut).
     pub pending_run: Option<String>,
+    /// The instance being opened (its mods scanned on a job): placeholders show meanwhile.
+    pub opening: Option<String>,
     pub actions: Vec<Action>,
     applied: display::Applied,
 }
@@ -195,6 +197,7 @@ impl App {
             language_names: Vec::new(),
             run_index: 0,
             pending_run: startup.run,
+            opening: None,
             actions: Vec::new(),
             applied: display::Applied::default(),
         };

@@ -1,10 +1,15 @@
 //! Icons of programs: the instance's (run list, editor, tool bar) and games' own (the
 //! instance lists, the game picker).
 //!
-//! Extracting an icon is a shell call that touches the disk, so each program is read once
-//! and its texture (or the lack of one) kept until the executables change.
+//! Extracting an icon is a shell call that touches the disk (a sleeping drive takes
+//! seconds), so it runs on a thread of its own: the first frames draw the glyph, the icon
+//! appears when read. Each program is read once and its texture (or the lack of one) kept
+//! until the executables change.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::mpsc::{Receiver, Sender, channel},
+};
 
 use egui::{Context, TextureHandle, TextureOptions};
 use moon_core::{GameDef, GameRegistry, mo2::instances::FoundInstance};
@@ -13,33 +18,81 @@ use rustc_hash::FxHashMap;
 /// Pixel size the icons are extracted at: crisp at the sizes shown, on high-DPI screens too.
 const SIZE: u32 = 32;
 
+/// A program's icon: being read, or read (`None`: it has none).
+enum Slot {
+    Reading,
+    Read(Option<TextureHandle>),
+}
+
+/// What the reader sends back: the program and its pixels.
+type Read = (PathBuf, Option<exe_icon::Icon>);
+
 #[derive(Default)]
-pub(crate) struct ExeIcons(FxHashMap<PathBuf, Option<TextureHandle>>);
+pub(crate) struct ExeIcons {
+    slots: FxHashMap<PathBuf, Slot>,
+    /// To the reader thread, started on the first request.
+    reader: Option<(Sender<PathBuf>, Receiver<Read>)>,
+}
 
 impl std::fmt::Debug for ExeIcons {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("ExeIcons").field(&self.0.len()).finish()
+        f.debug_tuple("ExeIcons").field(&self.slots.len()).finish()
     }
 }
 
 impl ExeIcons {
-    /// The icon of `program` (a cheap handle clone), loading it on first use.
+    /// The icon of `program` (a cheap handle clone); `None` while it is read or when it has
+    /// none.
     pub(crate) fn get(&mut self, ctx: &Context, program: &Path) -> Option<TextureHandle> {
-        self.0
-            .entry(program.to_path_buf())
-            .or_insert_with(|| {
-                let icon = exe_icon::load(program, SIZE)?;
-                let size = [icon.width as usize, icon.height as usize];
-                let image = egui::ColorImage::from_rgba_unmultiplied(size, &icon.rgba);
-                Some(ctx.load_texture(program.to_string_lossy(), image, TextureOptions::LINEAR))
-            })
-            .clone()
+        self.receive(ctx);
+        if let Some(slot) = self.slots.get(program) {
+            return match slot {
+                Slot::Read(texture) => texture.clone(),
+                Slot::Reading => None,
+            };
+        }
+        let (to_reader, _) = self.reader.get_or_insert_with(|| spawn_reader(ctx.clone()));
+        let slot = if to_reader.send(program.to_path_buf()).is_ok() { Slot::Reading } else { Slot::Read(None) };
+        self.slots.insert(program.to_path_buf(), slot);
+        None
     }
 
-    /// Forget every icon (the programs were edited or another instance opened).
-    pub(crate) fn clear(&mut self) {
-        self.0.clear();
+    /// Turn the icons read so far into textures.
+    fn receive(&mut self, ctx: &Context) {
+        let Some((_, from_reader)) = &self.reader else { return };
+        for (program, icon) in from_reader.try_iter() {
+            let texture = icon.map(|icon| {
+                let size = [icon.width as usize, icon.height as usize];
+                let image = egui::ColorImage::from_rgba_unmultiplied(size, &icon.rgba);
+                ctx.load_texture(program.to_string_lossy(), image, TextureOptions::LINEAR)
+            });
+            self.slots.insert(program, Slot::Read(texture));
+        }
     }
+
+    /// Forget every icon (the programs were edited or another instance opened). Reads under
+    /// way still arrive and fill their slots again: the same programs, so no harm.
+    pub(crate) fn clear(&mut self) {
+        self.slots.clear();
+    }
+}
+
+/// One thread reads every icon, in order: few programs, and the drive is the slow part.
+fn spawn_reader(ctx: Context) -> (Sender<PathBuf>, Receiver<Read>) {
+    let (to_reader, requests) = channel::<PathBuf>();
+    let (done, from_reader) = channel::<Read>();
+    // When no thread starts, the closure drops `requests` with it: `get` then finds the
+    // channel closed and marks programs icon-less.
+    let _ = std::thread::Builder::new().name("exe icons".into()).spawn(move || {
+        for program in requests {
+            let icon = exe_icon::load(&program, SIZE);
+            if done.send((program, icon)).is_err() {
+                break;
+            }
+            ctx.request_repaint();
+        }
+    });
+    (to_reader, from_reader)
 }
 
 /// An icon image of `size` points, or `None` to let the caller draw a glyph.

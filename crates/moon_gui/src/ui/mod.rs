@@ -1,6 +1,6 @@
 //! Drawing, laid out like MO2: title bar, menu bar, tool bar; the mod pane (profile, mod list,
 //! filter) on the left, the run pane with tabs on the right; a status bar. Without an open
-//! instance the mod pane shows the welcome screen instead.
+//! instance the mod pane shows the welcome screen instead, and placeholders while one opens.
 
 pub(crate) mod backups;
 pub(crate) mod dialogs;
@@ -10,6 +10,7 @@ pub(crate) mod fomod;
 pub(crate) mod grid;
 pub(crate) mod icons;
 pub(crate) mod instance_manager;
+mod loading;
 pub(crate) mod log_window;
 pub(crate) mod lua_ask;
 pub(crate) mod lua_permissions;
@@ -44,14 +45,19 @@ impl App {
     pub(crate) fn draw(&mut self, ui: &mut Ui) {
         self.title_bar(ui);
         self.status_bar(ui);
+        let opening = self.session.is_none().then(|| self.opening.clone()).flatten();
         if self.session.is_some() {
             self.side_panel(ui);
+        } else if opening.is_some() {
+            self.side_skeleton(ui);
         }
         let p = Palette::get(&self.ctx);
         egui::CentralPanel::no_frame().show(ui, |ui| {
             egui::Frame::NONE.inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
                 if self.session.is_some() {
                     self.mod_pane(ui);
+                } else if let Some(name) = &opening {
+                    self.mod_pane_skeleton(ui, name);
                 } else {
                     self.welcome(ui, &p);
                 }

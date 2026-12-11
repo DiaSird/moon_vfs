@@ -63,6 +63,19 @@ impl GameRegistry {
         Ok(Some(app.app_id))
     }
 
+    /// Store the Steam ids of `game` (found while its instance opened) when its stored
+    /// definition has none; nothing otherwise.
+    ///
+    /// # Errors
+    /// Fails on a store error.
+    pub fn remember_steam_ids(&mut self, home: &AppHome, game: &GameDef) -> Result<()> {
+        let Some(def) = self.get(&game.id).filter(|d| d.steam_ids.is_empty() && !game.steam_ids.is_empty()) else {
+            return Ok(());
+        };
+        let def = GameDef { steam_ids: game.steam_ids.clone(), ..def.clone() };
+        self.save_user_game(home, def)
+    }
+
     /// Store several definitions in one transaction (one disk sync for a whole import).
     ///
     /// # Errors
@@ -176,5 +189,18 @@ mod tests {
         assert_eq!(GameRegistry::load(&home).unwrap().get("g").unwrap().steam_ids, [77]);
         // Known now: nothing more to look up.
         assert_eq!(registry.fill_steam_id(&home, "g", &win64).unwrap(), None);
+    }
+
+    #[test]
+    fn remembers_steam_ids_found_elsewhere_only_when_it_has_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = AppHome::open(dir.path().join("home")).unwrap();
+        let mut registry = GameRegistry::default();
+        let bare = GameDef { id: "g".into(), name: "G".into(), ..GameDef::default() };
+        registry.save_user_game(&home, bare.clone()).unwrap();
+
+        registry.remember_steam_ids(&home, &GameDef { steam_ids: vec![5], ..bare.clone() }).unwrap();
+        registry.remember_steam_ids(&home, &GameDef { steam_ids: vec![6], ..bare }).unwrap();
+        assert_eq!(GameRegistry::load(&home).unwrap().get("g").unwrap().steam_ids, [5]);
     }
 }

@@ -279,6 +279,13 @@ impl Jobs {
     /// Open a profile: scanning every mod is the slow part (parallel inside).
     pub(crate) fn open(&mut self, instance: Instance, profile: String) {
         self.spawn("open", move || {
+            let mut instance = instance;
+            // Definitions stored before the id was read from the Steam library get it now.
+            if instance.game.steam_ids.is_empty()
+                && let Some(app) = moon_steam::app_at(&instance.config.game_dir)
+            {
+                instance.game.steam_ids = vec![app.app_id];
+            }
             moon_core::install::clean_stale(&instance.mods_dir());
             Done::Opened(Session::open(instance, &profile).map(Box::new).map_err(|e| e.to_string()))
         });

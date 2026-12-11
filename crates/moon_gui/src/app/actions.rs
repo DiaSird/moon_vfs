@@ -140,6 +140,7 @@ impl App {
                     let mut instance = session.instance;
                     instance.config.selected_profile.clone_from(&profile);
                     let _ = instance.save();
+                    self.opening = Some(instance.name().to_owned());
                     self.jobs.open(instance, profile);
                 }
             }
@@ -249,6 +250,11 @@ impl App {
         }
         match done {
             Done::Opened(Ok(session)) => {
+                self.opening = None;
+                // Found on the job (the Steam library may be on a slow drive): kept for next time.
+                if let Err(e) = self.games.remember_steam_ids(&self.home, &session.instance.game) {
+                    self.error(e.to_string());
+                }
                 self.info(tf(
                     k::status::OPENED,
                     &[
@@ -286,6 +292,7 @@ impl App {
                 }
             }
             Done::Opened(Err(e)) => {
+                self.opening = None;
                 self.error(e);
                 // Links waiting for this instance report why they cannot go anywhere.
                 self.downloads.opening = None;
@@ -361,15 +368,10 @@ impl App {
 
     pub(super) fn open_instance(&mut self, name: &str) {
         match Instance::open(&self.home, &self.games, name) {
-            Ok(mut instance) => {
-                // Definitions stored before the id was read from the Steam library get it now.
-                match self.games.fill_steam_id(&self.home, &instance.game.id, &instance.config.game_dir) {
-                    Ok(Some(app_id)) => instance.game.steam_ids = vec![app_id],
-                    Ok(None) => {}
-                    Err(e) => self.error(e.to_string()),
-                }
+            Ok(instance) => {
                 let profile = instance.config.selected_profile.clone();
                 self.info(tf(k::status::SCANNING, &[("name", name)]));
+                self.opening = Some(name.to_owned());
                 self.jobs.open(instance, profile);
             }
             Err(e) => {
