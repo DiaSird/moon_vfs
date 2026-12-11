@@ -27,6 +27,7 @@ use moon_plugin::Registry;
 
 pub(crate) use self::{
     actions::Action,
+    display::LOCALES_DIR,
     manage::{Manage, SendTo},
     mod_tools::ModTool,
 };

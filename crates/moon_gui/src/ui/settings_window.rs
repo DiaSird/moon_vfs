@@ -3,7 +3,7 @@
 use egui::{ComboBox, RichText, Slider, Ui};
 use egui_glass::{Backdrop, PRESETS, Palette, Switch, WindowControls, palette, widgets};
 use moon_deploy::link::LinkMode;
-use moon_i18n::{k, t};
+use moon_i18n::{k, t, tf};
 
 use crate::{
     app::{Action, App},
@@ -51,6 +51,7 @@ impl App {
         let before = self.settings.clone();
         let mut open = true;
         let mut apply_paths = false;
+        let mut export = false;
         // A handle of its own: the tabs borrow `self` mutably.
         let ctx = self.ctx.clone();
         egui_glass::GlassWindow::new("settings", t(k::settings::SETTINGS)).size(600.0, 0.0).tall().scroll().show(
@@ -60,7 +61,7 @@ impl App {
                 widgets::segmented(ui, "settings_tab", &mut self.settings_tab, &tab::TITLES.map(t), false);
                 ui.add_space(8.0);
                 match self.settings_tab {
-                    tab::GENERAL => general(ui, &mut self.settings, &self.language_names),
+                    tab::GENERAL => export = general(ui, &mut self.settings, &self.language_names),
                     tab::THEME => look(ui, &mut self.settings, &self.theme_names),
                     tab::PATHS => apply_paths = self.paths_tab(ui),
                     tab::NEXUS => self.nexus_tab(ui),
@@ -69,6 +70,9 @@ impl App {
                 }
             },
         );
+        if export {
+            self.export_translation();
+        }
         if self.settings != before {
             self.actions.push(Action::SaveSettings);
         }
@@ -84,6 +88,23 @@ impl App {
             self.paths_form = None;
             self.paths_first_run = false;
         }
+    }
+
+    /// Write `<home>/locales/custom.json` (English, a translator's start) and switch to it. An
+    /// existing file is kept: it may hold hours of translation.
+    fn export_translation(&mut self) {
+        let dir = self.home.root().join(crate::app::LOCALES_DIR);
+        let path = dir.join("custom.json");
+        if !path.exists()
+            && let Err(e) = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, moon_i18n::ENGLISH_JSON))
+        {
+            self.error(format!("{}: {e}", path.display()));
+            return;
+        }
+        self.language_names = moon_i18n::languages(&self.locale_dirs());
+        "custom".clone_into(&mut self.settings.language);
+        self.info(tf(k::settings::TRANSLATION_EXPORTED, &[("path", &path.display().to_string())]));
+        self.actions.push(Action::Manage(crate::app::Manage::Reveal(path)));
     }
 
     /// MO2's Paths tab, for the open instance. Returns whether Apply was pressed.
@@ -151,7 +172,8 @@ fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &[String]) {
     });
 }
 
-fn general(ui: &mut Ui, s: &mut GuiSettings, languages: &[String]) {
+/// Returns whether the translation file is to be exported.
+fn general(ui: &mut Ui, s: &mut GuiSettings, languages: &[String]) -> bool {
     let p = Palette::get(ui.ctx());
     widgets::section_label(ui, t(k::settings::LANGUAGE_HEADING));
     let shown = if s.language == "system" { moon_i18n::t(k::settings::LANGUAGE_SYSTEM) } else { s.language.as_str() };
@@ -161,7 +183,8 @@ fn general(ui: &mut Ui, s: &mut GuiSettings, languages: &[String]) {
             ui.selectable_value(&mut s.language, lang.clone(), lang.as_str());
         }
     });
-    ui.label(RichText::new(t(k::settings::MORE_LANGUAGES_COPY_LOCALES_EN_JSON_OF_THE_SOURC)).size(11.5).color(p.text3));
+    let export = ui.add(egui_glass::Button::new(t(k::settings::EXPORT_TRANSLATION)).small()).clicked();
+    ui.label(RichText::new(t(k::settings::EXPORT_TRANSLATION_HINT)).size(11.5).color(p.text3));
     widgets::section_label(ui, t(k::settings::WINDOW));
     ui.add(Switch::new(&mut s.transparent, t(k::settings::TRANSPARENT_WINDOW)));
     ui.add(Switch::new(&mut s.custom_title_bar, t(k::settings::CUSTOM_TITLE_BAR)));
@@ -170,6 +193,7 @@ fn general(ui: &mut Ui, s: &mut GuiSettings, languages: &[String]) {
         s.window_controls = if mac { WindowControls::Mac } else { WindowControls::Windows };
     }
     ui.label(RichText::new(t(k::settings::WINDOW_CHANGES_APPLY_AFTER_A_RESTART)).size(11.5).color(p.text3));
+    export
 }
 
 fn launch(ui: &mut Ui, s: &mut GuiSettings) {
