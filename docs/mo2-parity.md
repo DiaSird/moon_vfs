@@ -52,7 +52,7 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [x] Install mod above
 - [x] Install mod inside (a separator)
 - [ ] Install mod below
-- [x] Rename, remove (mods and separators), select / reset color
+- [x] Rename (in every profile, as MO2), remove (mods and separators), select / reset color
 - [x] Enable / disable selected, enable / disable all (visible)
 - [ ] Enable / disable all matching mods (filter)
 - [x] Send to: top, bottom, priority…, separator…
@@ -161,11 +161,13 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 
 ## Beyond MO2 (asked for by users)
 
-- [x] Grid columns: resize, reorder by dragging, show / hide; remembered
+- [x] Columns of the mod list and the side lists: resize at any border, reorder by
+      dragging, show / hide; remembered
 - [x] Window place and size remembered; version in the title bar
 - [x] UI size (compact, normal, large)
 - [x] Translations (JSON with nested keys, typed keys checked at build, English fallback,
-      Japanese built in; an edited translation file shows while the program runs)
+      Japanese built in; an edited translation file shows while the program runs; Settings
+      exports `locales/custom.json` to start one)
 - [x] Side tabs that do not apply to the game are hidden (Plugins without plugins)
 - [x] "Use as is" for an MO2 instance: its directories in place, profiles copied
 - [x] Data tree: expand / collapse from the context menu, reveal files and folders
