@@ -33,7 +33,7 @@ impl App {
                     let _ = open::that_detached(env!("CARGO_PKG_REPOSITORY"));
                     ui.close();
                 }
-                ui.label(crate::APP_TITLE);
+                ui.label(crate::app_title());
             });
         });
     }

@@ -105,7 +105,7 @@ impl DataPanel {
             let icon = crate::ui::icons::Icon::Refresh.image();
             refresh = ui
                 .add(Button::new(t(k::tree::REFRESH)).icon(icon, egui::vec2(14.0, 14.0)).small())
-                .on_hover_text(t(k::tree::REFRESH_HINT))
+                .on_hover_text(tf(k::tree::REFRESH_HINT, &[("app", crate::APP_NAME)]))
                 .clicked();
             if ui.add(Button::new(t(k::tree::EXPAND_ALL)).small().ghost()).clicked() {
                 *fold = Some(Fold::All(true));

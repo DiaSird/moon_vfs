@@ -94,7 +94,7 @@ impl App {
         let mut saved = None;
         let dir = self.home.themes_dir();
         let mut builder = egui::ViewportBuilder::default()
-            .with_title(format!("moon_vfs — {}", t(k::theme_editor::TITLE)))
+            .with_title(format!("{} — {}", crate::APP_NAME, t(k::theme_editor::TITLE)))
             .with_inner_size([EDITOR_W, 620.0])
             .with_min_inner_size([320.0, 360.0])
             .with_transparent(self.settings.transparent)

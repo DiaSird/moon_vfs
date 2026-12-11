@@ -31,7 +31,14 @@ fn test_plugin(dir: &std::path::Path) -> i32 {
     i32::from(summary.failed > 0 || summary.passed == 0)
 }
 
-const APP_TITLE: &str = concat!("moon_vfs v", env!("CARGO_PKG_VERSION"));
+/// The program's name wherever people read it: window titles, the title bar, texts that name
+/// it (`{app}` in the locales). The executable and the data folder keep `moon_vfs`.
+pub(crate) const APP_NAME: &str = "Moon VFS";
+
+/// The window title: the name and the version.
+pub(crate) fn app_title() -> String {
+    format!("{APP_NAME} v{}", env!("CARGO_PKG_VERSION"))
+}
 
 fn main() -> eframe::Result {
     // `moon_vfs --test-plugin <dir>`: a plugin's tests, for its author's CI; no window.
@@ -59,7 +66,7 @@ fn main() -> eframe::Result {
 
     let geometry = settings.window.filter(|w| w.size[0] >= 720.0 && w.size[1] >= 440.0);
     let viewport = egui::ViewportBuilder::default()
-        .with_title(APP_TITLE)
+        .with_title(app_title())
         .with_app_id("moon_vfs")
         .with_inner_size(geometry.map_or([1180.0, 760.0], |w| w.size))
         .with_min_inner_size([720.0, 440.0])
@@ -80,7 +87,8 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions { viewport, ..Default::default() };
 
     eframe::run_native(
-        APP_TITLE,
+        // eframe's id for the window (and its storage), not shown: kept as it was.
+        "moon_vfs",
         options,
         Box::new(move |cc| Ok(Box::new(app::App::new(cc, home, settings, startup, load_error)))),
     )

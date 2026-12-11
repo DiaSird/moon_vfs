@@ -35,7 +35,7 @@ impl App {
         let ours = std::env::current_exe().is_ok_and(|exe| moon_nexus::handler::is_registered(&exe));
         ui.horizontal(|ui| {
             let (color, text) = match current {
-                _ if ours => (p.ok, t(k::nexus::HANDLER_OURS).to_owned()),
+                _ if ours => (p.ok, tf(k::nexus::HANDLER_OURS, &[("app", crate::APP_NAME)])),
                 Some(command) => (p.warn, tf(k::nexus::HANDLER_OTHER, &[("command", command)])),
                 None => (p.text3, t(k::nexus::HANDLER_NONE).to_owned()),
             };
@@ -43,7 +43,11 @@ impl App {
             ui.label(text);
         });
         note(ui, p, t(k::nexus::HANDLER_HINT));
-        if !ours && ui.add(Button::new(t(k::nexus::HANDLER_BUTTON)).small().primary()).clicked() {
+        if !ours
+            && ui
+                .add(Button::new(tf(k::nexus::HANDLER_BUTTON, &[("app", crate::APP_NAME)])).small().primary())
+                .clicked()
+        {
             self.register_nxm_handler();
             self.nexus.handler = None;
         }
@@ -65,7 +69,7 @@ impl App {
             }
             return;
         }
-        note(ui, p, t(k::nexus::PASTE_KEY_NOTE));
+        note(ui, p, &tf(k::nexus::PASTE_KEY_NOTE, &[("app", crate::APP_NAME)]));
         ui.add_space(4.0);
         let mut connect = false;
         let mut import = false;

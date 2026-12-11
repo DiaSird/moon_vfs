@@ -150,7 +150,7 @@ fn cached(ctx: &egui::Context, key: Id, compute: impl FnOnce() -> Option<PathBuf
 /// The app icon beside the name, centered as one.
 fn title(ui: &mut Ui) {
     const LOGO: f32 = 40.0;
-    let name = egui::WidgetText::from(RichText::new("moon_vfs").size(28.0).strong()).into_galley(
+    let name = egui::WidgetText::from(RichText::new(crate::APP_NAME).size(28.0).strong()).into_galley(
         ui,
         Some(egui::TextWrapMode::Extend),
         f32::INFINITY,

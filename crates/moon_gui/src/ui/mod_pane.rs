@@ -4,7 +4,7 @@
 use egui::{Align, Layout, RichText, Ui, vec2};
 use egui_glass::{Button, Palette, widgets};
 use moon_grid::can_drag;
-use moon_i18n::{k, t};
+use moon_i18n::{k, t, tf};
 
 use moon_core::{AppHome, BackupKind, Session};
 
@@ -141,5 +141,5 @@ fn open_folders(ui: &mut Ui, session: &Session, home: &AppHome, actions: &mut Ve
     open(t(k::mods::PROFILE_FOLDER), instance.profiles_dir().join(&session.profile.name));
     open(t(k::mods::DOWNLOADS_FOLDER), instance.downloads_dir());
     open(t(k::mods::OVERWRITE_FOLDER), instance.overwrite_dir());
-    open("moon_vfs home folder", home.root().to_path_buf());
+    open(&tf(k::mods::HOME_FOLDER, &[("app", crate::APP_NAME)]), home.root().to_path_buf());
 }

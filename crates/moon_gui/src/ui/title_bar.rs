@@ -22,7 +22,10 @@ impl App {
                             chrome::traffic_lights(ui);
                             ui.add_space(12.0);
                         }
-                        ui.add(egui::Label::new(RichText::new("moon_vfs").strong().size(12.5)).selectable(false));
+                        // The program's icon (the executable's artwork) before its name.
+                        let icon = egui::include_image!("../../../../assets/icon.png");
+                        ui.add(egui::Image::new(icon).fit_to_exact_size(egui::vec2(16.0, 16.0)));
+                        ui.add(egui::Label::new(RichText::new(crate::APP_NAME).strong().size(12.5)).selectable(false));
                         // The version where it is always seen, so bug reports carry it.
                         let version = concat!("v", env!("CARGO_PKG_VERSION"));
                         ui.add(egui::Label::new(RichText::new(version).size(10.5).color(p.text3)).selectable(false));

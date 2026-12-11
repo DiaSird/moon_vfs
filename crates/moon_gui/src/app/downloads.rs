@@ -170,7 +170,7 @@ impl App {
             .map_err(|e| e.to_string())
             .and_then(|exe| moon_nexus::handler::register(&exe).map_err(|e| e.to_string()));
         match result {
-            Ok(()) => self.info(t(k::nexus::HANDLER_REGISTERED)),
+            Ok(()) => self.info(tf(k::nexus::HANDLER_REGISTERED, &[("app", crate::APP_NAME)])),
             Err(e) => self.error(e),
         }
     }
