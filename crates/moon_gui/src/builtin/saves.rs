@@ -190,7 +190,8 @@ impl Panel for SavesPanel {
         let view = ctx.lists.entry("saves".to_owned()).or_default();
         if view.columns.0.is_empty() {
             // The file name is long and rarely needed: hidden until asked for.
-            view.columns.set_hidden("file", true);
+            let ids: Vec<&str> = columns.iter().map(|c| c.id).collect();
+            view.columns.set_hidden(&ids, "file", true);
         }
         let head = list::header(ui, &columns, view, SortBy::new(DATE, true));
         let sort = head.sort;

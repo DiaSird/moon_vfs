@@ -14,8 +14,8 @@ pub struct ColumnState {
     pub hidden: bool,
 }
 
-/// The layout: columns in the user's order. Columns not listed keep their default place
-/// after the listed ones.
+/// The layout: columns in the user's order. A column not listed sits right after the column
+/// that precedes it by default.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ColumnLayout(pub Vec<ColumnState>);
@@ -25,8 +25,16 @@ impl ColumnLayout {
         self.0.iter().find(|c| c.id == id)
     }
 
-    /// Adds the column (at the end) when it is not listed yet.
-    fn entry(&mut self, id: &str) -> &mut ColumnState {
+    /// The column's state. When it is not listed yet, every column in `ids` (all of them, in
+    /// default order) is listed first, in the order drawn: listing one alone would move it.
+    fn entry(&mut self, ids: &[&str], id: &str) -> &mut ColumnState {
+        if self.get(id).is_none() {
+            let drawn: Vec<&str> = self.order(ids).into_iter().map(|i| ids[i]).collect();
+            if let Some(&first) = drawn.first() {
+                // Moving the first column to the front changes nothing but lists them all.
+                self.move_to(&drawn, first, 0);
+            }
+        }
         let at = match self.0.iter().position(|c| c.id == id) {
             Some(at) => at,
             None => {
@@ -39,18 +47,25 @@ impl ColumnLayout {
 
     /// The indices into `ids` (the available columns, in default order) to draw, in order.
     pub fn order(&self, ids: &[&str]) -> Vec<usize> {
-        let listed = self.0.iter().filter(|c| !c.hidden).filter_map(|c| ids.iter().position(|id| *id == c.id));
-        let rest = (0..ids.len()).filter(|&i| self.get(ids[i]).is_none());
-        listed.chain(rest).collect()
+        let mut out: Vec<usize> =
+            self.0.iter().filter(|c| !c.hidden).filter_map(|c| ids.iter().position(|id| *id == c.id)).collect();
+        // Not after all listed ones: resizing or hiding lists just that column, and the others
+        // must not jump ahead of it.
+        for i in (0..ids.len()).filter(|&i| self.get(ids[i]).is_none()) {
+            let at = (0..i).rev().find_map(|p| out.iter().position(|&o| o == p)).map_or(0, |pos| pos + 1);
+            out.insert(at, i);
+        }
+        out
     }
 
     pub fn width(&self, id: &str) -> Option<f32> {
         self.get(id).and_then(|c| c.width).map(f32::from)
     }
 
-    pub fn set_width(&mut self, id: &str, width: f32) {
+    /// `ids`: every column, in default order.
+    pub fn set_width(&mut self, ids: &[&str], id: &str, width: f32) {
         // Whole points: the layout is compared and stored; sub-point widths are noise.
-        self.entry(id).width = Some(width.round().clamp(24.0, f32::from(u16::MAX)) as u16);
+        self.entry(ids, id).width = Some(width.round().clamp(24.0, f32::from(u16::MAX)) as u16);
     }
 
     /// Back to the column's default width.
@@ -64,8 +79,9 @@ impl ColumnLayout {
         self.get(id).is_some_and(|c| c.hidden)
     }
 
-    pub fn set_hidden(&mut self, id: &str, hidden: bool) {
-        self.entry(id).hidden = hidden;
+    /// `ids`: every column, in default order.
+    pub fn set_hidden(&mut self, ids: &[&str], id: &str, hidden: bool) {
+        self.entry(ids, id).hidden = hidden;
     }
 
     /// Move column `id` to position `to` of the shown order `shown` (column ids as drawn).
@@ -101,18 +117,28 @@ mod tests {
         let mut layout = ColumnLayout::default();
         layout.move_to(&IDS, "priority", 1);
         assert_eq!(layout.order(&IDS), [0, 3, 1, 2]);
-        layout.set_hidden("files", true);
+        layout.set_hidden(&IDS, "files", true);
         assert_eq!(layout.order(&IDS), [0, 3, 1]);
-        // A column that no longer exists is skipped; a new one comes last.
+        // A column that no longer exists is skipped; a new one follows its default neighbour.
         let newer = ["enabled", "name", "priority", "version"];
-        assert_eq!(layout.order(&newer), [0, 2, 1, 3]);
+        assert_eq!(layout.order(&newer), [0, 2, 3, 1]);
     }
 
     #[test]
     fn widths_are_whole_points() {
         let mut layout = ColumnLayout::default();
-        layout.set_width("files", 70.6);
+        layout.set_width(&IDS, "files", 70.6);
         assert_eq!(layout.width("files"), Some(71.0));
         assert_eq!(layout.width("name"), None);
+    }
+
+    #[test]
+    fn resizing_keeps_the_order() {
+        let mut layout = ColumnLayout::default();
+        layout.set_width(&IDS, "priority", 80.0);
+        layout.set_width(&IDS, "files", 60.0);
+        assert_eq!(layout.order(&IDS), [0, 1, 2, 3]);
+        layout.set_hidden(&IDS, "name", true);
+        assert_eq!(layout.order(&IDS), [0, 2, 3]);
     }
 }

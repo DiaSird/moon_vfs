@@ -128,8 +128,12 @@ pub(super) fn header(ui: &mut Ui, columns: &[Col<'_>], view: &mut ListView, defa
             reorder = Some((column.id, pos.x));
         }
         resp.context_menu(|ui| menu(ui, columns, view));
-        if column.width != Width::Fill {
-            resize(ui, cell, column.id, view);
+    }
+    // Edges after every title: where they overlap the later widget wins, and an edge reaches
+    // into the next title (a resize must not turn into a reorder).
+    for (at, &i) in order.iter().enumerate() {
+        if columns[i].width != Width::Fill {
+            resize(ui, cells[at], &ids, columns[i].id, view);
         }
     }
     if let Some((id, x)) = reorder {
@@ -152,14 +156,14 @@ pub(super) fn header(ui: &mut Ui, columns: &[Col<'_>], view: &mut ListView, defa
     Header { cols, sort }
 }
 
-fn resize(ui: &Ui, cell: Rect, id: &'static str, view: &mut ListView) {
+fn resize(ui: &Ui, cell: Rect, ids: &[&str], id: &'static str, view: &mut ListView) {
     let edge = Rect::from_center_size(pos2(cell.right() + GAP / 2.0, cell.center().y), vec2(EDGE, HEADER_H));
     let resp = ui.interact(edge, ui.scope_id().with(("list_edge", id)), Sense::click_and_drag());
     if resp.hovered() || resp.dragged() {
         ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
     }
     if resp.dragged() {
-        view.columns.set_width(id, (cell.width() + resp.drag_delta().x).max(24.0));
+        view.columns.set_width(ids, id, (cell.width() + resp.drag_delta().x).max(24.0));
     }
     if resp.double_clicked() {
         view.columns.reset_width(id);
@@ -170,7 +174,8 @@ fn menu(ui: &mut Ui, columns: &[Col<'_>], view: &mut ListView) {
     for column in columns.iter().filter(|c| c.width != Width::Fill) {
         let shown = !view.columns.is_hidden(column.id);
         if ui.add(MenuItem::new(column.title).trailing(if shown { "✔" } else { "" })).clicked() {
-            view.columns.set_hidden(column.id, shown);
+            let ids: Vec<&str> = columns.iter().map(|c| c.id).collect();
+            view.columns.set_hidden(&ids, column.id, shown);
         }
     }
     ui.separator();

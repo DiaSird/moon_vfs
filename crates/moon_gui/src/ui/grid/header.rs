@@ -33,10 +33,12 @@ pub(super) fn show(
 
     let columns = registry.columns();
     let shown: Vec<&str> = cols.iter().map(|&(i, _)| columns[i].id()).collect();
+    let ids: Vec<&str> = columns.iter().map(|c| c.id()).collect();
     let font = TextStyle::Small.resolve(ui.style());
     let mut x = rect.left() + left;
     let mut cells = Vec::with_capacity(cols.len());
     let mut reorder = None;
+    let mut edges = Vec::with_capacity(cols.len());
     for (at, &(index, width)) in cols.iter().enumerate() {
         let column = &columns[index];
         let cell = Rect::from_min_size(pos2(x, rect.top()), vec2(width, HEADER_H));
@@ -78,7 +80,13 @@ pub(super) fn show(
             resp.context_menu(|ui| column_menu(ui, registry, view));
         }
         let next = cols.get(at + 1).map(|&(i, w)| (columns[i].id(), w));
-        resize_edge(ui, cell, column.id(), next, view);
+        edges.push((cell, column.id(), next));
+    }
+    // Edges after every title: a later widget wins where two overlap, and an edge reaches into
+    // the next title. Registered before it, a drag on the edge's right half moved that column
+    // instead of resizing.
+    for (cell, id, next) in edges {
+        resize_edge(ui, cell, &ids, id, next, view);
     }
     if let Some((id, pointer_x)) = reorder {
         drop_column(ui, &cells, &shown, id, pointer_x, view, &p);
@@ -125,7 +133,14 @@ fn drop_column(ui: &Ui, cells: &[Rect], shown: &[&str], id: &str, pointer_x: f32
 
 /// The grab area on a column's right edge. The name column stretches, so its edge resizes
 /// the next column instead (the edge belongs to both). `next`: the next column, with width.
-fn resize_edge(ui: &Ui, cell: Rect, id: &'static str, next: Option<(&'static str, f32)>, view: &mut ViewState) {
+fn resize_edge(
+    ui: &Ui,
+    cell: Rect,
+    ids: &[&str],
+    id: &'static str,
+    next: Option<(&'static str, f32)>,
+    view: &mut ViewState,
+) {
     let (target, width, sign) = match (id, next) {
         ("name", Some((next, width))) => (next, width, -1.0),
         ("name", None) => return,
@@ -137,7 +152,7 @@ fn resize_edge(ui: &Ui, cell: Rect, id: &'static str, next: Option<(&'static str
         ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
     }
     if resp.dragged() {
-        view.columns.set_width(target, (width + resp.drag_delta().x * sign).max(32.0));
+        view.columns.set_width(ids, target, (width + resp.drag_delta().x * sign).max(32.0));
     }
     if resp.double_clicked() {
         // Back to the default width, as list views do on a double click of the edge.
@@ -155,7 +170,8 @@ fn column_menu(ui: &mut Ui, registry: &Registry, view: &mut ViewState) {
         let shown = !view.columns.is_hidden(column.id());
         let mark = if shown { "✔" } else { "" };
         if ui.add(MenuItem::new(column.title()).trailing(mark)).clicked() {
-            view.columns.set_hidden(column.id(), shown);
+            let ids: Vec<&str> = registry.columns().iter().map(|c| c.id()).collect();
+            view.columns.set_hidden(&ids, column.id(), shown);
         }
     }
     ui.separator();
