@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 pub use self::{
     auto::{SteamCandidate, steam_candidates},
-    config::{Executable, InstanceConfig},
+    config::{Executable, InstanceConfig, ProcessPriority},
     profile::Profile,
     profile_settings::ProfileSettings,
 };

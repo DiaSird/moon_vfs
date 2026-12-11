@@ -15,6 +15,7 @@ pub mod early;
 mod error;
 mod launch;
 pub mod link;
+mod tune;
 #[cfg(windows)]
 pub mod usvfs;
 
@@ -26,6 +27,7 @@ pub use self::{
     error::{Error, Result},
     launch::Running,
     launch::{terminate_tree, wait_any},
+    tune::{Priority, tune},
 };
 
 /// A program to start with the overlay visible.

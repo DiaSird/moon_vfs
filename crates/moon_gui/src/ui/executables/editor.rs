@@ -132,6 +132,7 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
                     });
                 }
             });
+            cpu_options(ui, exe);
             ui.add(Switch::new(&mut exe.toolbar, t(k::executables::SHOW_IN_THE_TOOL_BAR)));
             ui.add(Switch::new(&mut exe.hidden, t(k::executables::HIDE_FROM_THE_RUN_LIST)));
         });
@@ -159,6 +160,51 @@ fn template(path: &Path, game_dir: &Path) -> String {
         Ok(rest) => format!("{GAME_DIR}/{}", rest.to_string_lossy().replace('\\', "/")),
         Err(_) => path.display().to_string(),
     }
+}
+
+/// Logical CPUs offered: what the machine has, at most the 64 one affinity mask holds.
+fn cpu_count() -> u32 {
+    std::thread::available_parallelism().map_or(1, |n| n.get().min(64) as u32)
+}
+
+/// Priority and CPU affinity, applied when the program starts.
+fn cpu_options(ui: &mut Ui, exe: &mut Executable) {
+    use moon_core::instance::ProcessPriority as P;
+    let name = |p: Option<P>| match p {
+        None => t(k::executables::PRIORITY_DEFAULT),
+        Some(P::Idle) => t(k::executables::PRIORITY_IDLE),
+        Some(P::BelowNormal) => t(k::executables::PRIORITY_BELOW_NORMAL),
+        Some(P::Normal) => t(k::executables::PRIORITY_NORMAL),
+        Some(P::AboveNormal) => t(k::executables::PRIORITY_ABOVE_NORMAL),
+        Some(P::High) => t(k::executables::PRIORITY_HIGH),
+    };
+    ui.horizontal(|ui| {
+        ui.label(t(k::executables::PRIORITY));
+        ComboBox::from_id_salt("priority").selected_text(name(exe.priority)).width(140.0).show_ui(ui, |ui| {
+            for p in std::iter::once(None).chain(P::ALL.map(Some)) {
+                ui.selectable_value(&mut exe.priority, p, name(p));
+            }
+        });
+    });
+    let cpus = cpu_count();
+    let all = if cpus >= 64 { u64::MAX } else { (1u64 << cpus) - 1 };
+    let mut limit = exe.cpu_affinity.is_some();
+    let switch = Switch::new(&mut limit, t(k::executables::LIMIT_CPUS));
+    if ui.add(switch).on_hover_text(t(k::executables::LIMIT_CPUS_HINT)).changed() {
+        exe.cpu_affinity = limit.then_some(all);
+    }
+    let Some(mask) = &mut exe.cpu_affinity else { return };
+    ui.horizontal_wrapped(|ui| {
+        for cpu in 0..cpus {
+            let bit = 1u64 << cpu;
+            let mut on = *mask & bit != 0;
+            // The last CPU stays: a process with none cannot run.
+            let last = *mask & all == bit;
+            if ui.add_enabled(!last, egui::Checkbox::new(&mut on, cpu.to_string())).changed() {
+                *mask = if on { *mask | bit } else { *mask & !bit };
+            }
+        }
+    });
 }
 
 #[cfg(test)]

@@ -19,7 +19,7 @@ pub enum Error {
     #[error("usvfs library {path}: {message}")]
     Library { path: PathBuf, message: String },
 
-    /// A usvfs call returned failure; `code` is the Win32 last error.
+    /// A usvfs (or process API) call returned failure; `code` is the Win32 last error.
     #[error("{call} failed (Win32 error {code})")]
     Usvfs { call: &'static str, code: u32 },
 

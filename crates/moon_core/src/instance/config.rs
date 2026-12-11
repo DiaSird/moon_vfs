@@ -41,6 +41,27 @@ pub struct Executable {
     /// Left out of the run list (kept for MO2 round trips).
     #[serde(default)]
     pub hidden: bool,
+    /// Logical CPUs the program may use (bit `n` = CPU `n`); `None` = all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cpu_affinity: Option<u64>,
+    /// Process priority; `None` = what Windows gives (normal).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub priority: Option<ProcessPriority>,
+}
+
+/// A program's process priority. No "realtime": it can starve input and the OS itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProcessPriority {
+    Idle,
+    BelowNormal,
+    Normal,
+    AboveNormal,
+    High,
+}
+
+impl ProcessPriority {
+    pub const ALL: [Self; 5] = [Self::Idle, Self::BelowNormal, Self::Normal, Self::AboveNormal, Self::High];
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -37,6 +37,8 @@ pub(crate) enum Done {
         /// when the usvfs DLL is missing, and that must not go unnoticed.
         backend: &'static str,
         result: Result<(Option<i32>, bool), String>,
+        /// The CPU affinity or priority could not be set: the program ran without them.
+        tune_error: Option<String>,
     },
     /// LOOT sorted the load order: the plugin names in their new order, or the error.
     Sorted(Result<Vec<String>, String>),
@@ -96,6 +98,8 @@ pub(crate) struct Launch {
     pub load_order: Vec<(PathBuf, Vec<u8>)>,
     /// Plugin files to give increasing times, for games that order plugins by them.
     pub file_times: Vec<PathBuf>,
+    /// CPU affinity mask and priority of the program, set right after it starts.
+    pub tuning: (Option<u64>, Option<moon_deploy::Priority>),
 }
 
 /// A program started by Run, shared with the job waiting for it: what is running, and the
@@ -259,8 +263,9 @@ impl Jobs {
     pub(crate) fn launch(&mut self, settings: &GuiSettings, launch: Launch, launched: std::sync::Arc<Launched>) {
         let (choice, link_mode, dll) = (settings.backend, settings.link_mode, settings.usvfs_dll.clone());
         self.spawn("launch", move || {
-            let Launch { title, spec, plan, overlay, state_dir, load_order, file_times } = launch;
+            let Launch { title, spec, plan, overlay, state_dir, load_order, file_times, tuning } = launch;
             let mut backend_name = "";
+            let mut tune_error = None;
             let result = (|| {
                 // Restored when this closure returns, also on errors.
                 let _load_order = Replaced::write(load_order)?;
@@ -301,6 +306,10 @@ impl Jobs {
                 }
                 let run = backend.launch(&spec).and_then(|mut running| {
                     launched.set(vec![running.pid()]);
+                    // Not fatal: the game runs as it would without the option.
+                    if let Err(e) = moon_deploy::tune(running.pid(), tuning.0, tuning.1) {
+                        tune_error = Some(e.to_string());
+                    }
                     running.wait()
                 });
                 // A launcher exits once it has started the game, hooked as its child: the
@@ -318,7 +327,7 @@ impl Jobs {
                 unmounted.map_err(|e| e.to_string())?;
                 Ok((code, skipped))
             })();
-            Done::Exited { title, backend: backend_name, result }
+            Done::Exited { title, backend: backend_name, result, tune_error }
         });
     }
 }

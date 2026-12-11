@@ -74,7 +74,9 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use crate::{AppHome, GameRegistry, Instance, InstanceConfig, ModKind, ModList, Session, instance::ProfileSettings};
+    use crate::{
+        AppHome, GameRegistry, Instance, InstanceConfig, ModKind, ModList, Session, instance::ProfileSettings,
+    };
 
     fn names(list: &ModList) -> Vec<(String, bool)> {
         list.entries().iter().map(|e| (e.name.clone(), e.enabled)).collect()

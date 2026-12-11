@@ -205,6 +205,9 @@ impl App {
     }
 
     pub(super) fn on_done(&mut self, done: Done) {
+        if let Done::Exited { title, tune_error: Some(e), .. } = &done {
+            self.error(format!("{title}: CPU affinity / priority not set: {e}"));
+        }
         if matches!(done, Done::Exited { .. }) {
             self.running = None;
         }
@@ -269,7 +272,7 @@ impl App {
                 self.install_chain = 0;
                 self.error(e);
             }
-            Done::Exited { title, backend, result: Ok((code, false)) } => {
+            Done::Exited { title, backend, result: Ok((code, false)), .. } => {
                 self.info(format!("{title} exited ({}) · mods shown by {backend}", code.unwrap_or(-1)));
             }
             Done::Exited { title, result: Ok((code, true)), .. } => self.error(format!(
@@ -353,6 +356,7 @@ impl App {
             state_dir: session.instance.dir().to_path_buf(),
             load_order: session.load_order_files(),
             file_times: session.file_time_order(),
+            tuning: (exe.cpu_affinity, exe.priority.map(priority)),
         };
         self.info(format!("Starting {}…", launch.title));
         let launched = std::sync::Arc::new(crate::jobs::Launched::default());
@@ -416,6 +420,18 @@ fn split_args(args: &str) -> Vec<std::ffi::OsString> {
         out.push(current.into());
     }
     out
+}
+
+/// The deploy crate's priority for the configured one (the config does not depend on it).
+const fn priority(p: moon_core::instance::ProcessPriority) -> moon_deploy::Priority {
+    use moon_core::instance::ProcessPriority as P;
+    match p {
+        P::Idle => moon_deploy::Priority::Idle,
+        P::BelowNormal => moon_deploy::Priority::BelowNormal,
+        P::Normal => moon_deploy::Priority::Normal,
+        P::AboveNormal => moon_deploy::Priority::AboveNormal,
+        P::High => moon_deploy::Priority::High,
+    }
 }
 
 #[cfg(test)]
