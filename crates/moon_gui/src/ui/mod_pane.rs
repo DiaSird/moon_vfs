@@ -38,8 +38,10 @@ impl App {
             }
             // MO2's buttons between the profile and the counter: list options, open folder,
             // restore backup, create backup.
-            icons::menu(ui, Icon::Menu, "List options", |ui| list_options(ui, session, &mut self.actions));
-            icons::menu(ui, Icon::Folder, "Open folder", |ui| open_folders(ui, session, &self.home, &mut self.actions));
+            icons::menu(ui, Icon::Menu, t("ui.list_options"), |ui| list_options(ui, session, &mut self.actions));
+            icons::menu(ui, Icon::Folder, t("ui.open_folder"), |ui| {
+                open_folders(ui, session, &self.home, &mut self.actions);
+            });
             if ui.add(icons::small(Icon::Restore)).on_hover_text(t("ui.restore_a_mod_list_backup")).clicked() {
                 self.actions.push(Action::Backups(BackupKind::Mods));
             }
@@ -100,16 +102,16 @@ fn open_folders(ui: &mut Ui, session: &Session, home: &AppHome, actions: &mut Ve
             ui.close();
         }
     };
-    open("Game folder", instance.config.game_dir.clone());
-    open("Game data folder", instance.target_dir());
+    open(t("ui.game_folder"), instance.config.game_dir.clone());
+    open(t("ui.game_data_folder"), instance.target_dir());
     // Bethesda games keep their INIs and saves in Documents/My Games/<name>.
     if let (Some(rules), Some(docs)) = (&instance.game.plugins, moon_core::instance::documents_dir()) {
-        open("My Games folder", docs.join("My Games").join(&rules.appdata));
+        open(t("ui.my_games_folder"), docs.join("My Games").join(&rules.appdata));
     }
-    open("Instance folder", instance.config.base(instance.dir()));
-    open("Mods folder", instance.mods_dir());
-    open("Profile folder", instance.profiles_dir().join(&session.profile.name));
-    open("Downloads folder", instance.downloads_dir());
-    open("Overwrite folder", instance.overwrite_dir());
+    open(t("ui.instance_folder"), instance.config.base(instance.dir()));
+    open(t("ui.mods_folder"), instance.mods_dir());
+    open(t("ui.profile_folder"), instance.profiles_dir().join(&session.profile.name));
+    open(t("ui.downloads_folder"), instance.downloads_dir());
+    open(t("ui.overwrite_folder"), instance.overwrite_dir());
     open("moon_vfs home folder", home.root().to_path_buf());
 }

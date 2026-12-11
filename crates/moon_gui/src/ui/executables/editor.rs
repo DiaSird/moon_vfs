@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use egui::{ComboBox, RichText, ScrollArea, Ui};
 use egui_glass::{Button, Palette, Switch, widgets};
 use moon_core::instance::{Executable, config::GAME_DIR};
-use moon_i18n::t;
+use moon_i18n::{t, tf};
 
 use crate::ui::{
     exe_icons::{self, ExeIcons},
@@ -81,8 +81,8 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
                 ui.label(t("ui.title"));
                 ui.add(egui::TextEdit::singleline(&mut exe.title).min_size(egui::vec2(300.0, 0.0)));
                 ui.end_row();
-                path_row(ui, "Binary", &mut exe.binary, env, false);
-                path_row(ui, "Start in", &mut exe.working_dir, env, true);
+                path_row(ui, t("ui.binary"), &mut exe.binary, env, false);
+                path_row(ui, t("ui.start_in"), &mut exe.working_dir, env, true);
                 ui.label(t("ui.arguments"));
                 ui.add(egui::TextEdit::singleline(&mut exe.arguments).min_size(egui::vec2(300.0, 0.0)));
                 ui.end_row();
@@ -96,7 +96,7 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
             });
             let resolved = (env.expand)(&exe.binary);
             if !exe.binary.is_empty() && !resolved.is_file() {
-                ui.colored_label(p.warn, format!("Not found: {}", resolved.display()));
+                ui.colored_label(p.warn, tf("ui.not_found", &[("path", &resolved.display().to_string())]));
             }
 
             widgets::section_label(ui, t("ui.options"));

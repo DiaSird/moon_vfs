@@ -52,7 +52,14 @@ mod tests {
     use crate::plugins::Header;
 
     fn plugin(name: &str, enabled: bool) -> Plugin {
-        Plugin { name: name.into(), enabled, origin: None, header: Header::default(), primary: false, path: name.into() }
+        Plugin {
+            name: name.into(),
+            enabled,
+            origin: None,
+            header: Header::default(),
+            primary: false,
+            path: name.into(),
+        }
     }
 
     #[test]

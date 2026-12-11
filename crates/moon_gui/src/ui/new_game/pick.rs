@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use egui::{RichText, ScrollArea, Ui};
 use egui_glass::{Button, Palette, widgets};
 use moon_core::{GameDef, GameRegistry, mo2::instances::FoundInstance};
-use moon_i18n::t;
+use moon_i18n::{t, tf};
 use moon_steam::{AppInstall, Steam};
 use rustc_hash::FxHashMap;
 
@@ -58,7 +58,10 @@ impl Pick {
         let games = env.games;
         let p = Palette::get(ui.ctx());
         let mut next = Next::Stay;
-        let titles = [format!("Steam games ({})", self.apps.len()), format!("MO2 instances ({})", self.mo2.len())];
+        let titles = [
+            tf("ui.steam_games_n", &[("n", &self.apps.len().to_string())]),
+            tf("ui.mo2_instances_n", &[("n", &self.mo2.len().to_string())]),
+        ];
         widgets::segmented(ui, "pick_source", &mut self.source, &titles, false);
         ui.add_space(6.0);
         if self.source == 1 {
@@ -67,7 +70,7 @@ impl Pick {
         ui.horizontal(|ui| {
             widgets::search_field(ui, &mut self.filter, t("ui.filter_steam_games"), 260.0);
             if ui.add(Button::new(t("ui.other_folder"))).clicked()
-                && let Some(dir) = rfd::FileDialog::new().set_title("Game folder").pick_folder()
+                && let Some(dir) = rfd::FileDialog::new().set_title(t("ui.game_folder")).pick_folder()
             {
                 let name = dir.file_name().map_or_else(|| "Game".to_owned(), |n| n.to_string_lossy().into_owned());
                 next = Next::Configure(Box::new(GameDef::guess(&name, None, &dir)), dir, false);
@@ -115,7 +118,7 @@ impl Pick {
                 .filter(|f| !existing.iter().any(|e| e.eq_ignore_ascii_case(&f.name)))
                 .cloned()
                 .collect();
-            let all = Button::new(format!("Import all ({})", missing.len())).primary();
+            let all = Button::new(tf("ui.import_all_n", &[("n", &missing.len().to_string())])).primary();
             let hover = "Move the whole MO2 setup over: every instance used as it is, profiles, backups \
                          and settings imported, nothing copied";
             if ui.add_enabled(!missing.is_empty(), all).on_hover_text(hover).clicked() {

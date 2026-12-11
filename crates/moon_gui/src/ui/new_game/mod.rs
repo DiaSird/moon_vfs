@@ -105,7 +105,7 @@ fn steps_header(ui: &mut egui::Ui, step: &Step, p: &Palette) {
         Step::Paths(_) => 2,
     };
     ui.horizontal(|ui| {
-        for (i, title) in ["Game", "Folders", "Paths"].into_iter().enumerate() {
+        for (i, title) in [t("ui.step_game"), t("ui.step_folders"), t("ui.step_paths")].into_iter().enumerate() {
             if i > 0 {
                 ui.label(egui::RichText::new("›").color(p.text3));
             }
@@ -141,7 +141,7 @@ fn footer(ui: &mut egui::Ui, step: &Step) -> Option<Next> {
             }
         }
         Step::Pick(_) | Step::Moving => {
-            let hint = "Click an MO2 instance to use it as it is; ⚙ reviews its paths first.";
+            let hint = t("ui.click_mo2_hint");
             ui.label(egui::RichText::new(hint).small());
         }
     });

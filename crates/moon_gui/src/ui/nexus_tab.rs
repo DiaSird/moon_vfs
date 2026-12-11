@@ -36,7 +36,7 @@ impl App {
                     logout = ui.add(Button::new(t("ui.disconnect_from_nexus")).small()).clicked();
                 });
             });
-            note(ui, p, "The key is kept in the system's credential store; disconnecting removes it.");
+            note(ui, p, t("ui.nexus_key_note"));
             if logout {
                 self.nexus_logout();
             }
@@ -101,11 +101,11 @@ fn account(ui: &mut Ui, p: &Palette, user: Option<&moon_nexus::User>) {
         match user {
             Some(u) => {
                 let (tier, color) = if u.is_premium {
-                    ("Premium", p.warn)
+                    (t("ui.tier_premium"), p.warn)
                 } else if u.is_supporter {
-                    ("Supporter", p.accent)
+                    (t("ui.tier_supporter"), p.accent)
                 } else {
-                    ("Free", p.text3)
+                    (t("ui.tier_free"), p.text3)
                 };
                 widgets::badge(ui, tier, color);
             }

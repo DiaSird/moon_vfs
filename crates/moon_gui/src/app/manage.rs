@@ -3,6 +3,7 @@
 //! The model does the work (`Session`, `Instance`); this module reports the result and keeps
 //! the GUI caches (rows, profile names) in step.
 
+use moon_i18n::{t, tf};
 use std::path::PathBuf;
 
 use moon_core::{BackupKind, ModId, ModKind, Side};
@@ -117,19 +118,22 @@ impl App {
             }
             Manage::HideFiles(id, rels) => self.with_session(|s| {
                 let rels: Vec<&str> = rels.iter().map(String::as_str).collect();
-                s.hide_files(id, &rels).map(|()| format!("Hid {} file(s)", rels.len()))
+                s.hide_files(id, &rels).map(|()| tf("ui.hid_files", &[("n", &rels.len().to_string())]))
             }),
             Manage::UnhideFiles(id, rels) => self.with_session(|s| {
                 let rels: Vec<&str> = rels.iter().map(String::as_str).collect();
-                s.unhide_files(id, &rels).map(|()| format!("Unhid {} file(s)", rels.len()))
+                s.unhide_files(id, &rels).map(|()| tf("ui.unhid_files", &[("n", &rels.len().to_string())]))
             }),
-            Manage::RestoreHidden(ids) => {
-                self.with_session(|s| s.restore_hidden(&ids).map(|n| format!("Restored {n} hidden file(s)")))
+            Manage::RestoreHidden(ids) => self
+                .with_session(|s| s.restore_hidden(&ids).map(|n| tf("ui.restored_hidden", &[("n", &n.to_string())]))),
+            Manage::Backup(kind) => {
+                self.with_session(|s| s.create_backup(kind).map(|_| t("ui.backup_created").to_owned()))
             }
-            Manage::Backup(kind) => self.with_session(|s| s.create_backup(kind).map(|_| "Backup created".to_owned())),
             Manage::RestoreBackup(kind, key) => {
                 let label = moon_core::backup_label(&key);
-                self.with_session(|s| s.restore_backup(kind, &key).map(|()| format!("Restored the backup of {label}")))
+                self.with_session(|s| {
+                    s.restore_backup(kind, &key).map(|()| tf("ui.restored_backup", &[("label", &label)]))
+                })
             }
             Manage::RemoveBackup(kind, key) => {
                 let removed = self.with_session(|s| s.remove_backup(kind, &key).map(|()| String::new()));
@@ -141,17 +145,20 @@ impl App {
                 id.map(|_| format!("Created {name}"))
             }),
             Manage::Rename(id, name) => {
-                self.with_session(|s| s.rename_mod(id, &name).map(|()| format!("Renamed to {name}")))
+                self.with_session(|s| s.rename_mod(id, &name).map(|()| tf("ui.renamed_to", &[("name", &name)])))
             }
             Manage::Remove(ids) => {
-                let result =
-                    self.with_session(|s| s.remove_mods(&ids).map(|n| format!("Moved {n} mods to the recycle bin")));
+                let result = self.with_session(|s| {
+                    s.remove_mods(&ids).map(|n| tf("ui.moved_mods_to_bin", &[("n", &n.to_string())]))
+                });
                 if let Some(session) = &self.session {
                     self.selection.retain_existing(session.mods());
                 }
                 result
             }
-            Manage::SetMeta(id, meta) => self.with_session(|s| s.set_meta(id, *meta).map(|()| "Saved".to_owned())),
+            Manage::SetMeta(id, meta) => {
+                self.with_session(|s| s.set_meta(id, *meta).map(|()| t("ui.saved").to_owned()))
+            }
             Manage::SetColor(id, color) => self.with_session(|s| {
                 let mut meta = s.meta(id).cloned().unwrap_or_default();
                 meta.color = color;
@@ -234,7 +241,7 @@ impl App {
             moon_plugin::Request::OpenPath(path) => self.manage(Manage::OpenPath(path)),
             moon_plugin::Request::Reveal(path) => self.manage(Manage::Reveal(path)),
             moon_plugin::Request::Trash(paths) => match trash::delete_all(&paths) {
-                Ok(()) => self.info(format!("Moved {} file(s) to the recycle bin", paths.len())),
+                Ok(()) => self.info(tf("ui.moved_files_to_bin", &[("n", &paths.len().to_string())])),
                 Err(e) => self.error(e.to_string()),
             },
             moon_plugin::Request::Rescan => self.actions.push(super::Action::Rescan),

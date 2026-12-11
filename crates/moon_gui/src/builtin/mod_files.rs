@@ -10,7 +10,7 @@ use std::{path::PathBuf, sync::Arc};
 use egui::{RichText, ScrollArea, Sense, Ui, vec2};
 use egui_glass::{MenuItem, Palette, widgets::SortBy};
 use moon_core::{ModId, Session};
-use moon_i18n::t;
+use moon_i18n::{t, tf};
 use moon_plugin::{Panel, PanelCtx, Request};
 
 use super::list::{self, Cells, Col, Width};
@@ -33,13 +33,13 @@ enum State {
 }
 
 impl State {
-    const fn label(self) -> &'static str {
+    fn label(self) -> &'static str {
         match self {
-            Self::Loses => "Overwritten",
-            Self::Wins => "Overwrites",
+            Self::Loses => t("ui.state_overwritten"),
+            Self::Wins => t("ui.state_overwrites"),
             Self::Unique => "",
-            Self::Hidden => "Hidden",
-            Self::Inactive => "Inactive",
+            Self::Hidden => t("ui.state_hidden"),
+            Self::Inactive => t("ui.state_inactive"),
         }
     }
 }
@@ -114,7 +114,9 @@ impl ModFilesPanel {
             RichText::new(format!("{} files · overwrites {} · overwritten {}", c.files, c.overwrites, c.overwritten))
                 .small(),
         );
-        for (title, layers, color) in [("Wins over", &c.wins_over, p.ok), ("Loses to", &c.loses_to, p.danger)] {
+        for (title, layers, color) in
+            [(t("ui.wins_over"), &c.wins_over, p.ok), (t("ui.loses_to"), &c.loses_to, p.danger)]
+        {
             if layers.is_empty() {
                 continue;
             }
@@ -149,10 +151,10 @@ fn path_menu(ui: &mut Ui, ctx: &mut PanelCtx<'_>, id: ModId, line: &Line) {
         ui.separator();
         let theirs = moon_overlay::path::join(&dir_of(session, winner), &line.path);
         let name = name_of(session, winner);
-        item(ui, &format!("Open the winning file ({name})"), Request::OpenPath(theirs.clone()));
+        item(ui, &tf("ui.open_winning_file", &[("name", name)]), Request::OpenPath(theirs.clone()));
         item(ui, t("ui.reveal_the_winning_file"), Request::Reveal(theirs));
         if let Some(winner) = winner {
-            item(ui, &format!("Go to {name}"), Request::Select(winner));
+            item(ui, &tf("ui.go_to", &[("name", name)]), Request::Select(winner));
         }
     }
     ui.separator();
@@ -168,7 +170,7 @@ impl Panel for ModFilesPanel {
     }
 
     fn title(&self) -> &str {
-        "Files"
+        t("ui.col_files")
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
@@ -184,9 +186,9 @@ impl Panel for ModFilesPanel {
         Self::summary(ui, ctx.session, id, &p);
         egui_glass::widgets::search_field(ui, &mut self.filter, t("ui.filter"), ui.available_width());
         let columns = [
-            Col::new("path", "Path", Width::Fill),
-            Col::new("state", "State", Width::Fixed(76.0)),
-            Col::new("others", "Other mods", Width::Share(0.3)),
+            Col::new("path", t("ui.col_path"), Width::Fill),
+            Col::new("state", t("ui.col_state"), Width::Fixed(76.0)),
+            Col::new("others", t("ui.col_other_mods"), Width::Share(0.3)),
         ];
         let view = ctx.lists.entry("files".to_owned()).or_default();
         let head = list::header(ui, &columns, view, SortBy::new(PATH, false));

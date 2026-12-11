@@ -12,8 +12,8 @@ use rustc_hash::FxHashMap;
 use crate::{
     ModId, Session,
     error::Result,
-    home::ns,
     game::PluginListFile,
+    home::ns,
     plugins::{Found, Header, PluginList, Stored, morrowind, txt},
 };
 
@@ -114,7 +114,8 @@ impl Session {
         let found: Vec<Found> = found
             .into_values()
             .map(|(name, origin, path)| {
-                let header = state.headers.entry(path.clone()).or_insert_with_key(|p| Header::read(p, record_len)).clone();
+                let header =
+                    state.headers.entry(path.clone()).or_insert_with_key(|p| Header::read(p, record_len)).clone();
                 Found { name, origin, header, path }
             })
             .collect();

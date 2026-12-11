@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use egui::{Id, RichText, Ui};
 use egui_glass::{Button, Palette, widgets};
 use moon_core::{Instance, mo2::instances::FoundInstance};
-use moon_i18n::t;
+use moon_i18n::{t, tf};
 
 use crate::{
     app::{Action, App},
@@ -87,7 +87,7 @@ impl App {
             ui.label(RichText::new(note).small().color(p.text3));
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                let all = Button::new(format!("Import all MO2 instances ({})", missing.len())).primary();
+                let all = Button::new(tf("ui.import_all_mo2_n", &[("n", &missing.len().to_string())])).primary();
                 if ui.add_enabled(!missing.is_empty(), all).clicked() {
                     next = Some(Next::Mo2All(missing.iter().map(|f| (*f).clone()).collect()));
                 }

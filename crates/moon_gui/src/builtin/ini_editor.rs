@@ -92,7 +92,7 @@ impl Tool for IniEditor {
                 self.selected = picked;
                 self.load();
             }
-            let save = Button::new(if self.dirty { "Save *" } else { "Save" }).primary();
+            let save = Button::new(if self.dirty { t("ui.save_dirty") } else { t("ui.save") }).primary();
             if ui.add_enabled(self.dirty, save).clicked() {
                 ctx.requests.push(Request::WriteFile(self.files[self.selected].clone(), self.bytes()));
                 self.dirty = false;

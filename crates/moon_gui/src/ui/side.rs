@@ -3,7 +3,7 @@
 
 use egui::{Margin, RichText, ScrollArea, vec2};
 use egui_glass::{Button, Palette, widgets};
-use moon_i18n::t;
+use moon_i18n::{t, tf};
 use moon_plugin::PanelCtx;
 
 use crate::{
@@ -39,7 +39,7 @@ impl App {
                     let current = visible.contains(&index).then(|| icon(&mut self.exe_icons, index)).flatten();
                     let image =
                         crate::ui::exe_icons::image(current.as_ref(), 20.0).unwrap_or_else(|| Icon::Program.image());
-                    let title = exes.get(index).filter(|e| !e.hidden).map_or("No program", |e| e.title.as_str());
+                    let title = exes.get(index).filter(|e| !e.hidden).map_or(t("ui.no_program"), |e| e.title.as_str());
                     // A button and a popup list rather than a combo box: icons per entry, a
                     // bounded height, and the same menu style as everywhere else.
                     // Run and the shortcut button take about 150 points; the picker gets the
@@ -66,7 +66,11 @@ impl App {
                                     ui.close();
                                 }
                                 row.context_menu(|ui| {
-                                    let pin = if exe.toolbar { "Remove from tool bar" } else { "Add to tool bar" };
+                                    let pin = if exe.toolbar {
+                                        t("ui.remove_from_tool_bar")
+                                    } else {
+                                        t("ui.add_to_tool_bar")
+                                    };
                                     if egui_glass::widgets::menu_item(ui, egui_glass::MenuItem::new(pin)) {
                                         self.actions.push(Action::PinExecutable(i, !exe.toolbar));
                                     }
@@ -103,13 +107,14 @@ impl App {
                     // MO2's shortcut button: tool bar, desktop, Start menu.
                     if let Some(exe) = exes.get(index).filter(|_| !visible.is_empty()) {
                         crate::ui::icons::menu(ui, Icon::Link, "Shortcut", |ui| {
-                            let pin = if exe.toolbar { "Remove from tool bar" } else { "Add to tool bar" };
+                            let pin = if exe.toolbar { t("ui.remove_from_tool_bar") } else { t("ui.add_to_tool_bar") };
                             if ui.add(egui_glass::MenuItem::new(pin)).clicked() {
                                 self.actions.push(Action::PinExecutable(index, !exe.toolbar));
                                 ui.close();
                             }
                             for place in [Place::Desktop, Place::StartMenu] {
-                                let item = egui_glass::MenuItem::new(format!("Create {} shortcut", place.label()));
+                                let item =
+                                    egui_glass::MenuItem::new(tf("ui.create_shortcut", &[("place", place.label())]));
                                 if egui_glass::widgets::menu_item(ui, item) {
                                     self.actions.push(Action::Shortcut(index, place));
                                 }

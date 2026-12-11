@@ -4,6 +4,7 @@
 //! A desktop or Start menu shortcut runs `moon_vfs --instance <name> --run <title>`: the
 //! instance opens and the program starts with the virtual file system, like a click on Run.
 
+use moon_i18n::t;
 use std::path::PathBuf;
 
 /// Where a shortcut goes.
@@ -21,10 +22,10 @@ impl Place {
         }
     }
 
-    pub(crate) const fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
-            Self::Desktop => "desktop",
-            Self::StartMenu => "Start menu",
+            Self::Desktop => t("ui.shortcut_desktop"),
+            Self::StartMenu => t("ui.shortcut_start_menu"),
         }
     }
 }

@@ -22,22 +22,22 @@ impl App {
         let p = Palette::get(&self.ctx);
         ui.spacing_mut().item_spacing.x = 6.0;
         let open = self.session.is_some();
-        if open && tool(ui, Icon::Instance, "Change instance") {
+        if open && tool(ui, Icon::Instance, t("ui.change_instance")) {
             self.actions.push(Action::CloseInstance);
         }
-        if open && tool(ui, Icon::Refresh, "Refresh mods") {
+        if open && tool(ui, Icon::Refresh, t("ui.refresh_mods")) {
             self.actions.push(Action::Rescan);
         }
-        if tool(ui, Icon::AddGame, "Add game") {
+        if tool(ui, Icon::AddGame, t("ui.add_game_tip")) {
             self.new_game = Some(NewGame::start());
         }
-        if tool(ui, Icon::Search, "Detect Steam games") {
+        if tool(ui, Icon::Search, t("ui.detect_steam_games")) {
             self.actions.push(Action::DetectSteam);
         }
-        if tool(ui, Icon::Import, "Import MO2 instance") {
+        if tool(ui, Icon::Import, t("ui.import_mo2_instance")) {
             self.actions.push(Action::ImportMo2);
         }
-        if open && tool(ui, Icon::Export, "Export to MO2") {
+        if open && tool(ui, Icon::Export, t("ui.export_to_mo2")) {
             self.actions.push(Action::ExportMo2);
         }
         if open && tool(ui, Icon::Executables, "Executables") {

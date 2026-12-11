@@ -4,7 +4,7 @@
 
 use egui::{Rect, RichText, Sense, Ui, pos2, vec2};
 use egui_glass::Palette;
-use moon_i18n::t;
+use moon_i18n::{t, tf};
 use moon_plugin::{PanelCtx, Request};
 
 use super::{PluginsPanel, ROW};
@@ -64,7 +64,7 @@ impl PluginsPanel {
         cells.text(ui, head.cell(INDEX, rect), &self.derived.index[i], mono, p.text, true);
         let missing = &self.derived.missing[i];
         let response = cells.tooltip(response, !missing.is_empty(), |ui| {
-            ui.label(RichText::new(format!("Missing masters: {missing}")).color(p.danger));
+            ui.label(RichText::new(tf("ui.missing_masters", &[("masters", missing)])).color(p.danger));
         });
 
         if response.clicked() {
@@ -117,24 +117,24 @@ impl PluginsPanel {
                 ui.close();
             }
         };
-        push(self, ui, "Enable selected", Request::SetPluginsEnabled(names.clone(), true));
-        push(self, ui, "Disable selected", Request::SetPluginsEnabled(names.clone(), false));
+        push(self, ui, t("ui.enable_selected"), Request::SetPluginsEnabled(names.clone(), true));
+        push(self, ui, t("ui.disable_selected"), Request::SetPluginsEnabled(names.clone(), false));
         ui.separator();
-        push(self, ui, "Enable all", Request::SetPluginsEnabled(all.clone(), true));
-        push(self, ui, "Disable all", Request::SetPluginsEnabled(all, false));
+        push(self, ui, t("ui.enable_all"), Request::SetPluginsEnabled(all.clone(), true));
+        push(self, ui, t("ui.disable_all"), Request::SetPluginsEnabled(all, false));
         ui.separator();
         ui.menu_button(t("ui.send_to"), |ui| {
-            push(self, ui, "Top", Request::MovePlugins(names.clone(), 0));
-            push(self, ui, "Bottom", Request::MovePlugins(names.clone(), usize::MAX));
+            push(self, ui, t("ui.top"), Request::MovePlugins(names.clone(), 0));
+            push(self, ui, t("ui.bottom"), Request::MovePlugins(names.clone(), usize::MAX));
         });
         ui.separator();
         if let Some(origin) = origin
             && let Some(entry) = session.mods().get(origin)
         {
-            push(self, ui, "Open origin in Explorer", Request::OpenPath(session.mod_dir(&entry.dir_name())));
-            push(self, ui, "Select origin mod", Request::Select(origin));
+            push(self, ui, t("ui.open_origin"), Request::OpenPath(session.mod_dir(&entry.dir_name())));
+            push(self, ui, t("ui.select_origin"), Request::Select(origin));
         } else {
-            push(self, ui, "Open game data folder", Request::OpenPath(session.instance.target_dir()));
+            push(self, ui, t("ui.open_game_data"), Request::OpenPath(session.instance.target_dir()));
         }
     }
 }

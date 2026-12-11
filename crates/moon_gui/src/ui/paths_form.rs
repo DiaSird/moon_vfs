@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use egui::{RichText, Ui};
 use egui_glass::{Button, Palette};
 use moon_core::{InstanceConfig, instance::config::BASE_DIR};
-use moon_i18n::t;
+use moon_i18n::{t, tf};
 
 #[derive(Debug, Clone)]
 pub(crate) struct PathsForm {
@@ -54,22 +54,22 @@ impl PathsForm {
         self.apply(&mut config);
         let base = config.base(instance_dir);
 
-        row(ui, &p, "Managed game", &mut self.game_dir, None, "Game folder", None);
-        let hint = format!("{} (portable)", instance_dir.display());
-        row(ui, &p, "Base directory", &mut self.base, None, &hint, None);
+        row(ui, &p, t("ui.managed_game"), &mut self.game_dir, None, t("ui.game_folder"), None);
+        let hint = format!("{} ({})", instance_dir.display(), t("ui.portable"));
+        row(ui, &p, t("ui.base_directory"), &mut self.base, None, &hint, None);
         ui.add_space(4.0);
         for (label, value) in [
-            ("Downloads", &mut self.downloads),
-            ("Mods", &mut self.mods),
-            ("Profiles", &mut self.profiles),
-            ("Overwrite", &mut self.overwrite),
+            (t("ui.path_downloads"), &mut self.downloads),
+            (t("ui.path_mods"), &mut self.mods),
+            (t("ui.path_profiles"), &mut self.profiles),
+            (t("ui.path_overwrite"), &mut self.overwrite),
         ] {
             let resolved = config.expand(value, instance_dir);
             row(ui, &p, label, value, Some(&base), &format!("{BASE_DIR}/{}", label.to_lowercase()), Some(resolved));
         }
         ui.add_space(4.0);
         ui.label(
-            RichText::new(format!("Use {BASE_DIR} to refer to the base directory ({}).", base.display()))
+            RichText::new(tf("ui.base_dir_hint", &[("var", BASE_DIR), ("dir", &base.display().to_string())]))
                 .small()
                 .color(p.text3),
         );

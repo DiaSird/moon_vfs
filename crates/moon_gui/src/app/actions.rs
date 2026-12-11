@@ -3,6 +3,7 @@
 use moon_core::{Instance, ModId, mo2};
 use moon_deploy::LaunchSpec;
 use moon_grid::DropTarget;
+use moon_i18n::{t, tf};
 
 use super::App;
 use crate::jobs::{Done, Launch};
@@ -58,10 +59,10 @@ impl App {
             Action::ImportMo2Profiles => {
                 let Some(session) = &self.session else { return };
                 match session.instance.import_mo2_profiles() {
-                    Ok(names) if names.is_empty() => self.info("No MO2 profile in the profiles folder".to_owned()),
+                    Ok(names) if names.is_empty() => self.info(t("ui.no_mo2_profile").to_owned()),
                     Ok(names) => {
                         let name = session.instance.name().to_owned();
-                        self.info(format!("Imported profiles: {}", names.join(", ")));
+                        self.info(tf("ui.imported_profiles", &[("names", &names.join(", "))]));
                         self.open_instance(&name);
                     }
                     Err(e) => self.error(e.to_string()),
@@ -207,7 +208,7 @@ impl App {
                             self.run_index = index;
                             self.actions.push(Action::Run(index));
                         }
-                        None => self.error(format!("No program named `{title}`")),
+                        None => self.error(tf("ui.no_program_named", &[("title", &title)])),
                     }
                 }
             }
@@ -306,11 +307,11 @@ impl App {
 
     fn detect_steam(&mut self) {
         let Some(steam) = moon_steam::Steam::locate() else {
-            self.error("Steam was not found.");
+            self.error(t("ui.steam_not_found"));
             return;
         };
         match moon_core::instance::create_from_steam(&self.home, &self.games, &steam) {
-            Ok(created) if created.is_empty() => self.info("No new Steam game found."),
+            Ok(created) if created.is_empty() => self.info(t("ui.no_new_steam_game")),
             Ok(created) => {
                 let names: Vec<&str> = created.iter().map(Instance::name).collect();
                 self.info(format!("Created: {}", names.join(", ")));
@@ -327,8 +328,8 @@ impl App {
         let games = mo2::game_plugins::scan(&dir);
         let count = games.len();
         match self.games.save_user_games(&self.home, games) {
-            Ok(()) if count == 0 => self.error(format!("No game plugins found in {}", dir.display())),
-            Ok(()) => self.info(format!("Imported {count} games from MO2 plugins")),
+            Ok(()) if count == 0 => self.error(tf("ui.no_game_plugins_in", &[("dir", &dir.display().to_string())])),
+            Ok(()) => self.info(tf("ui.imported_games", &[("n", &count.to_string())])),
             Err(e) => self.error(e.to_string()),
         }
     }
@@ -343,7 +344,7 @@ impl App {
 
     fn export_mo2(&mut self) {
         let Some(session) = &self.session else { return };
-        let Some(dir) = rfd::FileDialog::new().set_title("Folder for ModOrganizer.ini").pick_folder() else { return };
+        let Some(dir) = rfd::FileDialog::new().set_title(t("ui.folder_for_mo2_ini")).pick_folder() else { return };
         match mo2::export(&session.instance, &dir) {
             Ok(path) => self.info(format!("Wrote {}", path.display())),
             Err(e) => self.error(e.to_string()),

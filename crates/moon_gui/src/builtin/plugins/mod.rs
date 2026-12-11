@@ -177,7 +177,7 @@ impl Panel for PluginsPanel {
     }
 
     fn title(&self) -> &str {
-        "Plugins"
+        t("ui.tab_plugins")
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
@@ -211,11 +211,11 @@ impl Panel for PluginsPanel {
         }
         let mut shown = shown;
         let columns = [
-            Col::new("name", "Name", Width::Fill),
-            Col::new("mod", "Mod", Width::Share(0.22)),
-            Col::new("flags", "Flags", Width::Fixed(34.0)),
-            Col::new("priority", "Priority", Width::Fixed(46.0)),
-            Col::new("index", "Index", Width::Fixed(48.0)),
+            Col::new("name", t("ui.col_name"), Width::Fill),
+            Col::new("mod", t("ui.col_mod"), Width::Share(0.22)),
+            Col::new("flags", t("ui.col_flags"), Width::Fixed(34.0)),
+            Col::new("priority", t("ui.col_priority"), Width::Fixed(46.0)),
+            Col::new("index", t("ui.col_index"), Width::Fixed(48.0)),
         ];
         let view = ctx.lists.entry("plugins".to_owned()).or_default();
         let head = list::header(ui, &columns, view, SortBy::new(row::PRIORITY, false));

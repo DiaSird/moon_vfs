@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use egui::{Align2, FontId, RichText, ScrollArea, Sense, Ui, vec2};
 use egui_glass::{MenuItem, Palette, widgets};
 use moon_core::{ModId, Session};
-use moon_i18n::t;
+use moon_i18n::{t, tf};
 
 use super::{ModInfo, dir_of, name_of};
 use crate::app::Manage;
@@ -27,7 +27,7 @@ enum Line<'a> {
     Path { section: usize, path: &'a str, others: String, other: Option<Option<ModId>> },
 }
 
-const SECTIONS: [&str; 4] = ["Winning file conflicts", "Losing file conflicts", "No conflict", "Hidden files"];
+const SECTIONS: [&str; 4] = ["ui.winning_conflicts", "ui.losing_conflicts", "ui.no_conflict", "ui.hidden_files"];
 const HIDDEN: usize = 3;
 
 pub(super) fn conflicts_tab(ui: &mut Ui, session: &Session, info: &mut ModInfo, p: &Palette) -> Vec<Clicked> {
@@ -100,7 +100,7 @@ pub(super) fn conflicts_tab(ui: &mut Ui, session: &Session, info: &mut ModInfo, 
                 match line {
                     Line::Header { section, count } => {
                         let arrow = if info.open[*section] { "⏷" } else { "⏵" };
-                        let text = format!("{arrow}  {} ({count})", SECTIONS[*section]);
+                        let text = format!("{arrow}  {} ({count})", t(SECTIONS[*section]));
                         ui.painter().text(left, Align2::LEFT_CENTER, text, FontId::proportional(13.0), p.text);
                         if response.clicked() {
                             info.open[*section] ^= true;
@@ -174,10 +174,10 @@ fn path_menu(
         if let Some((other, path)) = theirs {
             ui.separator();
             let name = name_of(session, *other);
-            item(ui, &format!("Open the winning file ({name})"), Clicked::Manage(Manage::OpenPath(path.clone())));
+            item(ui, &tf("ui.open_winning_file", &[("name", name)]), Clicked::Manage(Manage::OpenPath(path.clone())));
             item(ui, t("ui.reveal_the_winning_file"), Clicked::Manage(Manage::Reveal(path.clone())));
             if let Some(id) = other {
-                item(ui, &format!("Go to {name}"), Clicked::Select(*id));
+                item(ui, &tf("ui.go_to", &[("name", name)]), Clicked::Select(*id));
             }
         }
         ui.separator();

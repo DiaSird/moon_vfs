@@ -4,7 +4,7 @@
 use egui::{Align, Layout, RichText, ScrollArea, Ui, vec2};
 use egui_glass::{Button, Palette, widgets};
 use moon_fomod::{ChoiceType, GroupKind, Wizard};
-use moon_i18n::t;
+use moon_i18n::{t, tf};
 
 use crate::{app::App, jobs::FomodReady};
 
@@ -32,7 +32,7 @@ impl App {
             .as_ref()
             .map_or_else(Vec::new, |s| s.plugins().plugins().iter().map(|p| (p.name.clone(), p.enabled)).collect());
         let wizard = Wizard::new(fomod.config.clone(), plugins);
-        self.info(format!("Choose the options of {}", ready.guess.name));
+        self.info(tf("ui.choose_options_of", &[("name", &ready.guess.name)]));
         self.fomod = Some(Box::new(FomodWindow { ready, wizard, focus: None }));
     }
 
@@ -199,7 +199,7 @@ impl FomodWindow {
         let Some(choice) = focus.and_then(|(g, c)| groups.get(g)?.choices.get(c)) else { return };
         ScrollArea::vertical().id_salt("fomod_details").show(ui, |ui| {
             ui.label(RichText::new(&choice.name).strong());
-            let text = if choice.description.is_empty() { "No description." } else { &choice.description };
+            let text = if choice.description.is_empty() { t("ui.no_description") } else { &choice.description };
             ui.label(RichText::new(text).color(p.text2));
             if let Some(path) = choice.image.as_deref().and_then(|i| fomod.file(i)) {
                 ui.add_space(6.0);

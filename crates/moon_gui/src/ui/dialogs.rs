@@ -70,10 +70,10 @@ impl App {
         let mut open = true;
         let title = match &dialog {
             Dialog::Prompt { title, .. } | Dialog::Confirm { title, .. } => *title,
-            Dialog::Profiles { .. } => "Profiles",
-            Dialog::Install { .. } => "Install mod",
-            Dialog::Backups { kind: moon_core::BackupKind::Mods, .. } => "Mod list backups",
-            Dialog::Backups { .. } => "Load order backups",
+            Dialog::Profiles { .. } => t("ui.profiles_title"),
+            Dialog::Install { .. } => t("ui.install_mod"),
+            Dialog::Backups { kind: moon_core::BackupKind::Mods, .. } => t("ui.mod_list_backups"),
+            Dialog::Backups { .. } => t("ui.load_order_backups"),
         };
         let mut outcome = Outcome::Stay;
         // Lists get a fixed height; prompts and confirmations fit their text.
@@ -155,16 +155,16 @@ fn install(
         ui.end_row();
     });
     if exists {
-        ui.add(egui_glass::Switch::new(replace, "Replace the installed mod of this name"));
+        ui.add(egui_glass::Switch::new(replace, t("ui.replace_installed")));
     }
     let ok = !guess.name.trim().is_empty() && (!exists || *replace);
-    buttons(ui, ok, "Install")
+    buttons(ui, ok, t("ui.install"))
 }
 
 fn confirm(ui: &mut Ui, message: &str) -> Outcome {
     ui.label(message);
     ui.add_space(6.0);
-    buttons(ui, true, "Yes")
+    buttons(ui, true, t("ui.yes"))
 }
 
 fn buttons(ui: &mut Ui, can_ok: bool, ok_label: &str) -> Outcome {

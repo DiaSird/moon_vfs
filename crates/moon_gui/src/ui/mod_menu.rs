@@ -5,7 +5,7 @@ use egui::{Sense, Ui};
 use egui_glass::MenuItem;
 use moon_core::{ModId, ModKind, Session, Side};
 use moon_grid::Selection;
-use moon_i18n::t;
+use moon_i18n::{t, tf};
 
 use crate::{
     app::{Action, Manage, ModTool, SendTo},
@@ -40,10 +40,13 @@ fn prompt(title: &'static str, text: String, then: Then) -> Action {
 /// MO2's "All mods" menu (also its list options button). `near`: the row it was opened on,
 /// where new mods go (above it); `None` for the list as a whole.
 pub(crate) fn all_mods(ui: &mut Ui, session: &Session, near: Option<ModId>, out: &mut Vec<Action>) {
-    if ui.add(MenuItem::new(if near.is_some() { "Install mod above…" } else { "Install mod…" })).clicked() {
+    if ui
+        .add(MenuItem::new(if near.is_some() { t("ui.install_mod_above") } else { t("ui.install_mod_ellipsis") }))
+        .clicked()
+    {
         ui.close();
         let downloads = session.instance.downloads_dir();
-        let dialog = rfd::FileDialog::new().add_filter("Archives", &["zip", "7z", "rar"]);
+        let dialog = rfd::FileDialog::new().add_filter(t("ui.archives"), &["zip", "7z", "rar"]);
         let dialog = if downloads.is_dir() { dialog.set_directory(downloads) } else { dialog };
         if let Some(file) = dialog.pick_file() {
             out.push(Action::ModTool(
@@ -53,7 +56,7 @@ pub(crate) fn all_mods(ui: &mut Ui, session: &Session, near: Option<ModId>, out:
     }
     let place = near.map(|id| (id, Side::Before));
     let (mod_label, sep_label) = if near.is_some() {
-        ("Create empty mod above", "Create separator above")
+        (t("ui.create_empty_mod_above"), t("ui.create_separator_above"))
     } else {
         (t("menu.tools.new_mod"), t("menu.tools.new_separator"))
     };
@@ -127,10 +130,10 @@ pub(crate) fn row(ui: &mut Ui, session: &Session, selection: &Selection, id: Mod
 }
 
 fn remove(ui: &mut Ui, ids: &[ModId], name: &str, label: &str, out: &mut Vec<Action>) {
-    let what = if ids.len() == 1 { format!("`{name}`") } else { format!("{} mods", ids.len()) };
+    let what = if ids.len() == 1 { format!("`{name}`") } else { tf("ui.n_mods", &[("n", &ids.len().to_string())]) };
     let confirm = Dialog::Confirm {
         title: t("ui.remove_mods"),
-        message: format!("Move {what} to the recycle bin?"),
+        message: tf("ui.move_to_bin_q", &[("what", &what)]),
         then: Manage::Remove(ids.to_vec()),
     };
     act(ui, out, label, Action::Open(confirm));

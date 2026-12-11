@@ -152,7 +152,7 @@ impl Panel for DataPanel {
     }
 
     fn title(&self) -> &str {
-        "Data"
+        t("ui.tab_data")
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
@@ -173,7 +173,10 @@ impl Panel for DataPanel {
             // Files changed on disk outside the app: every mod is scanned again.
             ctx.requests.push(Request::Rescan);
         }
-        let columns = [Col::new("name", "Name", Width::Fill), Col::new("mod", "Mod", Width::Share(ORIGIN_SHARE))];
+        let columns = [
+            Col::new("name", t("ui.col_name"), Width::Fill),
+            Col::new("mod", t("ui.col_mod"), Width::Share(ORIGIN_SHARE)),
+        ];
         let view = ctx.lists.entry("data".to_owned()).or_default();
         let head = list::header(ui, &columns, view, SortBy::default());
         if head.sort != self.sort {

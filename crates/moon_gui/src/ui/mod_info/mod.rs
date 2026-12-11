@@ -75,7 +75,7 @@ impl App {
             .size(660.0, 0.0)
             .tall()
             .show(&self.ctx, &mut open, |ui| {
-                widgets::segmented(ui, "mod_info_tab", &mut info.tab, &["Conflicts", "General"], false);
+                widgets::segmented(ui, "mod_info_tab", &mut info.tab, &[t("ui.col_conflicts"), t("ui.general")], false);
                 ui.add_space(6.0);
                 if info.tab == 0 {
                     for request in conflicts_tab(ui, session, &mut info, &p) {

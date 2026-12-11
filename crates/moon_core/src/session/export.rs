@@ -11,7 +11,8 @@ impl Session {
     /// The mod list as CSV, with MO2's column names: priority, status, name, Nexus id,
     /// version, archive. Separators and foreign content are left out, as MO2 does.
     pub fn mods_csv(&self) -> String {
-        let mut out = String::from("#Mod_Priority,#Mod_Status,#Mod_Name,#Nexus_ID,#Mod_Version,#Download_File_Name\r\n");
+        let mut out =
+            String::from("#Mod_Priority,#Mod_Status,#Mod_Name,#Nexus_ID,#Mod_Version,#Download_File_Name\r\n");
         for (priority, entry) in self.mods().entries().iter().enumerate() {
             if entry.kind != ModKind::Regular {
                 continue;
@@ -72,7 +73,11 @@ pub fn copy_dir(from: &Path, to: &Path) -> Result<()> {
 
 /// A CSV field, quoted when it holds a comma, a quote or a line break.
 fn quote(field: &str) -> String {
-    if field.contains([',', '"', '\n', '\r']) { format!("\"{}\"", field.replace('"', "\"\"")) } else { field.to_owned() }
+    if field.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", field.replace('"', "\"\""))
+    } else {
+        field.to_owned()
+    }
 }
 
 #[cfg(test)]

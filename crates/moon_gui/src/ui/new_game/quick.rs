@@ -1,6 +1,7 @@
 //! Using MO2 instances as they are, in one click: from the wizard's first step and from the
 //! welcome screen (where a user moving from MO2 starts).
 
+use moon_i18n::tf;
 use std::path::Path;
 
 use moon_core::{
@@ -20,10 +21,7 @@ pub(in crate::ui) fn pick_mo2_folder() -> Option<Next> {
     Some(match mo2::instances::find(&dir) {
         _ if !many.is_empty() => Next::Mo2All(many),
         Some(found) => Next::Mo2Open(found.dir, found.name),
-        None => Next::Error(format!(
-            "No MO2 instance uses {}: pick the folder with ModOrganizer.ini or the instance's base directory",
-            dir.display()
-        )),
+        None => Next::Error(tf("ui.no_mo2_uses_hint", &[("dir", &dir.display().to_string())])),
     })
 }
 
@@ -68,7 +66,7 @@ impl App {
                 Err(e) => failed.push(format!("{}: {e}", f.name)),
             }
         }
-        self.info(format!("Imported {added} MO2 instances; click one to open it"));
+        self.info(tf("ui.imported_mo2_instances", &[("n", &added.to_string())]));
         if failed.is_empty() { Ok(()) } else { Err(failed.join("\n")) }
     }
 

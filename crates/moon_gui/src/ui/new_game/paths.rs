@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use egui::{RichText, Ui};
 use egui_glass::{Button, Palette, widgets};
 use moon_core::{AppHome, GameRegistry, InstanceConfig, game::ExecutableDef, instance::Executable, mo2};
-use moon_i18n::t;
+use moon_i18n::{t, tf};
 
 use super::configure::{Configure, Mo2Source};
 use crate::ui::paths_form::PathsForm;
@@ -90,16 +90,13 @@ impl Paths {
                 // The data folder of a global instance has no INI: find the instance using it.
                 match mo2::instances::find(&dir) {
                     Some(found) => self.use_mo2(games, found.dir),
-                    None => self.error = Some(format!("No MO2 instance uses {}", dir.display())),
+                    None => self.error = Some(tf("ui.no_mo2_uses", &[("dir", &dir.display().to_string())])),
                 }
             }
         });
         let note = match &self.configure.mo2 {
-            Some(m) => format!(
-                "Uses {} in place: mods stay where they are, profiles and load orders are copied.",
-                m.dir.display()
-            ),
-            None => "Choose where mods, downloads and profiles go. Empty base directory = portable.".to_owned(),
+            Some(m) => tf("ui.uses_in_place", &[("dir", &m.dir.display().to_string())]),
+            None => t("ui.choose_where_hint").to_owned(),
         };
         ui.label(RichText::new(note).small().color(p.text3));
         if let Some(error) = &self.error {

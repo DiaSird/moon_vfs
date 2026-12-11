@@ -6,6 +6,7 @@
 use egui::{Align2, Color32, CornerRadius, Sense, Stroke, StrokeKind, TextStyle, Ui, pos2, vec2};
 use egui_glass::Palette;
 use moon_core::ModKind;
+use moon_i18n::t;
 use moon_overlay::ConflictState;
 use moon_plugin::{Column, RowAction, RowCtx, SortValue};
 
@@ -80,7 +81,7 @@ impl Column for Name {
     }
 
     fn title(&self) -> &str {
-        "Mod name"
+        t("ui.col_mod_name")
     }
 
     fn width(&self) -> f32 {
@@ -124,7 +125,7 @@ impl Column for Conflicts {
     }
 
     fn title(&self) -> &str {
-        "Conflicts"
+        t("ui.col_conflicts")
     }
 
     fn width(&self) -> f32 {
@@ -169,7 +170,7 @@ impl Column for Files {
     }
 
     fn title(&self) -> &str {
-        "Files"
+        t("ui.col_files")
     }
 
     fn width(&self) -> f32 {
@@ -202,7 +203,7 @@ impl Column for Priority {
     }
 
     fn title(&self) -> &str {
-        "Priority"
+        t("ui.col_priority")
     }
 
     fn width(&self) -> f32 {
@@ -225,7 +226,7 @@ impl Column for Version {
     }
 
     fn title(&self) -> &str {
-        "Version"
+        t("ui.col_version")
     }
 
     fn width(&self) -> f32 {

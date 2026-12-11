@@ -2,6 +2,7 @@
 //! on a job thread, and the user it belongs to. Only that state lives here; the key itself
 //! never goes to the settings database (see `moon_nexus::key`).
 
+use moon_i18n::tf;
 use moon_nexus::{Client, User};
 
 use super::App;
@@ -59,7 +60,7 @@ impl App {
         self.nexus.client = None;
         self.nexus.user = None;
         if let Err(e) = moon_nexus::key::delete() {
-            self.error(format!("Nexus: could not remove the saved key: {e}"));
+            self.error(tf("ui.nexus_remove_key_failed", &[("error", &e.to_string())]));
         }
     }
 
@@ -69,7 +70,7 @@ impl App {
             Ok(Some((client, user))) => {
                 if login.typed {
                     self.nexus.key_input.clear();
-                    self.info(format!("Nexus: logged in as {}", user.name));
+                    self.info(tf("ui.nexus_logged_in", &[("name", &user.name)]));
                 }
                 self.nexus.client = Some(client);
                 self.nexus.user = Some(user);

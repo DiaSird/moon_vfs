@@ -18,7 +18,7 @@ pub(crate) mod tab {
     pub(crate) const PATHS: usize = 2;
     pub(crate) const NEXUS: usize = 3;
     pub(crate) const WORKAROUNDS: usize = 4;
-    pub(super) const TITLES: [&str; 5] = ["General", "Theme", "Paths", "Nexus", "Workarounds"];
+    pub(super) const TITLES: [&str; 5] = ["ui.general", "ui.theme", "ui.paths_tab", "ui.nexus_tab", "ui.workarounds"];
 }
 
 impl App {
@@ -48,7 +48,7 @@ impl App {
             &ctx,
             &mut open,
             |ui| {
-                widgets::segmented(ui, "settings_tab", &mut self.settings_tab, &tab::TITLES, false);
+                widgets::segmented(ui, "settings_tab", &mut self.settings_tab, &tab::TITLES.map(t), false);
                 ui.add_space(8.0);
                 match self.settings_tab {
                     tab::GENERAL => general(ui, &mut self.settings, &self.language_names),
@@ -119,14 +119,14 @@ impl App {
 
 fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &[String]) {
     widgets::section_label(ui, t("ui.appearance"));
-    ComboBox::from_label("Theme").selected_text(s.theme.as_str()).show_ui(ui, |ui| {
+    ComboBox::from_label(t("ui.theme")).selected_text(s.theme.as_str()).show_ui(ui, |ui| {
         for name in themes {
             if ui.selectable_label(s.theme == *name, name.as_str()).clicked() {
                 s.theme.clone_from(name);
             }
         }
     });
-    ComboBox::from_label("Backdrop").selected_text(s.backdrop.label()).show_ui(ui, |ui| {
+    ComboBox::from_label(t("ui.backdrop")).selected_text(s.backdrop.label()).show_ui(ui, |ui| {
         for b in Backdrop::ALL {
             ui.selectable_value(&mut s.backdrop, b, b.label());
         }
@@ -165,12 +165,12 @@ fn general(ui: &mut Ui, s: &mut GuiSettings, languages: &[String]) {
 
 fn launch(ui: &mut Ui, s: &mut GuiSettings) {
     widgets::section_label(ui, t("ui.launch"));
-    ComboBox::from_label("Backend").selected_text(backend_label(s.backend)).show_ui(ui, |ui| {
+    ComboBox::from_label(t("ui.backend")).selected_text(backend_label(s.backend)).show_ui(ui, |ui| {
         for b in [BackendChoice::Auto, BackendChoice::Usvfs, BackendChoice::Link] {
             ui.selectable_value(&mut s.backend, b, backend_label(b));
         }
     });
-    ComboBox::from_label("Link mode").selected_text(link_label(s.link_mode)).show_ui(ui, |ui| {
+    ComboBox::from_label(t("ui.link_mode")).selected_text(link_label(s.link_mode)).show_ui(ui, |ui| {
         for m in [LinkMode::Hardlink, LinkMode::Symlink, LinkMode::Copy] {
             ui.selectable_value(&mut s.link_mode, m, link_label(m));
         }
@@ -200,10 +200,10 @@ const fn backend_label(b: BackendChoice) -> &'static str {
     }
 }
 
-const fn link_label(m: LinkMode) -> &'static str {
+fn link_label(m: LinkMode) -> &'static str {
     match m {
-        LinkMode::Hardlink => "Hard links",
-        LinkMode::Symlink => "Symbolic links",
+        LinkMode::Hardlink => t("ui.hard_links"),
+        LinkMode::Symlink => t("ui.symbolic_links"),
         LinkMode::Copy => "Copies",
     }
 }

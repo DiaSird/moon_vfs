@@ -4,7 +4,7 @@
 use egui::{RichText, Ui};
 use egui_glass::{Button, Palette, Switch, widgets};
 use moon_core::{Session, instance::ProfileSettings};
-use moon_i18n::t;
+use moon_i18n::{t, tf};
 
 /// One width for the action buttons, so they line up.
 const WIDE: egui::Vec2 = egui::vec2(110.0, 0.0);
@@ -59,7 +59,7 @@ pub(super) fn ui(
             if ui.add(Button::new(t("ui.delete_2")).danger().min_size(WIDE)).clicked() {
                 outcome = Outcome::Open(Dialog::Confirm {
                     title: t("ui.delete_profile"),
-                    message: format!("Delete profile `{name}`? Its mod order is lost (mods are kept)."),
+                    message: tf("ui.delete_profile_q", &[("name", &name)]),
                     then: Manage::RemoveProfile(name.clone()),
                 });
             }
