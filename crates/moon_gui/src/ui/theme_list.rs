@@ -35,12 +35,21 @@ pub(crate) fn label(themes: &Themes, name: &str) -> String {
     }
 }
 
-/// The entries of a picker's popup: themes without a tone first (`system`), then the light
-/// ones, then the dark ones, each labelled. Returns the name clicked.
+/// The entries of a picker's popup: themes without a tone first (`system`), then the dark
+/// ones, then the light ones, each labelled, a separator between the groups. Returns the
+/// name clicked.
 pub(crate) fn entries(ui: &mut Ui, themes: &Themes, current: &str) -> Option<String> {
     let mut picked = None;
-    for tone in [None, Some(false), Some(true)] {
-        for (name, _) in themes.iter().filter(|(_, d)| *d == tone) {
+    let mut first = true;
+    for tone in [None, Some(true), Some(false)] {
+        let mut group = themes.iter().filter(|(_, d)| *d == tone).peekable();
+        if group.peek().is_none() {
+            continue;
+        }
+        if !std::mem::take(&mut first) {
+            ui.separator();
+        }
+        for (name, _) in group {
             if ui.selectable_label(current == name, label(themes, name)).clicked() {
                 picked = Some(name.clone());
             }
