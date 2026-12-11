@@ -95,6 +95,20 @@ pub enum Request {
     RestorePlugins,
     /// Write a file (a tool's edit, such as a game INI).
     WriteFile(std::path::PathBuf, Vec<u8>),
+    /// Stop a running download, or forget a failed one ([`Transfer::id`]).
+    CancelDownload(u64),
+}
+
+/// A download running or failed, as the downloads tab shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Transfer {
+    pub id: u64,
+    pub name: String,
+    pub received: u64,
+    /// 0: unknown.
+    pub total: u64,
+    /// Why it failed; `None`: still running.
+    pub error: Option<String>,
 }
 
 /// What a panel may read, and where it puts its requests.
@@ -110,6 +124,10 @@ pub struct PanelCtx<'a> {
     pub lists: &'a mut moon_grid::ListViews,
     /// A plugin sort ([`Request::SortPlugins`]) is running: its button waits.
     pub sorting_plugins: bool,
+    /// Downloads running or failed.
+    pub transfers: &'a [Transfer],
+    /// Downloads finished so far: a list of the downloads folder is stale when it changes.
+    pub downloads_finished: u64,
 }
 
 /// A tab of the side panel.

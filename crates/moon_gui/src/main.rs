@@ -27,6 +27,12 @@ fn main() -> eframe::Result {
         .map_err(|e| eframe::Error::AppCreation(Box::new(e)))?;
     let (settings, load_error) = settings::GuiSettings::load(&home);
     let startup = app::shortcut::Startup::parse(std::env::args().skip(1));
+    // A link from the browser goes to the open window, if any: no second window.
+    if let Some(link) = &startup.nxm
+        && app::nxm_ipc::forward(home.root(), link)
+    {
+        return Ok(());
+    }
 
     let geometry = settings.window.filter(|w| w.size[0] >= 720.0 && w.size[1] >= 440.0);
     let viewport = egui::ViewportBuilder::default()

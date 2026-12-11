@@ -35,6 +35,7 @@ impl App {
         self.settings_tab = tab;
         // Read again from the instance: it may have changed since the window was last open.
         self.paths_form = None;
+        self.nexus.handler = None; // MO2 or Vortex may have taken the links since
     }
 
     pub(super) fn settings_window(&mut self) {

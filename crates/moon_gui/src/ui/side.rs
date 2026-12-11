@@ -15,6 +15,7 @@ impl App {
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui) {
         let p = Palette::get(&self.ctx);
         let Some(session) = &self.session else { return };
+        let transfers = self.transfers();
         let available = ui.available_width();
         egui::Panel::right("side")
             .resizable(true)
@@ -177,6 +178,8 @@ impl App {
                         requests: &mut requests,
                         lists: &mut self.settings.lists,
                         sorting_plugins: self.sorting,
+                        transfers: &transfers,
+                        downloads_finished: self.downloads.finished,
                     };
                     // A hair narrower than the view: content exactly as wide as the view
                     // still showed the bar (fractional widths round up).

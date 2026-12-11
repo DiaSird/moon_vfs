@@ -65,11 +65,14 @@ fn write(_: &std::path::Path, _: &str, _: &std::path::Path, _: &std::path::Path)
     Err("shortcuts are only supported on Windows".to_owned())
 }
 
-/// What the command line asks for: `--instance <name>` and `--run <program title>`.
+/// What the command line asks for: `--instance <name>`, `--run <program title>` and an
+/// `nxm://` link.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(crate) struct Startup {
     pub(crate) instance: Option<String>,
     pub(crate) run: Option<String>,
+    /// An `nxm://` link: the browser's "Mod Manager Download".
+    pub(crate) nxm: Option<String>,
 }
 
 impl Startup {
@@ -80,6 +83,9 @@ impl Startup {
             match arg.as_str() {
                 "--instance" | "-i" => startup.instance = args.next(),
                 "--run" | "-r" => startup.run = args.next(),
+                link if link.get(..6).is_some_and(|s| s.eq_ignore_ascii_case("nxm://")) => {
+                    startup.nxm = Some(link.to_owned());
+                }
                 _ => {}
             }
         }
@@ -98,5 +104,7 @@ mod tests {
         assert_eq!(startup.instance.as_deref(), Some("Skyrim SE"));
         assert_eq!(startup.run.as_deref(), Some("SKSE"));
         assert_eq!(Startup::parse([]), Startup::default());
+        let link = Startup::parse(["NXM://skyrimspecialedition/mods/1/files/2".to_owned()]).nxm;
+        assert_eq!(link.as_deref(), Some("NXM://skyrimspecialedition/mods/1/files/2"));
     }
 }

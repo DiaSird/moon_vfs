@@ -15,6 +15,7 @@ impl App {
     }
 
     pub(super) fn tool_window(&mut self) {
+        let transfers = self.transfers();
         let (Some(id), Some(session)) = (self.tool, &self.session) else { return };
         let Some(tool) = self.registry.tools_mut().iter_mut().find(|t| t.id() == id) else { return };
         let mut open = true;
@@ -31,6 +32,8 @@ impl App {
                     requests: &mut requests,
                     lists: &mut self.settings.lists,
                     sorting_plugins: self.sorting,
+                    transfers: &transfers,
+                    downloads_finished: self.downloads.finished,
                 };
                 tool.ui(ui, &mut ctx);
             },

@@ -33,6 +33,11 @@ pub(crate) enum Done {
     Nexus(NexusLogin),
     /// An archive with a FOMOD installer, extracted: the wizard decides what to install.
     Fomod(Box<FomodReady>),
+    /// A Nexus download ended: the archive, or the error.
+    Downloaded {
+        id: u64,
+        result: Result<PathBuf, String>,
+    },
 }
 
 /// An extracted archive waiting for its installer's wizard.
@@ -47,7 +52,7 @@ impl Done {
     /// Network work in the background: it must not hold back Run (busy jobs do), or a slow
     /// connection at start would keep the game from launching for half a minute.
     const fn is_quiet(&self) -> bool {
-        matches!(self, Self::Nexus(_))
+        matches!(self, Self::Nexus(_) | Self::Downloaded { .. })
     }
 }
 
@@ -177,7 +182,7 @@ impl Jobs {
     }
 
     /// A job that does not count as busy (see [`Done::is_quiet`]); whether it started.
-    fn spawn_quiet(&self, name: &str, work: impl FnOnce() -> Done + Send + 'static) -> bool {
+    pub(crate) fn spawn_quiet(&self, name: &str, work: impl FnOnce() -> Done + Send + 'static) -> bool {
         let (tx, ctx) = (self.tx.clone(), self.ctx.clone());
         std::thread::Builder::new()
             .name(name.to_owned())

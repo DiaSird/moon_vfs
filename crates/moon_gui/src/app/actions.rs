@@ -200,6 +200,7 @@ impl App {
                 }
                 self.session = Some(*session);
                 self.restore_collapsed();
+                self.nxm_after_login();
                 // Started from a shortcut: run its program now that the instance is open.
                 if let Some(title) = self.pending_run.take() {
                     let exes = self.session.as_ref().map(|s| &s.instance.config.executables);
@@ -241,6 +242,7 @@ impl App {
             Done::Exited { title, result: Err(e), .. } => self.error(format!("{title}: {e}")),
             Done::Sorted(result) => self.loot_done(result),
             Done::Nexus(login) => self.nexus_done(login),
+            Done::Downloaded { id, result } => self.downloaded(id, result),
             Done::Fomod(ready) => self.fomod_opened(*ready),
         }
     }

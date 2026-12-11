@@ -24,6 +24,8 @@ pub(crate) struct Nexus {
     pub checking: bool,
     /// Why the last login failed.
     pub error: Option<String>,
+    /// The command that opens `nxm://` links (`Some(None)`: none); `None`: not read yet.
+    pub handler: Option<Option<String>>,
 }
 
 pub(crate) fn client(key: &str) -> Client {
@@ -87,5 +89,7 @@ impl App {
                 self.nexus.error = Some(e);
             }
         }
+        // Links that came at start waited for the key (without one, they report why).
+        self.nxm_after_login();
     }
 }

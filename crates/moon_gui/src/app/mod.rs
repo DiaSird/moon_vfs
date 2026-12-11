@@ -8,10 +8,12 @@
 mod actions;
 mod collapsed;
 mod display;
+mod downloads;
 mod loot;
 mod manage;
 mod mod_tools;
 pub(crate) mod nexus;
+pub(crate) mod nxm_ipc;
 pub(crate) mod reveal;
 pub(crate) mod shortcut;
 
@@ -68,6 +70,8 @@ pub(crate) struct App {
     pub sorting: bool,
     /// The Nexus Mods account.
     pub nexus: nexus::Nexus,
+    /// `nxm://` downloads.
+    pub downloads: downloads::Downloads,
     /// The program started by Run, while it runs: its title and handle (for Stop).
     pub running: Option<(String, std::sync::Arc<crate::jobs::Launched>)>,
     /// The FOMOD wizard of an archive being installed.
@@ -139,6 +143,7 @@ impl App {
             status: None,
             sorting: false,
             nexus: nexus::Nexus::default(),
+            downloads: downloads::Downloads::default(),
             fomod: None,
             install_near: None,
             tool: None,
@@ -167,6 +172,10 @@ impl App {
             app.actions.push(Action::OpenInstance(name));
         }
         app.nexus_resume();
+        app.downloads.inbox = nxm_ipc::Inbox::listen(app.home.root(), app.ctx.clone());
+        if let Some(link) = startup.nxm {
+            app.nxm_link(link);
+        }
         app
     }
 
@@ -230,6 +239,7 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.apply_display(frame);
         self.poll_jobs();
+        self.poll_links();
         self.track_window();
 
         let rect = chrome::paint_window(
@@ -254,7 +264,10 @@ impl eframe::App for App {
             self.apply(action);
         }
         // Keep the spinner and the status fade moving while something runs.
-        if self.jobs.is_busy() || self.status.as_ref().is_some_and(|s| s.at.elapsed() < Duration::from_secs(6)) {
+        if self.jobs.is_busy()
+            || self.downloading()
+            || self.status.as_ref().is_some_and(|s| s.at.elapsed() < Duration::from_secs(6))
+        {
             self.ctx.request_repaint_after(Duration::from_millis(50));
         }
     }

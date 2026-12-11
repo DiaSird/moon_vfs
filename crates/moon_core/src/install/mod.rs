@@ -6,6 +6,7 @@
 //! a rename on the same volume (instant) and a failed install leaves no half-mod behind: the
 //! temporary folder goes when [`Extracted`] is dropped.
 
+mod download_meta;
 mod fomod;
 
 use std::path::{Path, PathBuf};
@@ -69,6 +70,9 @@ pub struct Guess {
 }
 
 pub fn guess(archive: &Path) -> Guess {
+    if let Some(guess) = download_meta::read(archive) {
+        return guess;
+    }
     let stem = archive.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
     let mut parts: Vec<&str> = stem.split('-').collect();
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
