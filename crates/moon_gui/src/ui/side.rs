@@ -131,13 +131,21 @@ impl App {
                 let mut at = current;
                 // Segments are as wide as the widest title: with many tabs (plugins add
                 // them) the bar scrolls rather than pushing the pane wider than the user set.
-                ScrollArea::horizontal()
-                    .id_salt("side_tabs")
-                    // A floating bar would cover the tabs; drag or shift+wheel scrolls.
-                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-                    .show(ui, |ui| {
-                        widgets::segmented(ui, "side_tab", &mut at, &titles, true);
-                    });
+                ui.scope(|ui| {
+                    // A thin solid bar under the tabs, only when they overflow: a floating
+                    // one would cover them, and a hidden one leaves no hint there is more.
+                    let mut bar = egui::style::ScrollStyle::solid();
+                    bar.bar_width = 4.0;
+                    bar.bar_inner_margin = 2.0;
+                    bar.bar_outer_margin = 0.0;
+                    ui.spacing_mut().scroll = bar;
+                    ScrollArea::horizontal()
+                        .id_salt("side_tabs")
+                        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
+                        .show(ui, |ui| {
+                            widgets::segmented(ui, "side_tab", &mut at, &titles, true);
+                        });
+                });
                 if at != current {
                     panels[shown[at]].id().clone_into(&mut self.settings.side_tab);
                     self.actions.push(Action::SaveSettings);
