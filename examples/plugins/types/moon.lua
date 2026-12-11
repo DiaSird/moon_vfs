@@ -3,18 +3,40 @@
 
 ---What `init.lua` returns: the plugin's description and its functions.
 ---
----Annotate the table (`---@type moon.Plugin` above `return`) for completion inside it.
+---Annotate the table (`---@type moon.Plugin<S>` above `return`) for completion inside it, `S` being a class of the plugin's settings (`ctx.settings`); a plugin without settings writes `---@type moon.Plugin`.
 ---
 ---# Example
+---Above `return`, the annotations: a class `my_tool.Settings` with `@field greeting string`, then `@type moon.Plugin<my_tool.Settings>`.
 ---```lua
 ---return {
 ---  id = "my_tool",
----  name = "My tool",
 ---  license = "MIT OR Apache-2.0",
----  tool = { title = "Hello", run = function(ctx) ctx.ui.notify("hi") end },
+---  settings = { { id = "greeting", default = "hi" } },
+---  tool = { title = "Hello", run = function(ctx) ctx.ui.notify(ctx.settings.greeting) end },
 ---}
 ---```
----@class moon.Plugin
+---
+---# `installer`
+---An installer: asked before the built-in ones, highest priority first. With a FOMOD installer in the archive only priorities above 100 are asked.
+---An installer that raises an error is skipped.
+---- `priority`: Higher is asked first. Default: 50; the built-in FOMOD installer is 100.
+---- `supported`: Whether it takes the archive. Absent: every archive.
+---- `install`: Rearrange the tree and return it; `nil` cancels the install.
+---
+---# `tool`
+---An entry in the Tools menu.
+---- `title`: The menu entry. Default: the plugin id.
+---- `run`: Called when the entry is clicked.
+---
+---# `on`
+---Functions called on events, for the plugins of the open game.
+---- `instance_opened`: An instance was opened.
+---- `profile_changed`: Another profile was opened.
+---- `installed`: A mod was installed.
+---- `mod_toggled`: Mods were checked or unchecked.
+---- `before_run`: A program is about to start: change `run`; return `false` to cancel.
+---- `after_run`: A program ended.
+---@class moon.Plugin<S>
 ---@field id string? Unique; settings are stored under it. Default: the folder name.
 ---@field name string? Shown in Settings › Plugins. Default: the id.
 ---@field version string?
@@ -23,9 +45,9 @@
 ---@field license string? An SPDX expression, as in Cargo.toml: `MIT OR Apache-2.0` is suggested.
 ---@field games string[]? Game ids it is for (`skyrimse`, `mhrise`); absent or empty: every game.
 ---@field settings moon.Field[]? Settings the user edits in Settings › Plugins; read as `ctx.settings`.
----@field installer moon.Installer? Installs archives the built-in installer gets wrong.
----@field tool moon.Tool? An entry in the Tools menu.
----@field on moon.Events? Functions called on events.
+---@field installer { priority: integer?, supported: (fun(tree: moon.Tree, ctx: moon.Ctx<S>): boolean)?, install: fun(tree: moon.Tree, ctx: moon.Ctx<S>): moon.Tree? }? Installs archives the built-in installer gets wrong.
+---@field tool { title: string?, run: fun(ctx: moon.Ctx<S>) }? An entry in the Tools menu.
+---@field on { instance_opened: (fun(ctx: moon.Ctx<S>))?, profile_changed: (fun(ctx: moon.Ctx<S>, old: string, new: string))?, installed: (fun(ctx: moon.Ctx<S>, name: string))?, mod_toggled: (fun(ctx: moon.Ctx<S>, names: string[], enabled: boolean))?, before_run: (fun(ctx: moon.Ctx<S>, run: moon.Run): boolean?)?, after_run: (fun(ctx: moon.Ctx<S>, run: moon.Run, exit_code: integer?))? }? Functions called on events.
 
 ---A setting, or a field of `ctx.ui.ask`.
 ---@class moon.Field
@@ -37,37 +59,13 @@
 ---@field max number? `number` only.
 ---@field choices string[]? `choice` only.
 
----An installer: asked before the built-in ones, highest priority first.
----
----# Note
----With a FOMOD installer in the archive only priorities above 100 are asked.
----An installer that raises an error is skipped.
----@class moon.Installer
----@field priority integer? Higher is asked first. Default: 50; the built-in FOMOD installer is 100.
----@field supported (fun(tree: moon.Tree, ctx: moon.Ctx): boolean)? Whether it takes the archive. Absent: every archive.
----@field install fun(tree: moon.Tree, ctx: moon.Ctx): moon.Tree? Rearrange the tree and return it; `nil` cancels the install.
-
----An entry in the Tools menu.
----@class moon.Tool
----@field title string? The menu entry. Default: the plugin id.
----@field run fun(ctx: moon.Ctx) Called when the entry is clicked.
-
----Functions called on events, for the plugins of the open game.
----@class moon.Events
----@field instance_opened (fun(ctx: moon.Ctx))? An instance was opened.
----@field profile_changed (fun(ctx: moon.Ctx, old: string, new: string))? Another profile was opened.
----@field installed (fun(ctx: moon.Ctx, name: string))? A mod was installed.
----@field mod_toggled (fun(ctx: moon.Ctx, names: string[], enabled: boolean))? Mods were checked or unchecked.
----@field before_run (fun(ctx: moon.Ctx, run: moon.Run): boolean?)? A program is about to start: change `run`; return `false` to cancel.
----@field after_run (fun(ctx: moon.Ctx, run: moon.Run, exit_code: integer?))? A program ended.
-
 ---What a call sees of moon_vfs, and what it may ask for. Valid for that call only.
----@class moon.Ctx
+---@class moon.Ctx<S>
 ---@field game moon.Game
 ---@field instance moon.Instance
 ---@field profile moon.Profile
 ---@field mods moon.Mods The mods of the open profile.
----@field settings table<string, any> The plugin's settings, by id (each of the type its field kind gives).
+---@field settings S The plugin's settings, by id: `S` of `moon.Plugin<S>`, a class the plugin declares.
 ---@field log moon.Log Lines for the log window.
 ---@field ui moon.Ui Messages and dialogs.
 
@@ -220,6 +218,7 @@ function Ui.notify(text) end
 ---
 ---# Note
 ---The plugin's other calls wait meanwhile (a `before_run` that asks holds the launch).
+---The values are typed by kind, which LuaLS cannot see: put `@type my.Answer?` (a class of the plugin) above the `local` that takes the answer.
 ---
 ---# Example
 ---```lua
@@ -230,7 +229,7 @@ function Ui.notify(text) end
 ---if answer then ctx.log.info(answer.prefix) end
 ---```
 ---@param form { title: string?, fields: moon.Field[] }
----@return table<string, any>? Each of the type its field kind gives.
+---@return table<string, string|boolean|number>?
 function Ui.ask(form) end
 
 ---OK or Cancel; waits for the user. `true` for OK.

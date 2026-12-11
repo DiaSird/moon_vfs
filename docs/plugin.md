@@ -246,9 +246,25 @@ gives a bare table. Tests fail when a binding has no prose or prose no binding, 
 does not match the table `ctx` really holds, or when an example does not parse.
 `cargo xtask lua-types` writes the [LuaLS](https://luals.github.io/) (sumneko) definition
 file into `examples/plugins/types`, and moon_vfs writes the same file into the plugins folder at start (when the folder exists)
-and when Settings › Plugins opens it. `.luarc.json` is written only when missing. Put
-`---@type moon.Plugin` above the `return` of `init.lua` to get completion in the table and
-typed `ctx` parameters:
+and when Settings › Plugins opens it. `.luarc.json` is written only when missing. Above the `return` of `init.lua`, declare a class of the plugin's settings and type the
+table with it; `ctx` in every function of the table then has `ctx.settings` of that class
+(a plugin without settings writes `---@type moon.Plugin`):
+
+```lua
+---@class launch_args.Settings
+---@field args string
+---@field cancel boolean
+
+---@type moon.Plugin<launch_args.Settings>
+return { ... }
+```
+
+LuaLS (3.19) does not carry a type parameter into a generic class nested in another, so the
+generated `moon.Plugin<S>` spells out `installer`, `tool` and `on` as table types; their doc
+is in the hover of `moon.Plugin`. An answer of `ctx.ui.ask` is typed the same way: a class
+of the plugin, with `---@type my.Answer?` above the `local` that takes it.
+
+The layout:
 
 ```text
 plugins/

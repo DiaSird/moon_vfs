@@ -1,5 +1,10 @@
 -- Adds arguments to every launch, and reports how the program ended.
----@type moon.Plugin
+---The settings below, as `ctx.settings` holds them.
+---@class launch_args.Settings
+---@field args string
+---@field cancel boolean
+
+---@type moon.Plugin<launch_args.Settings>
 return {
   id = "launch_args",
   name = "Launch arguments",

@@ -22,6 +22,12 @@ pub struct Prop {
 /// A class (`---@class`); one with functions also gets a Lua table to hang them on.
 #[derive(Debug, Clone, Copy)]
 pub struct Class {
+    /// Its type parameter (`S`, the plugin's settings class), or empty.
+    pub generic: &'static str,
+    /// Written out as a table type where a field names it, not as a class of its own:
+    /// LuaLS (3.19) does not carry a type parameter into a generic class nested in another,
+    /// so `moon.Plugin<S>` spells out `on`, `tool` and `installer` for `ctx` to get `S`.
+    pub inline: bool,
     /// `moon.Mods`: the table is named after the last part.
     pub name: &'static str,
     pub summary: &'static str,
@@ -90,12 +96,25 @@ fn section(out: &mut String, title: &str, body: &str, code: bool) {
 pub fn luals() -> String {
     let records = bind::record();
     let mut out = format!("---@meta\n{}\n", stamp());
-    for class in classes() {
+    for class in classes().iter().filter(|c| !c.inline) {
         out.push('\n');
         doc(&mut out, class.summary);
-        let _ = writeln!(out, "---@class {}", class.name);
+        // The fields written out inline keep their doc here, in the class's hover.
         for f in class.fields {
-            let _ = writeln!(out, "{}", format!("---@field {} {} {}", f.name, f.ty, f.doc).trim_end());
+            if let Some(inner) = inline_class(f.ty) {
+                out.push_str("---\n");
+                let _ = writeln!(out, "---# `{}`", f.name);
+                doc(&mut out, inner.summary);
+                for g in inner.fields {
+                    let _ = writeln!(out, "{}", format!("---- `{}`: {}", g.name, g.doc).trim_end());
+                }
+            }
+        }
+        let generic = if class.generic.is_empty() { String::new() } else { format!("<{}>", class.generic) };
+        let _ = writeln!(out, "---@class {}{generic}", class.name);
+        for f in class.fields {
+            let ty = inline_class(f.ty).map_or_else(|| f.ty.to_owned(), |inner| inline_type(inner, f.ty));
+            let _ = writeln!(out, "{}", format!("---@field {} {ty} {}", f.name, f.doc).trim_end());
         }
         let own: Vec<(&Func, &bind::Record)> = funcs()
             .iter()
@@ -129,6 +148,18 @@ pub fn luals() -> String {
         }
     }
     out
+}
+
+/// The inline class a field type names (`moon.Events?`), if any.
+fn inline_class(ty: &str) -> Option<&'static Class> {
+    classes().iter().find(|c| c.inline && ty.trim_end_matches('?') == c.name)
+}
+
+/// `{ a: A, b: B }` for an inline class, optional when the field type is.
+fn inline_type(class: &Class, ty: &str) -> String {
+    let fields: Vec<String> = class.fields.iter().map(|f| format!("{}: {}", f.name, f.ty)).collect();
+    let optional = if ty.ends_with('?') { "?" } else { "" };
+    format!("{{ {} }}{optional}", fields.join(", "))
 }
 
 /// `.luarc.json` of the plugins folder: Lua 5.4, the definitions, and none of the libraries

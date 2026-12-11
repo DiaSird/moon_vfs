@@ -75,10 +75,12 @@ pub(super) const ALL: &[Func] = &[
     Func {
         name: "ask",
         summary: "A form; waits for the user. Every field's value by id, or `nil` when cancelled.",
-        note: "The plugin's other calls wait meanwhile (a `before_run` that asks holds the launch).",
+        note: "The plugin's other calls wait meanwhile (a `before_run` that asks holds the launch).\n\
+               The values are typed by kind, which LuaLS cannot see: put `@type my.Answer?` (a class of \
+               the plugin) above the `local` that takes the answer.",
         example: "local answer = ctx.ui.ask {\n  title = \"Rename\",\n  fields = { { id = \"prefix\", label = \"Prefix\", default = \"zz_\" } },\n}\nif answer then ctx.log.info(answer.prefix) end",
         params: &[shaped("form", "{ title: string?, fields: moon.Field[] }", "")],
-        returns: &[shaped("", "table<string, any>?", "Each of the type its field kind gives.")],
+        returns: &[shaped("", "table<string, string|boolean|number>?", "")],
         ..UI
     },
     Func {

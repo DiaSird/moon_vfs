@@ -1,4 +1,11 @@
 -- Tools menu › Dialog demo: the three dialogs a plugin can open, one after another.
+---The fields of the form below.
+---@class dialog_demo.Answer
+---@field name string
+---@field count number
+---@field loud boolean
+---@field color string
+
 ---@type moon.Plugin
 return {
   id = "dialog_demo",
@@ -11,6 +18,7 @@ return {
   tool = {
     title = "Dialog demo",
     run = function(ctx)
+      ---@type dialog_demo.Answer?
       local answer = ctx.ui.ask {
         title = "Dialog demo",
         fields = {

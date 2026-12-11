@@ -1,5 +1,10 @@
 -- A Tools menu entry with settings: shows what a plugin sees of the open instance.
----@type moon.Plugin
+---The settings below, as `ctx.settings` holds them.
+---@class hello_tool.Settings
+---@field greeting string
+---@field only_enabled boolean
+
+---@type moon.Plugin<hello_tool.Settings>
 return {
   id = "hello_tool",
   name = "Hello tool",
