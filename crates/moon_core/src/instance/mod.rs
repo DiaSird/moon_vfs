@@ -84,14 +84,18 @@ impl Instance {
     }
 
     /// The game program of instance `name`, read without opening the instance (its icon in
-    /// the instance list): the instance's first executable, as its Run list shows it, else
-    /// the game's. `None` when the instance or its game is unknown.
+    /// the instance list): the game's own program, else the first program of its Run list,
+    /// whichever is on disk. Script-extender loaders often come first in the Run list and
+    /// carry no icon, and a library moved to another drive leaves the list's paths stale:
+    /// the game's program, found from the game folder, avoids both. `None` when the
+    /// instance or its game is unknown, or no program is on disk.
     pub fn program_of(home: &AppHome, games: &GameRegistry, name: &str) -> Option<PathBuf> {
         let config: InstanceConfig = home.store().get(ns::INSTANCE, name).ok()??;
         let game = games.get(&config.game)?.clone();
-        let fallback = game.program(&config.game_dir);
+        let own = game.program(&config.game_dir);
         let instance = Self::with(home, name, config, game);
-        instance.config.executables.first().map(|e| instance.expand(&e.binary)).or(fallback)
+        let listed = instance.config.executables.iter().map(|e| instance.expand(&e.binary));
+        own.into_iter().chain(listed).find(|p| p.is_file())
     }
 
     /// The Nexus site name of instance `name`'s game, read without opening the instance (to
@@ -293,4 +297,34 @@ fn list_dirs(dir: &Path) -> Result<Vec<String>> {
     // Cached key: one lowercase copy per name, not one per comparison.
     names.sort_by_cached_key(|n| n.to_lowercase());
     Ok(names)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::instance::config::Executable;
+
+    #[test]
+    fn the_instance_icon_comes_from_a_program_on_disk_the_game_first() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = AppHome::open(tmp.path().join(".moon_vfs")).unwrap();
+        let games = GameRegistry::default();
+        let game_dir = tmp.path().join("game");
+        let mut config = InstanceConfig::new("skyrimse", &game_dir);
+        // A loader first in the Run list, as MO2 imports have it; and a stale path.
+        let loader = game_dir.join("loader.exe");
+        config.executables = vec![
+            Executable { title: "Loader".into(), binary: loader.display().to_string(), ..Executable::default() },
+            Executable { title: "Old".into(), binary: "Z:/gone/game.exe".into(), ..Executable::default() },
+        ];
+        Instance::create(&home, &games, "A", config).unwrap();
+        std::fs::create_dir_all(&game_dir).unwrap();
+        assert_eq!(Instance::program_of(&home, &games, "A"), None, "nothing on disk");
+
+        std::fs::write(&loader, b"").unwrap();
+        assert_eq!(Instance::program_of(&home, &games, "A"), Some(loader));
+        let own = games.get("skyrimse").unwrap().program(&game_dir).unwrap();
+        std::fs::write(&own, b"").unwrap();
+        assert_eq!(Instance::program_of(&home, &games, "A"), Some(own));
+    }
 }
