@@ -107,9 +107,11 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [x] List, install / reinstall, refresh, filter, open folder, install from file
 - [x] Nexus downloads from `nxm://` links: progress, cancel, MO2's `.meta`; the link goes to
       the open window, or opens the instance of its game
-- [ ] Show hidden checkbox; query info
-- [ ] Context menu: install, query info, visit on Nexus, open file, open meta file,
-      reveal in Explorer, delete (one / installed / uninstalled / all), hide / un-hide
+- [x] Show hidden checkbox
+- [ ] Query info (Nexus lookup by MD5)
+- [x] Context menu: install, visit on Nexus, open file, open meta file,
+      reveal in Explorer, delete (one / installed / uninstalled), hide / un-hide (one /
+      installed / uninstalled / all)
 - [x] Columns: name, size, status, date
 
 ### Status bar and log

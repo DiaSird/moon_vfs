@@ -4,10 +4,14 @@
 //! The directory is listed when the tab is first shown, after an install, and on Refresh,
 //! never every frame.
 
+mod menu;
+mod transfers;
+
 use std::path::{Path, PathBuf};
 
 use egui::{RichText, ScrollArea, Sense, Ui, vec2};
-use egui_glass::{Button, MenuItem, Palette, widgets::SortBy};
+use egui_glass::{Button, Palette, Switch, widgets::SortBy};
+use moon_core::install::download_meta::{self, DownloadInfo};
 use moon_i18n::{k, t, tf};
 
 use super::list::{self, Cells, Col, Width};
@@ -24,6 +28,8 @@ struct Download {
     /// Seconds since the Unix epoch of the last write (MO2's "File time").
     modified: u64,
     installed: bool,
+    /// From the `.meta`: Nexus page, hidden.
+    info: DownloadInfo,
 }
 
 #[derive(Debug, Default)]
@@ -32,6 +38,8 @@ pub(super) struct DownloadsPanel {
     key: Option<(PathBuf, u64, u64)>,
     list: Vec<Download>,
     filter: String,
+    /// Hidden downloads are listed too (MO2's "Show hidden").
+    show_hidden: bool,
 }
 
 /// Header columns.
@@ -68,6 +76,7 @@ impl DownloadsPanel {
                         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                         .map_or(0, |d| d.as_secs()),
                     installed: installed.contains(&name.to_lowercase()),
+                    info: download_meta::info(&path),
                     name,
                     path,
                 }
@@ -115,8 +124,16 @@ impl Panel for DownloadsPanel {
         if refresh {
             self.refresh(&dir, ctx);
         }
-        transfers(ui, &p, ctx);
-        egui_glass::widgets::search_field(ui, &mut self.filter, t(k::common::FILTER), ui.available_width());
+        transfers::transfers(ui, &p, ctx);
+        // The switch beside the filter: the button row above has no room left in a narrow pane.
+        ui.horizontal(|ui| {
+            let switch = ui.ctx().fonts_mut(|f| {
+                f.layout_no_wrap(t(k::downloads::SHOW_HIDDEN).to_owned(), egui::FontId::default(), p.text).size().x
+            }) + 56.0;
+            let width = (ui.available_width() - switch).max(80.0);
+            egui_glass::widgets::search_field(ui, &mut self.filter, t(k::common::FILTER), width);
+            ui.add(Switch::new(&mut self.show_hidden, t(k::downloads::SHOW_HIDDEN)));
+        });
         if self.list.is_empty() {
             ui.label(
                 RichText::new(tf(k::downloads::NO_ARCHIVES_IN, &[("dir", &dir.display().to_string())])).color(p.text3),
@@ -124,8 +141,12 @@ impl Panel for DownloadsPanel {
             return;
         }
         let needle = self.filter.to_lowercase();
-        let mut shown: Vec<&Download> =
-            self.list.iter().filter(|d| needle.is_empty() || d.name.to_lowercase().contains(&needle)).collect();
+        let mut shown: Vec<&Download> = self
+            .list
+            .iter()
+            .filter(|d| self.show_hidden || !d.info.hidden)
+            .filter(|d| needle.is_empty() || d.name.to_lowercase().contains(&needle))
+            .collect();
         let columns = [
             Col::new("name", t(k::common::COL_NAME), Width::Fill),
             Col::new("size", t(k::downloads::COL_SIZE), Width::Fixed(64.0)),
@@ -151,7 +172,7 @@ impl Panel for DownloadsPanel {
                 if response.hovered() {
                     ui.painter().rect_filled(rect, 4.0, p.fill2);
                 }
-                let color = if d.installed { p.text3 } else { p.text };
+                let color = if d.installed || d.info.hidden { p.text3 } else { p.text };
                 let mut cells = Cells::new();
                 cells.body(ui, head.cell(NAME, rect), &d.name, color);
                 let size = format!("{:.1} MB", d.size as f64 / 1_048_576.0);
@@ -169,65 +190,11 @@ impl Panel for DownloadsPanel {
                     ctx.requests.push(Request::Install(d.path.clone()));
                 }
                 let response = cells.tooltip(response, false, |_| {});
-                response.context_menu(|ui| {
-                    let mut item = |ui: &mut Ui, label: &str, request: Request| {
-                        if ui.add(MenuItem::new(label)).clicked() {
-                            ctx.requests.push(request);
-                            ui.close();
-                        }
-                    };
-                    item(ui, label, Request::Install(d.path.clone()));
-                    item(ui, t(k::tree::REVEAL), Request::Reveal(d.path.clone()));
-                    ui.separator();
-                    if ui.add(MenuItem::new(t(k::saves::DELETE)).danger()).clicked() {
-                        ctx.requests.push(Request::Trash(vec![d.path.clone()]));
-                        reread = true;
-                        ui.close();
-                    }
-                });
+                response.context_menu(|ui| reread |= menu::menu(ui, ctx, d, &self.list));
             }
         });
         if reread {
             self.key = None; // the trashed archive goes from the list next frame
         }
     }
-}
-
-/// Nexus downloads running or failed, above the archives (MO2 lists them in place).
-fn transfers(ui: &mut Ui, p: &Palette, ctx: &mut PanelCtx<'_>) {
-    if ctx.transfers.is_empty() {
-        return;
-    }
-    egui_glass::widgets::section_label(ui, t(k::downloads::ACTIVE));
-    for transfer in ctx.transfers {
-        ui.horizontal(|ui| {
-            let button = if transfer.error.is_some() { t(k::downloads::DISMISS) } else { t(k::downloads::CANCEL) };
-            let width = ui.available_width();
-            ui.vertical(|ui| {
-                ui.set_width((width - 80.0).max(120.0));
-                ui.label(RichText::new(&transfer.name).color(p.text));
-                match &transfer.error {
-                    Some(error) => {
-                        ui.label(RichText::new(tf(k::downloads::FAILED, &[("error", error)])).small().color(p.danger));
-                    }
-                    None => {
-                        let mb = |b: u64| b as f64 / 1_048_576.0;
-                        let (fraction, text) = if transfer.total > 0 {
-                            let f = transfer.received as f32 / transfer.total as f32;
-                            (f, format!("{:.1} / {:.1} MB", mb(transfer.received), mb(transfer.total)))
-                        } else {
-                            (0.0, format!("{:.1} MB", mb(transfer.received)))
-                        };
-                        ui.add(egui::ProgressBar::new(fraction).desired_height(6.0));
-                        ui.label(RichText::new(text).small().color(p.text3));
-                    }
-                }
-            });
-            if ui.add(Button::new(button).small().ghost()).clicked() {
-                ctx.requests.push(Request::CancelDownload(transfer.id));
-            }
-        });
-        ui.add_space(4.0);
-    }
-    ui.separator();
 }

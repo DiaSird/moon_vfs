@@ -6,7 +6,7 @@
 //! a rename on the same volume (instant) and a failed install leaves no half-mod behind: the
 //! temporary folder goes when [`Extracted`] is dropped.
 
-mod download_meta;
+pub mod download_meta;
 mod fomod;
 
 use std::path::{Path, PathBuf};

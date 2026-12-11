@@ -281,7 +281,7 @@ impl App {
             moon_plugin::Request::RestorePlugins => self.open_backups(BackupKind::Plugins),
             moon_plugin::Request::CancelDownload(id) => self.cancel_download(id),
             moon_plugin::Request::WriteFile(path, bytes) => match std::fs::write(&path, bytes) {
-                Ok(()) => self.info(format!("Saved {}", path.display())),
+                Ok(()) => self.info(tf(k::status::SAVED_PATH, &[("path", &path.display().to_string())])),
                 Err(e) => self.error(format!("{}: {e}", path.display())),
             },
             _ => {}
