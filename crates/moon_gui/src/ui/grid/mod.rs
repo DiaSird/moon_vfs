@@ -141,10 +141,15 @@ impl Grid<'_> {
         ui.spacing_mut().item_spacing.y = 0.0;
         let mut area = ScrollArea::vertical().id_salt("mod_grid").auto_shrink(false);
         if let Some(row) = cache.jump.take() {
-            // Centred in the view, as far as the list allows.
+            // Centred in the view, as far as the list allows. An offset past the end makes
+            // the scroll area snap back on the next frame (a visible bounce at the bottom
+            // rows): it is clamped to the scrollable range here.
             #[expect(clippy::cast_precision_loss, reason = "row counts, far below 2^24")]
-            let y = (row as f32 + 0.5).mul_add(ROW_H, -ui.available_height() / 2.0);
-            area = area.vertical_scroll_offset(y.max(0.0));
+            let (y, max) = (
+                (row as f32 + 0.5).mul_add(ROW_H, -ui.available_height() / 2.0),
+                (cache.rows.len() as f32).mul_add(ROW_H, -ui.available_height()),
+            );
+            area = area.vertical_scroll_offset(y.min(max).max(0.0));
         }
         let links = &cache.links;
         let body = area.show_rows(ui, ROW_H, cache.rows.len(), |ui, range| {

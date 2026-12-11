@@ -121,13 +121,11 @@ impl DataPanel {
             if menu_item(ui, t(k::tree::REVEAL)) {
                 ctx.requests.push(Request::Reveal(path.clone()));
             }
-            if let Some(origin) = origin {
-                if menu_item(ui, t(k::tree::SELECT_ORIGIN)) {
-                    ctx.requests.push(Request::Select(origin));
-                }
-                if menu_item(ui, t(k::tree::HIDE)) {
-                    ctx.requests.push(Request::HideFiles(origin, vec![it.rel.to_string()]));
-                }
+            // No "select the origin": a click does that.
+            if let Some(origin) = origin
+                && menu_item(ui, t(k::tree::HIDE))
+            {
+                ctx.requests.push(Request::HideFiles(origin, vec![it.rel.to_string()]));
             }
             if self.filter.trim().is_empty() {
                 ui.separator();
