@@ -59,8 +59,9 @@ jobs:
       - name: Doc tests
         run: cargo test --workspace --doc --locked
 
-  # The release package of each platform, to try out. `cargo xtask dist` is what a
-  # release runs too, so a broken package shows here first.
+  # A development package of each platform, to try out (no LTO: minutes faster than the
+  # release build of `cargo xtask dist --release`, which tags get). The same packing as a
+  # release, so a broken package shows here first.
   build:
     name: Build (${{ matrix.os }})
     strategy:

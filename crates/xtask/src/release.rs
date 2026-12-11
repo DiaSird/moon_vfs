@@ -32,7 +32,7 @@ pub(crate) fn run(version: &str) -> Result<()> {
         cmd("git", &["commit", "-q", "-m", &format!("Release {version}")])?;
     }
     cmd("git", &["tag", "-a", version, "-m", &format!("moon_vfs {version}")])?;
-    crate::dist::run(None)?;
+    crate::dist::run(&crate::dist::Options { release: true, usvfs_dir: None })?;
 
     let dist = target_dir().join("dist");
     println!("\nTagged {version}. To publish:");

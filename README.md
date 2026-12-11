@@ -67,9 +67,12 @@ cargo run --release
 Packaging and releases:
 
 ```sh
-# target/dist/moon_vfs-<version>-<os>-<arch>.zip: the executable, and on Windows the usvfs
+# target/dist/moon_vfs-<version>-dev-<os>-<arch>.zip: the executable, and on Windows the usvfs
 # DLLs and proxies of the pinned vfs release (or of a local build with --usvfs-dir <dir>).
+# A development build (profile release-no-lto): what untagged commits get.
 cargo xtask dist
+# The release build (LTO), as tags get it: target/dist/moon_vfs-<version>-<os>-<arch>.zip.
+cargo xtask dist --release
 
 # Set the workspace version, test, commit, tag 0.1.0 and pack; pushing stays manual.
 cargo xtask release 0.1.0

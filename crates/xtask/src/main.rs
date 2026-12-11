@@ -1,7 +1,9 @@
 //! Project tasks, run as `cargo xtask <task>` (an alias in `.cargo/config.toml`).
 //!
-//! - `dist [--usvfs-dir <dir>]`: build the release executable and pack it with the usvfs files
-//!   into `target/dist/moon_vfs-<version>-<os>-<arch>.zip`.
+//! - `dist [--release] [--usvfs-dir <dir>]`: build the executable and pack it with the usvfs
+//!   files into `target/dist/moon_vfs-<version>[-dev]-<os>-<arch>.zip`. Without `--release` it
+//!   is a development build (profile `release-no-lto`, `-dev` in the name): what untagged
+//!   commits get.
 //! - `release <version>`: set the workspace version, test, commit, tag `<version>`, then `dist`.
 //!   Nothing is pushed: the commands to publish are printed.
 
@@ -20,7 +22,10 @@ const HELP: &str = "\
 Usage: cargo xtask <task>
 
 Tasks:
-  dist [--usvfs-dir <dir>]   Build in release mode and pack target/dist/moon_vfs-<version>-<os>-<arch>.zip.
+  dist [--release] [--usvfs-dir <dir>]
+                             Build and pack target/dist/moon_vfs-<version>[-dev]-<os>-<arch>.zip.
+                             --release: the release build (LTO), for tags; without it a
+                             development build (profile release-no-lto, `-dev` in the name).
                              The usvfs files come from the pinned vfs release, or from <dir>.
   release <version>          Set the workspace version (e.g. 0.1.0), run the tests, commit,
                              tag <version>, then run dist. Nothing is pushed.";
@@ -28,8 +33,7 @@ Tasks:
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
-        ["dist"] => dist::run(None),
-        ["dist", "--usvfs-dir", dir] => dist::run(Some(Path::new(dir))),
+        ["dist", rest @ ..] => dist::Options::parse(rest).and_then(|o| dist::run(&o)),
         ["release", version] => release::run(version),
         ["help" | "-h" | "--help"] | [] => {
             println!("{HELP}");

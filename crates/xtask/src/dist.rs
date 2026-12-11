@@ -9,20 +9,52 @@ use crate::{Result, root, target_dir, usvfs, workspace_version};
 
 const EXE: &str = if cfg!(windows) { "moon_vfs.exe" } else { "moon_vfs" };
 
-pub(crate) fn run(usvfs_dir: Option<&Path>) -> Result<()> {
+/// What `dist` builds.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Options<'a> {
+    /// The release build (profile `release`, LTO) of a tag; otherwise a development build
+    /// (profile `release-no-lto`): minutes faster, for commits that are not released.
+    pub release: bool,
+    pub usvfs_dir: Option<&'a Path>,
+}
+
+impl<'a> Options<'a> {
+    /// `[--release] [--usvfs-dir <dir>]`, in any order.
+    pub(crate) fn parse(args: &[&'a str]) -> Result<Self> {
+        let mut options = Self::default();
+        let mut args = args.iter().copied();
+        while let Some(arg) = args.next() {
+            match arg {
+                "--release" => options.release = true,
+                "--usvfs-dir" => options.usvfs_dir = Some(Path::new(args.next().ok_or("--usvfs-dir needs a folder")?)),
+                other => return Err(format!("dist: unknown option {other}")),
+            }
+        }
+        Ok(options)
+    }
+
+    fn profile(&self) -> &'static str {
+        if self.release { "release" } else { "release-no-lto" }
+    }
+}
+
+pub(crate) fn run(options: &Options<'_>) -> Result<()> {
     let version = workspace_version()?;
-    crate::run("cargo", &["build", "--release", "--locked", "-p", "moon_gui"])?;
+    let profile = options.profile();
+    crate::run("cargo", &["build", "--profile", profile, "--locked", "-p", "moon_gui"])?;
 
     let target = target_dir();
-    let exe = target.join("release").join(EXE);
+    let exe = target.join(profile).join(EXE);
     let mut files = vec![(EXE.to_owned(), read(&exe)?)];
     // The usvfs hooks are Windows-only; elsewhere links or copies deploy the mods.
     if cfg!(windows) {
-        files.extend(usvfs::files(usvfs_dir, &target.join("xtask"))?);
+        files.extend(usvfs::files(options.usvfs_dir, &target.join("xtask"))?);
     }
     files.push(("LICENSE".into(), read(&root().join("LICENSE"))?));
     files.push(("README.md".into(), read(&root().join("README.md"))?));
 
+    // A development build says so in its name: it is never mistaken for the release.
+    let version = if options.release { version } else { format!("{version}-dev") };
     let name = package_name(&version);
     let out = target.join("dist").join(format!("{name}.zip"));
     write_zip(&out, &name, &files)?;
@@ -76,6 +108,14 @@ mod tests {
         archive.by_name("top/licenses/b").unwrap().read_to_string(&mut text).unwrap();
         assert_eq!(text, "B");
         assert_eq!(archive.len(), 2);
+    }
+
+    #[test]
+    fn options_in_any_order() {
+        let o = Options::parse(&["--usvfs-dir", "u", "--release"]).unwrap();
+        assert_eq!((o.release, o.usvfs_dir, o.profile()), (true, Some(Path::new("u")), "release"));
+        assert_eq!(Options::parse(&[]).unwrap().profile(), "release-no-lto");
+        assert!(Options::parse(&["--usvfs-dir"]).is_err() && Options::parse(&["--lto"]).is_err());
     }
 
     #[test]
