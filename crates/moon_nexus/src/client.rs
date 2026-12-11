@@ -48,6 +48,11 @@ impl Client {
         Self { agent, key: key.trim().to_owned(), app: (app.to_owned(), version.to_owned()), limit: Arc::default() }
     }
 
+    /// `moon_vfs/0.1.0`: also sent to the download mirrors.
+    pub(crate) fn user_agent(&self) -> String {
+        format!("{}/{}", self.app.0, self.app.1)
+    }
+
     pub fn rate_limit(&self) -> RateLimit {
         *self.limit.lock().unwrap_or_else(PoisonError::into_inner)
     }

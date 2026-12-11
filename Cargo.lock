@@ -2630,8 +2630,10 @@ dependencies = [
  "keyring-core",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
  "ureq",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

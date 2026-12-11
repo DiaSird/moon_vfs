@@ -21,7 +21,7 @@ struct Download {
     path: PathBuf,
     name: String,
     size: u64,
-    /// Seconds since the Unix epoch of the last write (MO2's t(k::downloads::COL_FILE_TIME)).
+    /// Seconds since the Unix epoch of the last write (MO2's "File time").
     modified: u64,
     installed: bool,
 }

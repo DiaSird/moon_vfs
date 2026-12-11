@@ -1,0 +1,208 @@
+//! Downloading the file of an `nxm://` link into a downloads directory, with MO2's
+//! `<archive>.meta` beside it so the install knows the mod's name, version and Nexus id.
+//!
+//! The file is written as `<name>.part` and renamed when complete: an interrupted download
+//! never looks like an archive to install.
+
+use std::{
+    io::{Read as _, Write as _},
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, AtomicU64, Ordering},
+    time::Duration,
+};
+
+use crate::{Client, Error, FileInfo, NxmLink, Result};
+
+/// How far a download is, shared with the UI; `cancel` stops it at the next chunk.
+#[derive(Debug, Default)]
+pub struct Progress {
+    pub received: AtomicU64,
+    /// 0: unknown (no `Content-Length`).
+    pub total: AtomicU64,
+    pub cancel: AtomicBool,
+}
+
+impl Progress {
+    /// Received and total bytes (`total` 0: unknown).
+    pub fn get(&self) -> (u64, u64) {
+        (self.received.load(Ordering::Relaxed), self.total.load(Ordering::Relaxed))
+    }
+}
+
+/// What a finished download left.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Downloaded {
+    pub archive: PathBuf,
+    pub file: FileInfo,
+}
+
+impl Client {
+    /// Download the file of `link` into `dir`. A name already taken gets ` (2)`, ` (3)`… so an
+    /// earlier archive is never overwritten.
+    ///
+    /// # Errors
+    ///
+    /// The API calls (see [`Client::download_links`]), the transfer, the file system, or a
+    /// cancel.
+    pub fn download(&self, link: &NxmLink, dir: &Path, progress: &Progress) -> Result<Downloaded> {
+        let file = self.files(&link.game, link.mod_id)?.into_iter().find(|f| f.file_id == link.file_id);
+        let file = file.ok_or(Error::NotFound)?;
+        let mod_name = self.mod_info(&link.game, link.mod_id).map(|m| m.name).unwrap_or_default();
+        let mirror = self.download_links(link)?.into_iter().next().ok_or(Error::NotFound)?;
+
+        let name = if file.file_name.is_empty() { file_name_of(&mirror.uri) } else { sanitize(&file.file_name) };
+        std::fs::create_dir_all(dir).map_err(|e| io(dir, &e))?;
+        let archive = free_name(dir, &name);
+        let part =
+            archive.with_file_name(format!("{}.part", archive.file_name().unwrap_or_default().to_string_lossy()));
+        if let Err(e) = self.fetch(&mirror.uri, &part, progress) {
+            let _ = std::fs::remove_file(&part);
+            return Err(e);
+        }
+        std::fs::rename(&part, &archive).map_err(|e| io(&archive, &e))?;
+        let meta = meta_ini(link, &file, &mod_name);
+        let meta_path =
+            archive.with_file_name(format!("{}.meta", archive.file_name().unwrap_or_default().to_string_lossy()));
+        std::fs::write(&meta_path, meta).map_err(|e| io(&meta_path, &e))?;
+        Ok(Downloaded { archive, file })
+    }
+
+    /// Stream `url` into `path`. The CDN gets no API key: the link itself is the permission.
+    fn fetch(&self, url: &str, path: &Path, progress: &Progress) -> Result<()> {
+        // No overall time limit: a large file on a slow line takes as long as it takes.
+        let agent: ureq::Agent = ureq::Agent::config_builder()
+            .timeout_connect(Some(Duration::from_secs(30)))
+            .timeout_recv_response(Some(Duration::from_secs(60)))
+            .user_agent(self.user_agent())
+            .build()
+            .into();
+        let response = agent.get(url).call()?;
+        let total = response.body().content_length().unwrap_or(0);
+        progress.total.store(total, Ordering::Relaxed);
+        progress.received.store(0, Ordering::Relaxed);
+        let mut reader = response.into_body().into_reader();
+        let mut out = std::io::BufWriter::new(std::fs::File::create(path).map_err(|e| io(path, &e))?);
+        let mut buffer = vec![0; 256 * 1024];
+        loop {
+            if progress.cancel.load(Ordering::Relaxed) {
+                return Err(Error::Cancelled);
+            }
+            let n = reader.read(&mut buffer).map_err(|e| io(path, &e))?;
+            if n == 0 {
+                break;
+            }
+            out.write_all(&buffer[..n]).map_err(|e| io(path, &e))?;
+            progress.received.fetch_add(n as u64, Ordering::Relaxed);
+        }
+        out.flush().map_err(|e| io(path, &e))?;
+        Ok(())
+    }
+}
+
+fn io(path: &Path, e: &std::io::Error) -> Error {
+    Error::Io(format!("{}: {e}", path.display()))
+}
+
+/// The last path segment of a URL, percent-decoded, as a file name.
+fn file_name_of(url: &str) -> String {
+    let path = url.split(['?', '#']).next().unwrap_or(url);
+    let last = path.rsplit('/').next().unwrap_or("download");
+    sanitize(&percent_decode(last))
+}
+
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = bytes
+            .get(i + 1..i + 3)
+            .and_then(|h| std::str::from_utf8(h).ok())
+            .and_then(|h| u8::from_str_radix(h, 16).ok());
+        match (bytes[i], hex) {
+            (b'%', Some(b)) => {
+                out.push(b);
+                i += 3;
+            }
+            (b, _) => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// A name from the server, made safe as one file name: no folders, no characters Windows
+/// refuses.
+fn sanitize(name: &str) -> String {
+    let clean: String =
+        name.chars()
+            .map(|c| {
+                if matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || c.is_control() {
+                    '_'
+                } else {
+                    c
+                }
+            })
+            .collect();
+    let clean = clean.trim().trim_matches('.').to_owned();
+    if clean.is_empty() { "download".into() } else { clean }
+}
+
+/// `name`, or `stem (2).ext`… if taken (by the archive or an unfinished `.part`).
+fn free_name(dir: &Path, name: &str) -> PathBuf {
+    let taken = |p: &Path| {
+        p.exists() || p.with_file_name(format!("{}.part", p.file_name().unwrap_or_default().to_string_lossy())).exists()
+    };
+    let first = dir.join(name);
+    if !taken(&first) {
+        return first;
+    }
+    let (stem, ext) = name.rsplit_once('.').map_or((name, String::new()), |(s, e)| (s, format!(".{e}")));
+    (2..).map(|n| dir.join(format!("{stem} ({n}){ext}"))).find(|p| !taken(p)).unwrap_or(first)
+}
+
+/// MO2's download meta file: read by its downloads tab, and by ours to name the mod.
+fn meta_ini(link: &NxmLink, file: &FileInfo, mod_name: &str) -> String {
+    let line = |s: &str| s.replace(['\r', '\n'], " ");
+    format!(
+        "[General]\ngameName={}\nmodID={}\nfileID={}\nname={}\nmodName={}\nversion={}\nrepository=Nexus\ninstalled=false\n",
+        link.game,
+        link.mod_id,
+        link.file_id,
+        line(&file.name),
+        line(mod_name),
+        line(&file.version),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_from_urls_are_decoded_and_safe() {
+        assert_eq!(file_name_of("https://cdn/1/2/SkyUI%205.2-12604.7z?md5=x&expires=1"), "SkyUI 5.2-12604.7z");
+        assert_eq!(sanitize("..\\evil/../a?.zip"), "_evil_.._a_.zip");
+        assert_eq!(sanitize(" .. "), "download");
+    }
+
+    #[test]
+    fn taken_names_get_a_number() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(free_name(dir.path(), "a.7z"), dir.path().join("a.7z"));
+        std::fs::write(dir.path().join("a.7z"), "").unwrap();
+        std::fs::write(dir.path().join("a (2).7z.part"), "").unwrap();
+        assert_eq!(free_name(dir.path(), "a.7z"), dir.path().join("a (3).7z"));
+    }
+
+    #[test]
+    fn meta_is_mo2s_format() {
+        let link = NxmLink::parse("nxm://skyrimspecialedition/mods/12604/files/35407?key=k&expires=1").unwrap();
+        let file = FileInfo { name: "SkyUI".into(), version: "5.2SE".into(), ..FileInfo::default() };
+        let meta = meta_ini(&link, &file, "SkyUI\nx");
+        assert!(meta.contains("modID=12604\nfileID=35407\n"));
+        assert!(meta.contains("modName=SkyUI x\nversion=5.2SE\n"));
+    }
+}

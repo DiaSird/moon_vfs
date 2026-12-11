@@ -16,5 +16,11 @@ serde_json.workspace = true
 thiserror.workspace = true
 ureq.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_System_Registry"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
 [lints]
 workspace = true

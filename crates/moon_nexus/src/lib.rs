@@ -1,5 +1,6 @@
 //! Nexus Mods: the v1 REST API (who the key belongs to, mod and file information, download
-//! links), `nxm://` links, and the API key kept in the OS credential store.
+//! links), `nxm://` links and their downloads, the system's `nxm://` handler, and the API key
+//! kept in the OS credential store.
 //!
 //! Why a crate: the API is not specific to the manager's UI, and keeping HTTP and TLS out of
 //! the core crates keeps them fast to build and test.
@@ -9,12 +10,15 @@
 
 mod api;
 mod client;
+mod download;
+pub mod handler;
 pub mod key;
 mod nxm;
 
 pub use self::{
     api::{DownloadLink, FileInfo, GameInfo, ModInfo, User},
     client::{Client, RateLimit},
+    download::{Downloaded, Progress},
     nxm::NxmLink,
 };
 
@@ -38,6 +42,12 @@ pub enum Error {
     BadLink(String),
     #[error("credential store: {0}")]
     Keyring(#[from] keyring::Error),
+    #[error("{0}")]
+    Io(String),
+    #[error("cancelled")]
+    Cancelled,
+    #[error("registering the nxm:// handler: {0}")]
+    Handler(String),
 }
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
