@@ -63,8 +63,12 @@ impl PluginsPanel {
         let mono = egui::FontId::monospace(11.5);
         cells.text(ui, head.cell(INDEX, rect), &self.derived.index[i], mono, p.text, true);
         let missing = &self.derived.missing[i];
-        let response = cells.tooltip(response, !missing.is_empty(), |ui| {
-            ui.label(RichText::new(tf(k::plugins::MISSING_MASTERS, &[("masters", missing)])).color(p.danger));
+        // Not the cells' own tooltip (their cut texts): this one shows every cell in full.
+        let response = response.on_hover_ui(|ui| {
+            if !missing.is_empty() {
+                ui.label(RichText::new(tf(k::plugins::MISSING_MASTERS, &[("masters", missing)])).color(p.danger));
+            }
+            super::tooltip::show(ui, plugin, &self.derived.origin[i], missing);
         });
 
         if response.clicked() {

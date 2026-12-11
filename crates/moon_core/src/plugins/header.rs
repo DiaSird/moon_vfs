@@ -22,6 +22,10 @@ pub struct Header {
     pub light: bool,
     /// Plugins this one needs loaded before it.
     pub masters: Vec<String>,
+    /// `CNAM` (Morrowind: in `HEDR`): who made it, as MO2's plugin tooltip shows.
+    pub author: Option<String>,
+    /// `SNAM` (Morrowind: in `HEDR`).
+    pub description: Option<String>,
 }
 
 impl Header {
@@ -60,7 +64,7 @@ fn parse(path: &Path, record_len: usize) -> Option<Header> {
     let mut data = vec![0u8; size];
     file.read_exact(&mut data).ok()?;
 
-    let mut masters = Vec::new();
+    let mut header = Header { master: flags & FLAG_MASTER != 0, light: flags & FLAG_LIGHT != 0, ..Header::default() };
     let mut at = 0;
     let sub_head = if tes3 { 8 } else { 6 };
     while at + sub_head <= data.len() {
@@ -71,14 +75,27 @@ fn parse(path: &Path, record_len: usize) -> Option<Header> {
             usize::from(u16::from_le_bytes([data[at + 4], data[at + 5]]))
         };
         let body = data.get(at + sub_head..at + sub_head + len)?;
-        if kind == b"MAST" {
-            let end = body.iter().position(|&b| b == 0).unwrap_or(body.len());
-            // Plugin names are Windows-1252; ASCII covers practically all of them.
-            masters.push(body[..end].iter().map(|&b| char::from(b)).collect());
+        match kind {
+            b"MAST" => header.masters.push(zstring(body)),
+            b"CNAM" => header.author = Some(zstring(body)).filter(|s| !s.trim().is_empty()),
+            b"SNAM" => header.description = Some(zstring(body)).filter(|s| !s.trim().is_empty()),
+            // Morrowind's HEDR: version, flags, then a 32-byte author and a 256-byte description.
+            b"HEDR" if tes3 => {
+                header.author = body.get(8..40).map(zstring).filter(|s| !s.trim().is_empty());
+                header.description = body.get(40..296).map(zstring).filter(|s| !s.trim().is_empty());
+            }
+            _ => {}
         }
         at += sub_head + len;
     }
-    Some(Header { master: flags & FLAG_MASTER != 0, light: flags & FLAG_LIGHT != 0, masters })
+    Some(header)
+}
+
+/// A NUL-terminated string. Plugins are Windows-1252, read here as Latin-1: the two differ
+/// only in a few punctuation marks of 0x80..0x9F.
+fn zstring(body: &[u8]) -> String {
+    let end = body.iter().position(|&b| b == 0).unwrap_or(body.len());
+    body[..end].iter().map(|&b| char::from(b)).collect()
 }
 
 #[cfg(test)]
@@ -91,6 +108,9 @@ mod tests {
         data.extend(b"HEDR");
         data.extend(12u16.to_le_bytes());
         data.extend([0u8; 12]);
+        data.extend(b"CNAM");
+        data.extend(4u16.to_le_bytes());
+        data.extend(b"Me \0");
         for m in masters {
             data.extend(b"MAST");
             data.extend(((m.len() + 1) as u16).to_le_bytes());
@@ -117,6 +137,7 @@ mod tests {
         let h = Header::read(&esp, 24);
         assert_eq!((h.master, h.light), (false, true));
         assert_eq!(h.masters, ["Skyrim.esm", "Update.esm"]);
+        assert_eq!((h.author.as_deref(), h.description), (Some("Me "), None));
 
         let esm = dir.path().join("b.esm");
         std::fs::write(&esm, b"not a plugin").unwrap();

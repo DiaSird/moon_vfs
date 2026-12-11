@@ -5,6 +5,7 @@
 //! when the list changes (session generation or an edit from this tab), not every frame.
 
 mod row;
+mod tooltip;
 
 use egui::{Align, Layout, RichText, ScrollArea, Ui};
 use egui_glass::{Button, Palette, widgets::SortBy};

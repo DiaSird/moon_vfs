@@ -119,7 +119,14 @@
     "sort_hint": "Sort the load order with LOOT (uses the masterlist the LOOT app downloaded; the old order is backed up)",
     "sorting": "Sorting…",
     "tab_plugins": "Plugins",
-    "this_game_has_no_plugin_load_order": "This game has no plugin load order."
+    "this_game_has_no_plugin_load_order": "This game has no plugin load order.",
+    "tip_author": "Author:",
+    "tip_description": "Description:",
+    "tip_light": "Light plugin (ESL): loads in the FE slot and does not count toward the 254 regular plugin limit. It may hold only a limited number of new records.",
+    "tip_master": "Master (ESM): loads before every regular plugin, whatever its place in the list.",
+    "tip_masters": "Masters:",
+    "tip_not_loaded": "(not enabled before this plugin)",
+    "tip_origin": "Origin:"
   },
   "tree": {
     "also_in": "Also in: {mods}",

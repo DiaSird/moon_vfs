@@ -118,7 +118,14 @@
     "sort_hint": "LOOT でロード順をソート (LOOT 本体がダウンロードした masterlist を使用。元の順序はバックアップされる)",
     "sorting": "ソート中…",
     "tab_plugins": "プラグイン",
-    "this_game_has_no_plugin_load_order": "このゲームにはプラグインのロードオーダーがない。"
+    "this_game_has_no_plugin_load_order": "このゲームにはプラグインのロードオーダーがない。",
+    "tip_author": "作者:",
+    "tip_description": "説明:",
+    "tip_light": "ライトプラグイン (ESL): FE スロットに読み込まれ、通常プラグインの上限 254 に数えられない。新規レコード数に制限あり。",
+    "tip_master": "マスター (ESM): リスト上の位置に関係なく、通常プラグインより先に読み込まれる。",
+    "tip_masters": "マスター:",
+    "tip_not_loaded": "(このプラグインより前で未有効)",
+    "tip_origin": "提供元:"
   },
   "tree": {
     "also_in": "他の提供元: {mods}",
