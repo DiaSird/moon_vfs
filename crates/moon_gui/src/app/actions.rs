@@ -173,6 +173,9 @@ impl App {
     }
 
     pub(super) fn on_done(&mut self, done: Done) {
+        if matches!(done, Done::Exited { .. }) {
+            self.running = None;
+        }
         match done {
             Done::Opened(Ok(session)) => {
                 self.info(format!(
@@ -220,15 +223,15 @@ impl App {
                 }
             }
             Done::Installed(Err(e)) => self.error(e),
-            Done::Exited { title, result: Ok((code, false)) } => {
-                self.info(format!("{title} exited ({})", code.unwrap_or(-1)));
+            Done::Exited { title, backend, result: Ok((code, false)) } => {
+                self.info(format!("{title} exited ({}) · mods shown by {backend}", code.unwrap_or(-1)));
             }
-            Done::Exited { title, result: Ok((code, true)) } => self.error(format!(
+            Done::Exited { title, result: Ok((code, true)), .. } => self.error(format!(
                 "{title} exited ({}). The profile's own INIs and saves were not used: they need \
                  the usvfs backend (Settings › Workarounds)",
                 code.unwrap_or(-1)
             )),
-            Done::Exited { title, result: Err(e) } => self.error(format!("{title}: {e}")),
+            Done::Exited { title, result: Err(e), .. } => self.error(format!("{title}: {e}")),
             Done::Sorted(result) => self.loot_done(result),
             Done::Nexus(login) => self.nexus_done(login),
             Done::Fomod(ready) => self.fomod_opened(*ready),
@@ -274,11 +277,12 @@ impl App {
         let Some(exe) = session.instance.config.executables.get(index) else { return };
         let program = session.instance.expand(&exe.binary);
         let cwd = (!exe.working_dir.is_empty()).then(|| session.instance.expand(&exe.working_dir));
-        let env = if exe.steam_app_id.trim().is_empty() {
-            Vec::new()
-        } else {
-            vec![("SteamAppId".into(), exe.steam_app_id.trim().into())]
-        };
+        // Without it, a Steam game started outside Steam asks Steam to start it again: that
+        // copy is not hooked (no mods) and Steam warns of "custom arguments". MO2 sets it too.
+        let app_id = Some(exe.steam_app_id.trim().to_owned())
+            .filter(|id| !id.is_empty())
+            .or_else(|| session.instance.game.steam_ids.first().map(u32::to_string));
+        let env = app_id.map(|id| vec![("SteamAppId".into(), id.into())]).unwrap_or_default();
         let launch = Launch {
             title: exe.title.clone(),
             spec: LaunchSpec { program, args: split_args(&exe.arguments), cwd, env },
@@ -288,7 +292,9 @@ impl App {
             load_order: session.load_order_files(),
         };
         self.info(format!("Starting {}…", launch.title));
-        self.jobs.launch(&self.settings, launch);
+        let launched = std::sync::Arc::new(crate::jobs::Launched::default());
+        self.running = Some((launch.title.clone(), launched.clone()));
+        self.jobs.launch(&self.settings, launch, launched);
     }
 
     fn detect_steam(&mut self) {

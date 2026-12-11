@@ -24,6 +24,7 @@ use moon_overlay::{MountPlan, Overlay};
 pub use self::{
     error::{Error, Result},
     launch::Running,
+    launch::{terminate_tree, wait_any},
 };
 
 /// A program to start with the overlay visible.
@@ -68,4 +69,11 @@ pub trait Backend: std::fmt::Debug {
     /// # Errors
     /// Fails when the backend's state cannot be cleaned up.
     fn unmount(&mut self) -> Result<()>;
+
+    /// Processes that see the mounted plan now, besides ours (usvfs knows every process it
+    /// hooked: a launcher's game started as its child is one). Empty when the backend cannot
+    /// tell; links need no process to stay alive.
+    fn hooked_processes(&self) -> Vec<u32> {
+        Vec::new()
+    }
 }

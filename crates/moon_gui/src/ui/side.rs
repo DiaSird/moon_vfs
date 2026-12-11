@@ -79,12 +79,25 @@ impl App {
                         }
                     });
                     self.run_index = index;
-                    let can_run = !visible.is_empty() && !self.jobs.is_busy();
-                    let run = Button::new(RichText::new("Run").size(15.0))
-                        .icon(Icon::Run.image(), vec2(18.0, 18.0))
-                        .primary();
-                    if ui.add_enabled(can_run, run).clicked() {
-                        self.actions.push(Action::Run(index));
+                    if let Some((title, launched)) = &self.running {
+                        // Running: MO2's lock window as a button: what runs, and Stop.
+                        ui.add(egui::Spinner::new().size(16.0));
+                        let stop = Button::new(RichText::new("Stop").size(15.0)).danger();
+                        if ui
+                            .add(stop)
+                            .on_hover_text(format!("{title} is running: end it and what it started"))
+                            .clicked()
+                        {
+                            launched.kill();
+                        }
+                    } else {
+                        let can_run = !visible.is_empty() && !self.jobs.is_busy();
+                        let run = Button::new(RichText::new("Run").size(15.0))
+                            .icon(Icon::Run.image(), vec2(18.0, 18.0))
+                            .primary();
+                        if ui.add_enabled(can_run, run).clicked() {
+                            self.actions.push(Action::Run(index));
+                        }
                     }
                     // MO2's shortcut button: tool bar, desktop, Start menu.
                     if let Some(exe) = exes.get(index).filter(|_| !visible.is_empty()) {

@@ -57,11 +57,110 @@ impl Running {
     }
 }
 
+/// Wait up to `timeout` for any of `pids` to exit, or for all to be gone already. Returns
+/// early when one exits, so a caller polling a changing set does not wait for the slowest.
+pub fn wait_any(pids: &[u32], timeout: std::time::Duration) {
+    #[cfg(windows)]
+    win::wait_any(pids, timeout);
+    #[cfg(not(windows))]
+    {
+        let _ = pids;
+        std::thread::sleep(timeout);
+    }
+}
+
+/// End a process and every process it started (a launcher's game), as MO2's "kill" does.
+pub fn terminate_tree(pid: u32) {
+    #[cfg(windows)]
+    win::terminate_tree(pid);
+    #[cfg(not(windows))]
+    {
+        let _ = std::process::Command::new("kill").args(["-9", &pid.to_string()]).status();
+    }
+}
+
 #[cfg(windows)]
 mod win {
     use std::os::windows::io::{AsRawHandle as _, OwnedHandle};
 
-    use windows_sys::Win32::System::Threading::{GetExitCodeProcess, INFINITE, WaitForSingleObject};
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE},
+        System::{
+            Diagnostics::ToolHelp::{
+                CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
+            },
+            Threading::{
+                GetExitCodeProcess, INFINITE, OpenProcess, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess,
+                WaitForMultipleObjects, WaitForSingleObject,
+            },
+        },
+    };
+
+    pub(super) fn wait_any(pids: &[u32], timeout: std::time::Duration) {
+        // SAFETY: OpenProcess has no preconditions; failures give null and are skipped.
+        let handles: Vec<HANDLE> = pids
+            .iter()
+            .map(|&pid| unsafe { OpenProcess(PROCESS_SYNCHRONIZE, 0, pid) })
+            .filter(|h| !h.is_null())
+            .take(64) // WaitForMultipleObjects' limit
+            .collect();
+        if handles.is_empty() {
+            return;
+        }
+        let ms = u32::try_from(timeout.as_millis()).unwrap_or(u32::MAX);
+        // SAFETY: every handle is open until closed below; the count matches the slice.
+        unsafe {
+            WaitForMultipleObjects(handles.len() as u32, handles.as_ptr(), 0, ms);
+            handles.iter().for_each(|&h| {
+                CloseHandle(h);
+            });
+        }
+    }
+
+    pub(super) fn terminate_tree(root: u32) {
+        let mut doomed = vec![root];
+        // The whole tree is gathered first: once its parent is gone, a child's parent id
+        // no longer leads back to the root.
+        let parents = parent_map();
+        let mut i = 0;
+        while let Some(&pid) = doomed.get(i) {
+            doomed.extend(parents.iter().filter(|(_, parent)| *parent == pid).map(|(child, _)| *child));
+            i += 1;
+        }
+        for pid in doomed {
+            // SAFETY: the handle is checked and closed; a gone process just fails to open.
+            unsafe {
+                let h = OpenProcess(PROCESS_TERMINATE, 0, pid);
+                if !h.is_null() {
+                    TerminateProcess(h, 1);
+                    CloseHandle(h);
+                }
+            }
+        }
+    }
+
+    /// (process, parent) for every running process.
+    fn parent_map() -> Vec<(u32, u32)> {
+        let mut out = Vec::new();
+        // SAFETY: the snapshot handle is checked and closed; the entry's size is set as the
+        // API requires before the first call.
+        unsafe {
+            let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+            if snap == INVALID_HANDLE_VALUE {
+                return out;
+            }
+            let mut entry = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+            let mut ok = Process32FirstW(snap, &raw mut entry);
+            while ok != 0 {
+                if entry.th32ProcessID != 0 {
+                    out.push((entry.th32ProcessID, entry.th32ParentProcessID));
+                }
+                ok = Process32NextW(snap, &raw mut entry);
+            }
+            CloseHandle(snap);
+        }
+        out
+    }
 
     use crate::error::{Error, Result};
 

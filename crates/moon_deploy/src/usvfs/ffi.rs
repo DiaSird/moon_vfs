@@ -34,8 +34,9 @@ type Params = c_void;
 
 /// Function pointers of a loaded usvfs DLL.
 ///
-/// The pointers are plain copies; they stay valid because `_lib` (declared last, dropped last)
-/// keeps the DLL loaded for the lifetime of this struct.
+/// The pointers are plain copies; they stay valid because the DLL is never unloaded: usvfs
+/// keeps threads and hooks of its own, and unloading it under them crashes the manager (MO2
+/// links it for good, too).
 pub(super) struct Api {
     pub create_parameters: unsafe extern "C" fn() -> *mut Params,
     pub free_parameters: unsafe extern "C" fn(*mut Params),
@@ -47,6 +48,8 @@ pub(super) struct Api {
     pub virtual_link_directory_static: unsafe extern "system" fn(*const u16, *const u16, u32) -> BOOL,
     /// `usvfsVirtualLinkFile`; optional, as compatible DLLs may not export it.
     pub virtual_link_file: Option<unsafe extern "system" fn(*const u16, *const u16, u32) -> BOOL>,
+    /// `usvfsGetVFSProcessList(count in/out, ids)`; optional.
+    pub get_vfs_process_list: Option<unsafe extern "system" fn(*mut usize, *mut u32) -> BOOL>,
     #[allow(clippy::type_complexity)]
     pub create_process_hooked: unsafe extern "system" fn(
         *const u16,
@@ -61,7 +64,7 @@ pub(super) struct Api {
         *mut PROCESS_INFORMATION,
     ) -> BOOL,
     pub path: PathBuf,
-    _lib: Library,
+    _lib: std::mem::ManuallyDrop<Library>,
 }
 
 impl std::fmt::Debug for Api {
@@ -96,8 +99,10 @@ impl Api {
             // SAFETY: the type matches the declaration in `usvfs.h`.
             virtual_link_file: unsafe { lib.get(b"usvfsVirtualLinkFile") }.ok().map(|s| *s),
             create_process_hooked: sym!("usvfsCreateProcessHooked"),
+            // SAFETY: the type matches the declaration in `usvfs.h`.
+            get_vfs_process_list: unsafe { lib.get(b"usvfsGetVFSProcessList") }.ok().map(|s| *s),
             path: path.to_path_buf(),
-            _lib: lib,
+            _lib: std::mem::ManuallyDrop::new(lib),
         })
     }
 

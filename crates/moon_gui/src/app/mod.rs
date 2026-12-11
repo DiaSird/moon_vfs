@@ -67,6 +67,8 @@ pub(crate) struct App {
     pub sorting: bool,
     /// The Nexus Mods account.
     pub nexus: nexus::Nexus,
+    /// The program started by Run, while it runs: its title and handle (for Stop).
+    pub running: Option<(String, std::sync::Arc<crate::jobs::Launched>)>,
     /// The FOMOD wizard of an archive being installed.
     pub fomod: Option<Box<crate::ui::fomod::FomodWindow>>,
     pub new_game: Option<NewGame>,
@@ -133,6 +135,7 @@ impl App {
             sorting: false,
             nexus: nexus::Nexus::default(),
             fomod: None,
+            running: None,
             new_game: None,
             show_settings: false,
             executables: None,

@@ -23,6 +23,9 @@ pub(crate) enum Done {
     /// and saves were skipped by the backend), or the error.
     Exited {
         title: String,
+        /// The backend that showed the mods (`usvfs`, `link`): Automatic falls back to links
+        /// when the usvfs DLL is missing, and that must not go unnoticed.
+        backend: &'static str,
         result: Result<(Option<i32>, bool), String>,
     },
     /// LOOT sorted the load order: the plugin names in their new order, or the error.
@@ -79,6 +82,31 @@ pub(crate) struct Launch {
     pub state_dir: PathBuf,
     /// `plugins.txt` / `loadorder.txt` to put in place while the game runs.
     pub load_order: Vec<(PathBuf, String)>,
+}
+
+/// A program started by Run, shared with the job waiting for it: what is running, and the
+/// user's Stop.
+#[derive(Debug, Default)]
+pub(crate) struct Launched {
+    pids: std::sync::Mutex<Vec<u32>>,
+    stop: std::sync::atomic::AtomicBool,
+}
+
+impl Launched {
+    fn set(&self, pids: Vec<u32>) {
+        *self.pids.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = pids;
+    }
+
+    fn stopped(&self) -> bool {
+        self.stop.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// End the program and whatever it started (MO2's lock window "Kill").
+    pub(crate) fn kill(&self) {
+        self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        let pids = self.pids.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+        pids.into_iter().for_each(moon_deploy::terminate_tree);
+    }
 }
 
 /// Files replaced for the duration of a launch, restored afterwards.
@@ -237,25 +265,40 @@ impl Jobs {
     /// The backend lives entirely on the job thread: usvfs keeps the VFS alive only while its
     /// controller is connected, and the link backend must clean the game directory only after
     /// the game has closed.
-    pub(crate) fn launch(&mut self, settings: &GuiSettings, launch: Launch) {
+    pub(crate) fn launch(&mut self, settings: &GuiSettings, launch: Launch, launched: std::sync::Arc<Launched>) {
         let (choice, link_mode, dll) = (settings.backend, settings.link_mode, settings.usvfs_dll.clone());
         self.spawn("launch", move || {
             let Launch { title, spec, plan, overlay, state_dir, load_order } = launch;
+            let mut backend_name = "";
             let result = (|| {
                 // Restored when this closure returns, also on errors.
                 let _load_order = Replaced::write(load_order)?;
                 let mut backend = make_backend(choice, link_mode, dll, &state_dir)?;
+                backend_name = backend.name();
                 // The link backend leaves the documents folder alone: say so, the game would
                 // otherwise read other INIs than MO2 gives it, silently.
                 let skipped = backend.name() == "link" && !plan.extra.is_empty();
                 backend.mount(&plan, &overlay).map_err(|e| e.to_string())?;
-                let run = backend.launch(&spec).and_then(|mut running| running.wait());
+                let run = backend.launch(&spec).and_then(|mut running| {
+                    launched.set(vec![running.pid()]);
+                    running.wait()
+                });
+                // A launcher exits once it has started the game, hooked as its child: the
+                // overlay stays while any hooked process runs (MO2 waits the same way).
+                while run.is_ok() && !launched.stopped() {
+                    let pids = backend.hooked_processes();
+                    if pids.is_empty() {
+                        break;
+                    }
+                    launched.set(pids.clone());
+                    moon_deploy::wait_any(&pids, std::time::Duration::from_millis(500));
+                }
                 let unmounted = backend.unmount();
                 let code = run.map_err(|e| e.to_string())?;
                 unmounted.map_err(|e| e.to_string())?;
                 Ok((code, skipped))
             })();
-            Done::Exited { title, result }
+            Done::Exited { title, backend: backend_name, result }
         });
     }
 }

@@ -65,6 +65,24 @@ impl UsvfsBackend {
 }
 
 impl UsvfsBackend {
+    /// A 32-bit program is hooked through `usvfs_proxy_x86.exe`, which loads `usvfs_x86.dll`;
+    /// both must sit next to the 64-bit DLL, or the program starts without mods. Say so first.
+    fn check_32_bit(&self, program: &Path) -> Result<()> {
+        if !is_32_bit(program) {
+            return Ok(());
+        }
+        let dir = self.api.path.parent().unwrap_or(Path::new(""));
+        let missing: Vec<&str> =
+            ["usvfs_x86.dll", "usvfs_proxy_x86.exe"].into_iter().filter(|f| !dir.join(f).is_file()).collect();
+        if missing.is_empty() {
+            return Ok(());
+        }
+        Err(Error::Library {
+            path: self.api.path.clone(),
+            message: format!("{} is a 32-bit program: put {} next to it", program.display(), missing.join(" and ")),
+        })
+    }
+
     fn link_file(&self, source: &Path, target: &Path) -> Result<()> {
         let Some(link_file) = self.api.virtual_link_file else {
             return Err(Error::Library {
@@ -116,7 +134,26 @@ impl Backend for UsvfsBackend {
     }
 
     fn launch(&mut self, spec: &LaunchSpec) -> Result<Running> {
+        self.check_32_bit(&spec.program)?;
         process::create_hooked(&self.api, spec)
+    }
+
+    fn hooked_processes(&self) -> Vec<u32> {
+        let Some(list) = self.api.get_vfs_process_list else { return Vec::new() };
+        if !self.connected {
+            return Vec::new();
+        }
+        let mut ids = vec![0u32; 256];
+        let mut count = ids.len();
+        // SAFETY: `ids` holds `count` slots; the DLL writes at most that many and the count.
+        let ok = unsafe { list(&raw mut count, ids.as_mut_ptr()) };
+        if ok == 0 {
+            return Vec::new();
+        }
+        ids.truncate(count.min(256));
+        let ours = std::process::id();
+        ids.retain(|&id| id != 0 && id != ours);
+        ids
     }
 
     fn unmount(&mut self) -> Result<()> {
@@ -132,6 +169,22 @@ impl Drop for UsvfsBackend {
     fn drop(&mut self) {
         let _ = self.unmount();
     }
+}
+
+/// Whether `program` is a 32-bit x86 Windows executable (PE machine `IMAGE_FILE_MACHINE_I386`).
+fn is_32_bit(program: &Path) -> bool {
+    use std::io::{Read as _, Seek as _, SeekFrom};
+    let read = || -> std::io::Result<bool> {
+        let mut file = std::fs::File::open(program)?;
+        let mut dos = [0u8; 0x40];
+        file.read_exact(&mut dos)?;
+        let pe = u32::from_le_bytes([dos[0x3C], dos[0x3D], dos[0x3E], dos[0x3F]]);
+        file.seek(SeekFrom::Start(u64::from(pe)))?;
+        let mut head = [0u8; 6];
+        file.read_exact(&mut head)?;
+        Ok(&head[..4] == b"PE\0\0" && u16::from_le_bytes([head[4], head[5]]) == 0x14C)
+    };
+    read().unwrap_or(false)
 }
 
 /// A NUL-terminated UTF-16 copy of an OS string.
