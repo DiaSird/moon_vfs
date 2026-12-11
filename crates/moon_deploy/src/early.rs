@@ -4,15 +4,22 @@
 //! REFramework) are loaded from the executable's folder while the process starts, before
 //! usvfs hooks the file calls: a DLL that only the VFS shows there is never found (MO2 has
 //! the same limit; its Root Builder plugin copies such files). These few files are linked into
-//! the real folder for the run instead, and removed after it; everything else stays virtual.
-//! Games that load their DLLs later (`LoadLibrary`, as packed executables do) need nothing.
+//! the real folder for the run instead, and removed after it.
+//!
+//! Such a proxy loads its own files from its DllMain, still before the hooks: UE4SS's
+//! `dwmapi.dll` reads `ue4ss/UE4SS.dll` and fails with "Failed to load UE4SS.dll" when only
+//! the VFS has it. So the rest of the mod that provides a proxy comes along, the part below
+//! the program's folder; other mods' files there (UE4SS Lua mods, REFramework scripts) are
+//! read later and stay virtual. Games that load their DLLs later (`LoadLibrary`, as packed
+//! executables do) need nothing.
 
 use std::path::Path;
 
 use moon_overlay::{MountPlan, Overlay, PlannedFile};
 
 /// The files of `plan` the loader of `program` reads at start: DLLs at the program's folder
-/// that its import table names. Empty when the program is outside the target.
+/// that its import table names, with every other file of their mods below that folder.
+/// Empty when the program is outside the target.
 pub fn early_files(plan: &MountPlan, overlay: &Overlay, program: &Path) -> Vec<PlannedFile> {
     let Some(dir) = program.parent().and_then(|d| d.strip_prefix(&plan.target).ok()) else { return Vec::new() };
     let imports = static_imports(program);
@@ -21,13 +28,18 @@ pub fn early_files(plan: &MountPlan, overlay: &Overlay, program: &Path) -> Vec<P
     }
     let prefix = dir.to_string_lossy().replace('\\', "/");
     let prefix = if prefix.is_empty() { prefix } else { format!("{prefix}/") };
-    plan.files(overlay)
+    let below: Vec<PlannedFile> = plan
+        .files(overlay)
         .into_iter()
-        .filter(|f| {
-            f.rel.get(..prefix.len()).is_some_and(|p| p.eq_ignore_ascii_case(&prefix))
-                && imports.contains(&f.rel[prefix.len()..].to_ascii_lowercase())
-        })
-        .collect()
+        .filter(|f| f.rel.get(..prefix.len()).is_some_and(|p| p.eq_ignore_ascii_case(&prefix)))
+        .collect();
+    // The layer (mod folder) of each proxy: its files are those with sources inside it.
+    let layers: Vec<&std::path::PathBuf> = below
+        .iter()
+        .filter(|f| imports.contains(&f.rel[prefix.len()..].to_ascii_lowercase()))
+        .filter_map(|f| plan.all_layers().find(|root| f.source.starts_with(root)))
+        .collect();
+    below.into_iter().filter(|f| layers.iter().any(|root| f.source.starts_with(root))).collect()
 }
 
 /// Names of the DLLs in the import table of the PE file at `path`, lowercase. Empty for a
@@ -113,19 +125,29 @@ mod tests {
         assert_eq!(parse_imports(b"MZ not a pe"), None);
     }
 
+    fn write(path: &Path) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, b"x").unwrap();
+    }
+
     #[test]
-    fn picks_imported_dlls_at_the_program_folder() {
+    fn picks_imported_dlls_and_their_mods_files() {
         let tmp = tempfile::tempdir().unwrap();
         let (game, m) = (tmp.path().join("game"), tmp.path().join("mod"));
-        std::fs::create_dir_all(&game).unwrap();
-        std::fs::create_dir_all(m.join("sub")).unwrap();
-        std::fs::write(game.join("Game.exe"), pe(&["KERNEL32.dll", "DINPUT8.dll"])).unwrap();
-        for f in ["dinput8.dll", "other.dll", "sub/dinput8.dll"] {
-            std::fs::write(m.join(f), b"x").unwrap();
+        let other = tmp.path().join("other");
+        std::fs::create_dir_all(game.join("bin")).unwrap();
+        std::fs::write(game.join("bin/Game.exe"), pe(&["KERNEL32.dll", "DWMAPI.dll"])).unwrap();
+        // The proxy's mod: its loader and the files it reads, one outside the program folder.
+        for f in ["bin/dwmapi.dll", "bin/ue4ss/UE4SS.dll", "readme.txt"] {
+            write(&m.join(f));
         }
-        let plan = MountPlan { target: game.clone(), layers: vec![m.clone()], ..MountPlan::default() };
-        let overlay = Overlay::resolve(&[moon_overlay::scan_dir(&m).unwrap()]);
-        let files = early_files(&plan, &overlay, &game.join("Game.exe"));
-        assert_eq!(files.iter().map(|f| f.rel.as_str()).collect::<Vec<_>>(), ["dinput8.dll"]);
+        // Another mod's files below the program folder are read later, by the hooked game.
+        for f in ["bin/ue4ss/Mods/a/main.lua", "bin/other.dll"] {
+            write(&other.join(f));
+        }
+        let plan = MountPlan { target: game.clone(), layers: vec![m.clone(), other.clone()], ..MountPlan::default() };
+        let overlay = Overlay::resolve(&[moon_overlay::scan_dir(&m).unwrap(), moon_overlay::scan_dir(&other).unwrap()]);
+        let files = early_files(&plan, &overlay, &game.join("bin/Game.exe"));
+        assert_eq!(files.iter().map(|f| f.rel.as_str()).collect::<Vec<_>>(), ["bin/dwmapi.dll", "bin/ue4ss/UE4SS.dll"]);
     }
 }
