@@ -274,6 +274,7 @@
     "remove_separator": "セパレーターを削除…",
     "rename_mod": "Mod 名を変更…",
     "rename_separator": "セパレーター名を変更…",
+    "rename_title": "名前を変更",
     "reset_color": "色をリセット",
     "reset_columns": "列を元に戻す",
     "restore_a_mod_list_backup": "Mod リストのバックアップを復元",
@@ -282,7 +283,8 @@
     "select_color": "色を選択",
     "separator": "セパレーター",
     "set_priority": "優先度を設定",
-    "unlock_order": "順序のロック解除"
+    "unlock_order": "順序のロック解除",
+    "visit_on_nexus": "Nexus で開く"
   },
   "executables": {
     "add": "追加…",

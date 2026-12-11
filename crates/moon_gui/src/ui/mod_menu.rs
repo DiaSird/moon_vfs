@@ -98,7 +98,12 @@ pub(crate) fn row(ui: &mut Ui, session: &Session, selection: &Selection, id: Mod
             ui.separator();
             send_to(ui, session, &ids, &mut out);
             ui.separator();
-            act(ui, &mut out, t(k::mods::RENAME_MOD), prompt("Rename", entry.name.clone(), Then::Rename(id)));
+            act(
+                ui,
+                &mut out,
+                t(k::mods::RENAME_MOD),
+                prompt(t(k::mods::RENAME_TITLE), entry.name.clone(), Then::Rename(id)),
+            );
             act(ui, &mut out, t(k::mods::REINSTALL_MOD), Action::ModTool(ModTool::Reinstall(id)));
             remove(ui, &ids, &entry.name, t(k::mods::REMOVE_MOD), &mut out);
             act(ui, &mut out, t(k::mods::CREATE_BACKUP), Action::ModTool(ModTool::Backup(id)));
@@ -109,13 +114,25 @@ pub(crate) fn row(ui: &mut Ui, session: &Session, selection: &Selection, id: Mod
             ui.separator();
             act(ui, &mut out, t(k::mods::OPEN_IN_EXPLORER), open);
             act(ui, &mut out, t(k::mods::INFORMATION), Action::ModInfo(id));
+            let domain = &session.instance.game.nexus_domain;
+            if let Some(nexus_id) = session.meta(id).and_then(|m| m.nexus_id).filter(|_| !domain.is_empty())
+                && ui.add(MenuItem::new(t(k::mods::VISIT_ON_NEXUS))).clicked()
+            {
+                ui.close();
+                let _ = open::that_detached(format!("https://www.nexusmods.com/{domain}/mods/{nexus_id}"));
+            }
         }
         ModKind::Separator => {
             act(ui, &mut out, t(k::mods::COLLAPSE_ALL), Action::Manage(Manage::SetAllCollapsed(true)));
             act(ui, &mut out, t(k::mods::COLLAPSE_OTHERS), Action::ModTool(ModTool::CollapseOthers(id)));
             act(ui, &mut out, t(k::mods::EXPAND_ALL), Action::Manage(Manage::SetAllCollapsed(false)));
             ui.separator();
-            act(ui, &mut out, t(k::mods::RENAME_SEPARATOR), prompt("Rename", entry.name.clone(), Then::Rename(id)));
+            act(
+                ui,
+                &mut out,
+                t(k::mods::RENAME_SEPARATOR),
+                prompt(t(k::mods::RENAME_TITLE), entry.name.clone(), Then::Rename(id)),
+            );
             remove(ui, &ids, &entry.name, t(k::mods::REMOVE_SEPARATOR), &mut out);
             ui.separator();
             send_to(ui, session, &ids, &mut out);

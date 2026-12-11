@@ -68,7 +68,8 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [x] Open in Explorer
 - [x] Export to CSV
 - [ ] Ignore missing data, mark as converted
-- [ ] Visit on Nexus, check for updates
+- [x] Visit on Nexus
+- [ ] Check for updates
 
 ### Run area (right, top)
 - [x] Executables combo with icons, `<Edit...>` entry

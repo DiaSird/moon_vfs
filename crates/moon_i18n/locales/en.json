@@ -275,6 +275,7 @@
     "remove_separator": "Remove separator…",
     "rename_mod": "Rename mod…",
     "rename_separator": "Rename separator…",
+    "rename_title": "Rename",
     "reset_color": "Reset color",
     "reset_columns": "Reset columns",
     "restore_a_mod_list_backup": "Restore a mod list backup",
@@ -283,7 +284,8 @@
     "select_color": "Select color",
     "separator": "Separator",
     "set_priority": "Set priority",
-    "unlock_order": "Unlock order"
+    "unlock_order": "Unlock order",
+    "visit_on_nexus": "Visit on Nexus"
   },
   "executables": {
     "add": "Add…",
