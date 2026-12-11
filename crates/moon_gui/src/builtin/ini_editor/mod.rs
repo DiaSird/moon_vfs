@@ -133,10 +133,19 @@ impl Tool for IniEditor {
         let size = egui::vec2(ui.available_width(), (ui.available_height() - status_h).max(80.0));
         let output = ui
             .allocate_ui(size, |ui| {
-                CodeEditor::new("ini_editor", &mut self.text)
-                    .language(&language::Ini)
-                    .keymap(keymap)
-                    .show(ui, &mut self.state)
+                // The editor scrolls to its cursor through the enclosing scroll area, and is as
+                // wide as its longest line: without one it neither followed the cursor nor
+                // kept to the room given.
+                egui::ScrollArea::both()
+                    .id_salt("ini_editor_scroll")
+                    .auto_shrink(false)
+                    .show(ui, |ui| {
+                        CodeEditor::new("ini_editor", &mut self.text)
+                            .language(&language::Ini)
+                            .keymap(keymap)
+                            .show(ui, &mut self.state)
+                    })
+                    .inner
             })
             .inner;
         self.dirty |= output.changed;
