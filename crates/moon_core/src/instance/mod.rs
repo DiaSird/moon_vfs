@@ -42,7 +42,8 @@ pub struct Instance {
 }
 
 impl Instance {
-    /// Create a new instance with an empty `Default` profile. Creates no directory.
+    /// Create a new instance. Profiles already in its profiles directory (MO2's `modlist.txt`)
+    /// are copied; without any, the selected profile starts empty. Creates no directory.
     ///
     /// # Errors
     /// Fails when the name is taken, the game is unknown, or a directory cannot be created.
@@ -51,12 +52,19 @@ impl Instance {
             return Err(Error::InstanceExists(name.to_owned()));
         }
         let game = games.get(&config.game).cloned().ok_or_else(|| Error::UnknownGame(config.game.clone()))?;
-        let instance = Self::with(home, name, config, game);
-        instance.save()?;
+        let mut instance = Self::with(home, name, config, game);
         // No directory is created here: the data usually goes to another drive, chosen later.
         // Each directory is created when something is first written to it (install, launch).
-        let profile = instance.config.selected_profile.clone();
-        instance.create_profile(&profile, ModList::new())?;
+        let found = crate::mo2::import_profiles(&instance)?;
+        if found.is_empty() {
+            let profile = instance.config.selected_profile.clone();
+            instance.create_profile(&profile, ModList::new())?;
+        } else if !found.contains(&instance.config.selected_profile) {
+            // An MO2 directory without our selected name: open one of its profiles instead.
+            let first = found.iter().min_by_key(|n| n.to_lowercase()).cloned().unwrap_or_default();
+            instance.config.selected_profile = first;
+        }
+        instance.save()?;
         Ok(instance)
     }
 

@@ -111,9 +111,20 @@ impl Pick {
                 let imported =
                     if existing.iter().any(|e| e.eq_ignore_ascii_case(&found.name)) { " · imported" } else { "" };
                 let sub = format!("{}{known}{imported} · {}", found.game, found.base.display());
-                if widgets::nav_item(ui, false, &found.name, &sub, None).clicked() {
-                    next = Next::Mo2Dir(found.dir.clone());
-                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let open = if imported.is_empty() { "Use as is" } else { "Open" };
+                    let hover = "Open this MO2 instance directly: its mods, downloads and overwrite are \
+                                 used in place, its profiles copied. Paths can be changed later in Settings.";
+                    if ui.add(Button::new(open).primary()).on_hover_text(hover).clicked() {
+                        next = Next::Mo2Open(found.dir.clone(), found.name.clone());
+                    }
+                    if widgets::nav_item(ui, false, &found.name, &sub, None)
+                        .on_hover_text("Review the paths first")
+                        .clicked()
+                    {
+                        next = Next::Mo2Dir(found.dir.clone());
+                    }
+                });
             }
         });
         next

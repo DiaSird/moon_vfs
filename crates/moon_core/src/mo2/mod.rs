@@ -93,21 +93,23 @@ pub fn read_raw(mo2_dir: &Path) -> Result<(String, InstanceConfig)> {
     Ok((game_name, config))
 }
 
-/// Create an instance from a configuration read by [`read_config`] (possibly edited), and
-/// copy the MO2 profiles found in its profiles directory.
+/// Create an instance from a configuration read by [`read_config`] (possibly edited).
+/// [`Instance::create`] copies the MO2 profiles found in its profiles directory.
 ///
 /// # Errors
 /// Fails when the name is taken or a profile cannot be stored.
 pub fn import_config(home: &AppHome, games: &GameRegistry, name: &str, config: InstanceConfig) -> Result<Instance> {
-    let instance = Instance::create(home, games, name, config)?;
-    import_profiles(&instance)?;
-    Ok(instance)
+    Instance::create(home, games, name, config)
 }
 
-/// Copy every `<profiles dir>/<name>/modlist.txt` into the store.
-fn import_profiles(instance: &Instance) -> Result<()> {
+/// Copy every `<profiles dir>/<name>/modlist.txt` into the store; returns the profile names.
+///
+/// Called for every new instance, not only MO2 imports: a profiles directory picked by hand
+/// in the paths step is often an MO2 one, and its order, separators and checks must survive.
+pub(crate) fn import_profiles(instance: &Instance) -> Result<Vec<String>> {
     let dir = instance.profiles_dir();
-    let Ok(entries) = std::fs::read_dir(&dir) else { return Ok(()) };
+    let mut names = Vec::new();
+    let Ok(entries) = std::fs::read_dir(&dir) else { return Ok(names) };
     for entry in entries.filter_map(|e| e.ok()) {
         let file = entry.path().join(MODLIST_FILE);
         let (Ok(text), Some(name)) = (std::fs::read_to_string(&file), entry.file_name().to_str().map(str::to_owned))
@@ -121,8 +123,9 @@ fn import_profiles(instance: &Instance) -> Result<()> {
             let stored = crate::plugins::txt::parse(&plugins, loadorder.as_deref());
             instance.store().put(&format!("{}/{}", crate::home::ns::PLUGINS, instance.name()), &name, &stored)?;
         }
+        names.push(name);
     }
-    Ok(())
+    Ok(names)
 }
 
 /// Write (or update) `<dest>/ModOrganizer.ini` so MO2 opens this instance's data.
@@ -253,5 +256,29 @@ mod tests {
         assert_eq!(imported.mods_dir(), instance.mods_dir());
         let profile = imported.load_profile("Default").unwrap();
         assert_eq!(profile.mods.entries()[0].kind, ModKind::Separator);
+    }
+
+    #[test]
+    fn a_new_instance_keeps_the_mo2_profiles_of_its_directory() {
+        let (tmp, home, games) = setup();
+        let mut config = InstanceConfig::new("fallout4", tmp.path().join("fo4"));
+        config.base_dir = Some(tmp.path().join("mo2data"));
+        let profile = tmp.path().join("mo2data/profiles/Main");
+        fs::create_dir_all(&profile).unwrap();
+        fs::write(profile.join(mo2::MODLIST_FILE), "# x\n+High\n-Group_separator\n-Low\n").unwrap();
+        for dir in ["High", "Group_separator", "Low"] {
+            fs::create_dir_all(tmp.path().join("mo2data/mods").join(dir)).unwrap();
+        }
+
+        let instance = Instance::create(&home, &games, "I", config).unwrap();
+
+        assert_eq!(instance.config.selected_profile, "Main");
+        let mods = instance.load_profile("Main").unwrap().mods;
+        let rows: Vec<_> = mods.entries().iter().map(|e| (e.name.as_str(), e.enabled, e.kind)).collect();
+        assert_eq!(
+            rows,
+            [("Low", false, ModKind::Regular), ("Group", false, ModKind::Separator), ("High", true, ModKind::Regular)]
+        );
+        assert_eq!(instance.profile_names().unwrap(), ["Main"]);
     }
 }

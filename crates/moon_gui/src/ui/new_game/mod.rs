@@ -50,6 +50,9 @@ pub(super) enum Next {
     Mo2,
     /// Import the MO2 instance in this folder.
     Mo2Dir(PathBuf),
+    /// Use the MO2 instance in this folder as it is (named `.1`), skipping the steps; an
+    /// instance of that name already here is just opened.
+    Mo2Open(PathBuf, String),
     Paths,
     Back,
     Create,
@@ -129,6 +132,13 @@ impl App {
                 Ok(step) => (wizard.step, wizard.error) = (step, None),
                 Err(e) => wizard.error = Some(e),
             },
+            Next::Mo2Open(dir, name) => match self.open_mo2(&dir, &name) {
+                Ok(name) => {
+                    self.actions.push(Action::OpenInstance(name));
+                    return; // closes the wizard
+                }
+                Err(e) => wizard.error = Some(e),
+            },
             Next::Paths => {
                 if let Step::Configure(c) = std::mem::replace(&mut wizard.step, Step::Moving) {
                     wizard.step = Step::Paths(Box::new(Paths::new(c)));
@@ -156,6 +166,28 @@ impl App {
         if open {
             self.new_game = Some(wizard);
         }
+    }
+
+    /// Quick import: every MO2 setting kept (mods, downloads and overwrite read in place, no
+    /// copy), profiles copied; an unknown game gets its guessed definition.
+    fn open_mo2(&mut self, dir: &std::path::Path, name: &str) -> Result<String, String> {
+        if self.instances.iter().any(|i| i == name) {
+            return Ok(name.to_owned());
+        }
+        let (game_name, mut config) = mo2::read_raw(dir).map_err(|e| e.to_string())?;
+        let id = match self.games.by_mo2_name(&game_name) {
+            Some(def) => def.id.clone(),
+            None => {
+                let def = GameDef::guess(&game_name, None, &config.game_dir);
+                let id = def.id.clone();
+                self.games.save_user_game(&self.home, def).map_err(|e| e.to_string())?;
+                id
+            }
+        };
+        config.game = id;
+        let instance = mo2::import_config(&self.home, &self.games, name, config).map_err(|e| e.to_string())?;
+        self.instances = self.home.instance_names().unwrap_or_default();
+        Ok(instance.name().to_owned())
     }
 
     fn create_instance(&mut self, paths: &Paths) -> Result<String, String> {
