@@ -32,6 +32,7 @@ pub(crate) enum Action {
     Manage(super::Manage),
     /// Install an archive as a mod (after the install dialog): guessed or edited name, replace.
     Install(std::path::PathBuf, moon_core::install::Guess, bool),
+    ModTool(super::mod_tools::ModTool),
     /// Show a dialog.
     Open(crate::ui::dialogs::Dialog),
     /// Store the open instance's edited configuration (instance settings window).
@@ -145,6 +146,7 @@ impl App {
             Action::ImportMo2Games => self.import_mo2_games(),
             Action::ExportMo2 => self.export_mo2(),
             Action::Manage(request) => self.manage(request),
+            Action::ModTool(tool) => self.mod_tool(tool),
             Action::Open(dialog) => self.dialog = Some(dialog),
             Action::Install(archive, guess, replace) => {
                 if let Some(mods_dir) = self.session.as_ref().map(|s| s.instance.mods_dir()) {
@@ -216,13 +218,17 @@ impl App {
                         Ok(id) => {
                             self.selection.click(id, false, false, &[]);
                             self.info(format!("Installed {name}"));
+                            self.place_installed(id);
                         }
                         Err(e) => self.error(e.to_string()),
                     }
                     self.rows.invalidate();
                 }
             }
-            Done::Installed(Err(e)) => self.error(e),
+            Done::Installed(Err(e)) => {
+                self.install_near = None;
+                self.error(e);
+            }
             Done::Exited { title, backend, result: Ok((code, false)) } => {
                 self.info(format!("{title} exited ({}) · mods shown by {backend}", code.unwrap_or(-1)));
             }

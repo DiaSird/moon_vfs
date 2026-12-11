@@ -4,7 +4,6 @@
 use egui::{Align, Layout, RichText, Ui, vec2};
 use egui_glass::{Button, Palette, widgets};
 use moon_grid::can_drag;
-use moon_i18n::t;
 
 use moon_core::{AppHome, BackupKind, Session};
 
@@ -38,10 +37,7 @@ impl App {
             }
             // MO2's buttons between the profile and the counter: list options, open folder,
             // restore backup, create backup.
-            let downloads = session.instance.downloads_dir();
-            icons::menu(ui, Icon::Menu, "List options", |ui| {
-                list_options(ui, &mut self.actions, &mut self.pending_requests, &downloads);
-            });
+            icons::menu(ui, Icon::Menu, "List options", |ui| list_options(ui, session, &mut self.actions));
             icons::menu(ui, Icon::Folder, "Open folder", |ui| open_folders(ui, session, &self.home, &mut self.actions));
             if ui.add(icons::small(Icon::Restore)).on_hover_text("Restore a mod list backup").clicked() {
                 self.actions.push(Action::Backups(BackupKind::Mods));
@@ -83,39 +79,12 @@ fn entry(ui: &mut Ui, actions: &mut Vec<Action>, label: &str, action: Action) {
     }
 }
 
-/// MO2's list options menu (its wrench button).
-fn list_options(
-    ui: &mut Ui,
-    actions: &mut Vec<Action>,
-    requests: &mut Vec<moon_plugin::Request>,
-    downloads: &std::path::Path,
-) {
-    use crate::ui::dialogs::{Dialog, Then};
-    if ui.add(egui_glass::MenuItem::new("Install mod…")).clicked() {
-        ui.close();
-        let dialog = rfd::FileDialog::new().add_filter("Archives", &["zip", "7z", "rar"]);
-        let dialog = if downloads.is_dir() { dialog.set_directory(downloads) } else { dialog };
-        if let Some(file) = dialog.pick_file() {
-            requests.push(moon_plugin::Request::Install(file));
-        }
-    }
-    for (label, title, then) in [
-        (t("menu.tools.new_mod"), t("dialog.new_mod"), Then::NewMod(None)),
-        (t("menu.tools.new_separator"), t("dialog.new_separator"), Then::NewSeparator(None)),
-    ] {
-        entry(ui, actions, label, Action::Open(Dialog::Prompt { title, text: String::new(), then }));
-    }
-    ui.separator();
-    entry(ui, actions, "Expand all separators", Action::Manage(Manage::SetAllCollapsed(false)));
-    entry(ui, actions, "Collapse all separators", Action::Manage(Manage::SetAllCollapsed(true)));
-    ui.separator();
-    entry(ui, actions, "Enable all visible", Action::Manage(Manage::SetAllVisible(true)));
-    entry(ui, actions, "Disable all visible", Action::Manage(Manage::SetAllVisible(false)));
+/// MO2's list options menu (its wrench button): the row menu's "All mods", and backups.
+fn list_options(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
+    crate::ui::mod_menu::all_mods(ui, session, None, actions);
     ui.separator();
     entry(ui, actions, "Create backup", Action::Manage(Manage::Backup(BackupKind::Mods)));
     entry(ui, actions, "Restore backup…", Action::Backups(BackupKind::Mods));
-    ui.separator();
-    entry(ui, actions, "Refresh", Action::Rescan);
 }
 
 /// MO2's open folder menu: every directory the instance uses.

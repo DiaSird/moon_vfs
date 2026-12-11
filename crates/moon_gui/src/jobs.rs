@@ -209,6 +209,13 @@ impl Jobs {
         });
     }
 
+    /// Copy a mod's directory to a new mod (MO2's "Create backup"); done as an install.
+    pub(crate) fn copy_mod(&mut self, source: PathBuf, target: PathBuf, name: String) {
+        self.spawn("copy", move || {
+            Done::Installed(moon_core::copy_dir(&source, &target).map(|()| name).map_err(|e| e.to_string()))
+        });
+    }
+
     /// Install the files a FOMOD wizard chose.
     pub(crate) fn place_fomod(&mut self, ready: FomodReady, plan: Vec<moon_fomod::FileEntry>) {
         self.spawn("install", move || {

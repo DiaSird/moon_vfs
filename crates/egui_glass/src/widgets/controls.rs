@@ -42,7 +42,8 @@ pub fn segmented_with<S: AsRef<str>>(
     #[expect(clippy::cast_precision_loss, reason = "few segments")]
     let n = labels.len().max(1) as f32;
     // Tight on room: give up padding before width (the caller may scroll what is left).
-    let seg_w = (widest + pad * 2.0).min(((ui.available_width() - 4.0) / n).max(widest + 8.0));
+    // Whole points: a fraction over the room left shows a scroll bar for nothing.
+    let seg_w = (widest + pad * 2.0).min(((ui.available_width() - 4.0) / n).max(widest + 8.0)).floor();
     let (rect, mut resp) = ui.allocate_exact_size(vec2(seg_w * n + 4.0, h), Sense::click());
     let id = ui.make_persistent_id(id_salt);
     if resp.clicked()

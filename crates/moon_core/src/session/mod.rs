@@ -7,6 +7,7 @@
 mod backup;
 pub(crate) use self::backup::backup_ns;
 mod conflicts;
+mod export;
 mod hidden;
 mod manage;
 mod plugins;
@@ -14,6 +15,7 @@ mod plugins;
 pub use self::{
     backup::{BackupKind, backup_label, utc_label},
     conflicts::FileConflicts,
+    export::copy_dir,
     manage::validate_name,
 };
 

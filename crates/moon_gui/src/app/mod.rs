@@ -11,6 +11,7 @@ mod display;
 mod loot;
 pub(crate) use self::display::LOCALES_DIR;
 mod manage;
+mod mod_tools;
 pub(crate) mod nexus;
 pub(crate) mod reveal;
 pub(crate) mod shortcut;
@@ -25,6 +26,7 @@ use moon_plugin::Registry;
 pub(crate) use self::{
     actions::Action,
     manage::{Manage, SendTo},
+    mod_tools::ModTool,
 };
 use egui_glass::widgets::ToastLevel;
 
@@ -71,6 +73,8 @@ pub(crate) struct App {
     pub running: Option<(String, std::sync::Arc<crate::jobs::Launched>)>,
     /// The FOMOD wizard of an archive being installed.
     pub fomod: Option<Box<crate::ui::fomod::FomodWindow>>,
+    /// Where the next installed or copied mod goes (the row menu's "Install mod above").
+    pub install_near: Option<(ModId, moon_core::Side)>,
     pub new_game: Option<NewGame>,
     pub show_settings: bool,
     /// The mod information window, when open.
@@ -135,6 +139,7 @@ impl App {
             sorting: false,
             nexus: nexus::Nexus::default(),
             fomod: None,
+            install_near: None,
             running: None,
             new_game: None,
             show_settings: false,

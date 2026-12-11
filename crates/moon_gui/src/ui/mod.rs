@@ -11,6 +11,7 @@ pub(crate) mod grid;
 pub(crate) mod icons;
 mod menu;
 pub(crate) mod mod_info;
+mod mod_menu;
 mod mod_pane;
 pub(crate) mod new_game;
 mod nexus_tab;

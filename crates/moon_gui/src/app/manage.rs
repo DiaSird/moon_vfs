@@ -262,6 +262,8 @@ impl App {
 
     /// Open the install dialog for an archive, with the name guessed from the file name.
     pub(crate) fn ask_install(&mut self, archive: PathBuf) {
+        // A plain install goes where installs go; "Install mod above" sets this again after.
+        self.install_near = None;
         let Some(session) = &self.session else { return };
         let guess = moon_core::install::guess(&archive);
         let exists = session.mod_dir(&guess.name).exists();
