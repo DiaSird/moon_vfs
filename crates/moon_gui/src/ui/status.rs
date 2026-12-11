@@ -73,8 +73,8 @@ impl App {
                     if dismiss {
                         self.status = None;
                     }
-                    if let Some(session) = &self.session {
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if let Some(session) = &self.session {
                             let enabled = session.mods().active_layers().count();
                             ui.label(
                                 RichText::new(format!(
@@ -85,9 +85,25 @@ impl App {
                                 .size(11.5)
                                 .color(p.text3),
                             );
-                        });
-                    }
+                        }
+                        if let Some(client) = &self.nexus.client {
+                            api_counter(ui, &p, client.rate_limit());
+                        }
+                    });
                 });
             });
     }
+}
+
+/// MO2's "API: D: 19995 | H: 499": Nexus requests left today and this hour, turning to a
+/// warning color when few are left (update checks of a large list use hundreds).
+fn api_counter(ui: &mut egui::Ui, p: &Palette, limit: moon_nexus::RateLimit) {
+    let left = |n: Option<u32>| n.map_or_else(|| "—".to_owned(), |n| n.to_string());
+    let low = limit.daily.zip(limit.hourly).is_some_and(|(d, h)| d.min(h) < 50);
+    let color = if low { p.warn } else { p.text3 };
+    ui.separator();
+    ui.label(
+        RichText::new(format!("API  D: {}  H: {}", left(limit.daily), left(limit.hourly))).size(11.5).color(color),
+    )
+    .on_hover_text("Nexus Mods requests left today (D) and this hour (H)");
 }

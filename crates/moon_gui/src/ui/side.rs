@@ -150,7 +150,7 @@ impl App {
                     ui.set_max_width((ui.available_width() - 1.0).floor());
                     panels[tab].ui(ui, &mut ctx);
                 });
-                self.pending_requests = requests;
+                self.pending_requests.extend(requests);
                 if self.settings.lists != lists_before {
                     self.actions.push(Action::SaveSettings);
                 }

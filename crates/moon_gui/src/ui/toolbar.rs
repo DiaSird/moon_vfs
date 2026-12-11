@@ -42,11 +42,12 @@ impl App {
         if open && tool(ui, Icon::Executables, "Executables") {
             self.actions.push(Action::EditExecutables(self.run_index));
         }
-        self.pinned_programs(ui);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if tool(ui, Icon::Settings, "Settings") {
                 self.actions.push(Action::OpenSettings(crate::ui::settings_window::tab::GENERAL));
             }
+            // MO2 puts the pinned programs at the right, apart from the manager's own tools.
+            self.pinned_programs(ui);
             if self.jobs.is_busy() {
                 ui.label(RichText::new("running…").size(11.5).color(p.text2));
             }
@@ -54,12 +55,13 @@ impl App {
     }
 
     /// Programs pinned to the tool bar (MO2's executable shortcuts): their icon, one click runs.
+    /// Laid out right to left, so walked backwards to read in the list's order.
     fn pinned_programs(&mut self, ui: &mut Ui) {
         let Some(session) = &self.session else { return };
         let exes = &session.instance.config.executables;
-        let mut first = true;
-        for (i, exe) in exes.iter().enumerate().filter(|(_, e)| e.toolbar) {
-            if std::mem::take(&mut first) {
+        let mut any = false;
+        for (i, exe) in exes.iter().enumerate().rev().filter(|(_, e)| e.toolbar) {
+            if !std::mem::replace(&mut any, true) {
                 ui.separator();
             }
             let texture = self.exe_icons.get(&self.ctx, &session.instance.expand(&exe.binary));
