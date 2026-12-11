@@ -80,6 +80,12 @@ impl App {
                 self.dialog = Some(Dialog::Profiles { selected: None });
                 ui.close();
             }
+            let hover = "Read the modlist.txt files of the profiles folder again (order, separators, \
+                         checks); profiles of the same name are replaced";
+            if ui.add(egui_glass::MenuItem::new("Import MO2 profiles")).on_hover_text(hover).clicked() {
+                self.actions.push(Action::ImportMo2Profiles);
+                ui.close();
+            }
             ui.separator();
             if ui.add(egui_glass::MenuItem::new("Paths…")).clicked() {
                 self.actions.push(Action::OpenSettings(crate::ui::settings_window::tab::PATHS));

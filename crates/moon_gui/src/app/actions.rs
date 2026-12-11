@@ -10,6 +10,8 @@ use crate::jobs::{Done, Launch};
 #[derive(Debug, Clone)]
 pub(crate) enum Action {
     OpenInstance(String),
+    /// Copy the MO2 profiles of the open instance's profiles folder again, then reopen.
+    ImportMo2Profiles,
     CloseInstance,
     SwitchProfile(String),
     Rescan,
@@ -52,6 +54,18 @@ impl App {
     pub(super) fn apply(&mut self, action: Action) {
         match action {
             Action::OpenInstance(name) => self.open_instance(&name),
+            Action::ImportMo2Profiles => {
+                let Some(session) = &self.session else { return };
+                match session.instance.import_mo2_profiles() {
+                    Ok(names) if names.is_empty() => self.info("No MO2 profile in the profiles folder".to_owned()),
+                    Ok(names) => {
+                        let name = session.instance.name().to_owned();
+                        self.info(format!("Imported profiles: {}", names.join(", ")));
+                        self.open_instance(&name);
+                    }
+                    Err(e) => self.error(e.to_string()),
+                }
+            }
             Action::SaveInstance(config) => self.save_instance(*config),
             Action::Backups(kind) => self.open_backups(kind),
             Action::Shortcut(index, place) => {

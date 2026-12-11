@@ -153,6 +153,15 @@ impl Instance {
         list_dirs(&self.mods_dir())
     }
 
+    /// Copy the MO2 profiles (`<profiles dir>/<name>/modlist.txt`) into the store, replacing
+    /// the profiles of the same names; returns their names.
+    ///
+    /// # Errors
+    /// Fails when a profile cannot be stored.
+    pub fn import_mo2_profiles(&self) -> Result<Vec<String>> {
+        crate::mo2::import_profiles(self)
+    }
+
     /// Profile names, sorted case-insensitively.
     ///
     /// # Errors
