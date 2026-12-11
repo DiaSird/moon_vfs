@@ -40,6 +40,8 @@ pub(crate) struct RowsCache {
     jump: Option<usize>,
     /// Where archives dragged from the file manager would land (kept until they drop).
     file_target: Option<moon_grid::DropTarget>,
+    /// The rows' scroll offset and view height of the last frame: what is in view.
+    shown: (f32, f32),
 }
 
 impl RowsCache {
@@ -59,6 +61,18 @@ impl RowsCache {
         if let Some(forward) = links::jump_buttons(ui, &self.links) {
             self.jump = self.links.step(forward);
             ui.ctx().request_repaint();
+        }
+    }
+
+    /// Bring mod `id` into view on the next frame, when its row is shown and out of view (a
+    /// row in view stays where it is: the list does not jump under the pointer).
+    pub(crate) fn scroll_to(&mut self, id: ModId) {
+        let Some(row) = self.ids.iter().position(|&i| i == id) else { return };
+        #[expect(clippy::cast_precision_loss, reason = "row counts, far below 2^24")]
+        let y = row as f32 * ROW_H;
+        let (offset, height) = self.shown;
+        if y < offset || y + ROW_H > offset + height {
+            self.jump = Some(row);
         }
     }
 
@@ -150,6 +164,7 @@ impl Grid<'_> {
                 line = line.or(out.drop_line);
             }
         });
+        cache.shown = (body.state.clamped_offset().y, body.inner_rect.height());
         let fade = ui.ctx().animate_bool_with_time(Id::unique("conflict_links"), picked.is_some(), 0.15);
         if fade > 0.0 {
             let area = body.inner_rect;
@@ -165,6 +180,11 @@ impl Grid<'_> {
         if hovered && draggable {
             let top = body.inner_rect.top() - body.state.clamped_offset().y;
             cache.file_target = file_drop::target(ui, body.inner_rect, top, &cache.ids);
+            // Rows out of view are reached as with a row drag: hold the files near an edge.
+            let near = body.inner_rect.expand2(vec2(0.0, EDGE));
+            if let Some(pos) = file_drop::pointer(ui).filter(|p| near.contains(*p)) {
+                edge_scroll(ui, body.inner_rect, pos);
+            }
         } else if !dropped {
             // Kept on the drop's frame: the app reads it after the grid is drawn.
             cache.file_target = None;
@@ -203,6 +223,25 @@ fn column_layout(registry: &Registry, view: &ViewState, available: f32) -> Vec<(
     cols
 }
 
+/// How close to the rows' top or bottom edge a drag scrolls them.
+const EDGE: f32 = 36.0;
+
+/// Scroll the rows while `pos` is near an edge of `area`, faster the closer it is (up to
+/// twice the speed past the edge).
+fn edge_scroll(ui: &Ui, area: Rect, pos: egui::Pos2) {
+    let speed = if pos.y < area.top() + EDGE {
+        (area.top() + EDGE - pos.y).min(2.0 * EDGE) / EDGE * 14.0
+    } else if pos.y > area.bottom() - EDGE {
+        -(pos.y - (area.bottom() - EDGE)).min(2.0 * EDGE) / EDGE * 14.0
+    } else {
+        0.0
+    };
+    if speed != 0.0 {
+        ui.scroll_with_delta(vec2(0.0, speed));
+        ui.ctx().request_repaint();
+    }
+}
+
 /// The insertion line, auto-scroll, the drag ghost, and the drop itself on release.
 fn finish_drag(ui: &mut Ui, area: Rect, drag: &mut Option<Drag>, line: Option<f32>, actions: &mut Vec<Action>) {
     let Some(state) = drag else { return };
@@ -220,19 +259,7 @@ fn finish_drag(ui: &mut Ui, area: Rect, drag: &mut Option<Drag>, line: Option<f3
         painter.circle_filled(egui::pos2(area.left() + 4.0, y), 3.5, p.accent);
     }
     if let Some(pos) = pointer {
-        // Scroll while the pointer is near an edge, faster the closer it is.
-        let edge = 36.0;
-        let speed = if pos.y < area.top() + edge {
-            (area.top() + edge - pos.y) / edge * 14.0
-        } else if pos.y > area.bottom() - edge {
-            -(pos.y - (area.bottom() - edge)) / edge * 14.0
-        } else {
-            0.0
-        };
-        if speed != 0.0 {
-            ui.scroll_with_delta(vec2(0.0, speed));
-            ui.ctx().request_repaint();
-        }
+        edge_scroll(ui, area, pos);
         let layer = egui::LayerId::new(egui::Order::Tooltip, Id::unique("drag_ghost"));
         let painter = ui.ctx().layer_painter(layer);
         let text = if state.ids.len() == 1 { "1 mod".to_owned() } else { format!("{} mods", state.ids.len()) };

@@ -134,6 +134,12 @@ impl DataPanel {
                 tree_menu(ui, fold);
             }
         });
+        // A click picks the mod the file comes from in the list, as MO2's data tab does.
+        if response.clicked()
+            && let Some(origin) = origin
+        {
+            ctx.requests.push(Request::Select(origin));
+        }
         if response.double_clicked() {
             ctx.requests.push(Request::OpenPath(path));
         }

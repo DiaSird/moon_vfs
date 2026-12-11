@@ -282,7 +282,10 @@ impl App {
                 Err(e) => self.error(e.to_string()),
             },
             moon_plugin::Request::Rescan => self.actions.push(super::Action::Rescan),
-            moon_plugin::Request::Select(id) => self.selection.click(id, false, false, &[]),
+            moon_plugin::Request::Select(id) => {
+                self.selection.click(id, false, false, &[]);
+                self.rows.scroll_to(id);
+            }
             moon_plugin::Request::HideFiles(id, rels) => self.manage(Manage::HideFiles(id, rels)),
             moon_plugin::Request::UnhideFiles(id, rels) => self.manage(Manage::UnhideFiles(id, rels)),
             moon_plugin::Request::EnableMods(ids) => self.edit(|m| m.set_enabled(&ids, true)),

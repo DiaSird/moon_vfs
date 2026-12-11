@@ -12,7 +12,7 @@ use super::ROW_H;
 ///
 /// winit sends no pointer moves during a drag from another program (on Windows the drag
 /// runs in OLE's loop), so the system cursor is read there instead.
-fn pointer(ui: &Ui) -> Option<Pos2> {
+pub(super) fn pointer(ui: &Ui) -> Option<Pos2> {
     #[cfg(windows)]
     {
         let mut point = windows_sys::Win32::Foundation::POINT { x: 0, y: 0 };
