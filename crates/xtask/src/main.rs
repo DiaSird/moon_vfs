@@ -1,0 +1,80 @@
+//! Project tasks, run as `cargo xtask <task>` (an alias in `.cargo/config.toml`).
+//!
+//! - `dist [--usvfs-dir <dir>]`: build the release executable and pack it with the usvfs files
+//!   into `target/dist/moon_vfs-<version>-<os>-<arch>.zip`.
+//! - `release <version>`: set the workspace version, test, commit, tag `<version>`, then `dist`.
+//!   Nothing is pushed: the commands to publish are printed.
+
+mod dist;
+mod release;
+mod usvfs;
+
+use std::{
+    path::{Path, PathBuf},
+    process::{Command, ExitCode},
+};
+
+type Result<T, E = String> = std::result::Result<T, E>;
+
+const HELP: &str = "\
+Usage: cargo xtask <task>
+
+Tasks:
+  dist [--usvfs-dir <dir>]   Build in release mode and pack target/dist/moon_vfs-<version>-<os>-<arch>.zip.
+                             The usvfs files come from the pinned vfs release, or from <dir>.
+  release <version>          Set the workspace version (e.g. 0.1.0), run the tests, commit,
+                             tag <version>, then run dist. Nothing is pushed.";
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let result = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        ["dist"] => dist::run(None),
+        ["dist", "--usvfs-dir", dir] => dist::run(Some(Path::new(dir))),
+        ["release", version] => release::run(version),
+        ["help" | "-h" | "--help"] | [] => {
+            println!("{HELP}");
+            Ok(())
+        }
+        _ => Err(format!("unknown task: {}\n\n{HELP}", args.join(" "))),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// The workspace root: two levels above this crate.
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).map_or_else(|| PathBuf::from("."), Path::to_path_buf)
+}
+
+/// Cargo's target directory (`CARGO_TARGET_DIR` when set).
+fn target_dir() -> PathBuf {
+    std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root().join("target"), PathBuf::from)
+}
+
+/// Run a program in the workspace root, failing when it fails.
+fn run(program: &str, args: &[&str]) -> Result<()> {
+    println!("> {program} {}", args.join(" "));
+    let status =
+        Command::new(program).args(args).current_dir(root()).status().map_err(|e| format!("{program}: {e}"))?;
+    if status.success() { Ok(()) } else { Err(format!("`{program} {}` failed ({status})", args.join(" "))) }
+}
+
+/// The output of a program run in the workspace root.
+fn output(program: &str, args: &[&str]) -> Result<String> {
+    let out = Command::new(program).args(args).current_dir(root()).output().map_err(|e| format!("{program}: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("`{program} {}` failed: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// The `version` of `[workspace.package]`.
+fn workspace_version() -> Result<String> {
+    let text = std::fs::read_to_string(root().join("Cargo.toml")).map_err(|e| format!("Cargo.toml: {e}"))?;
+    release::find_version(&text).map(|(_, v)| v.to_owned()).ok_or_else(|| "no workspace version in Cargo.toml".into())
+}

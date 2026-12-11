@@ -56,11 +56,23 @@ A fast, portable mod manager with a virtual file system, in the spirit of
 | `moon_plugin` | Column and panel API for the GUI                                   |
 | `egui_glass`  | Reusable glass look and widgets for egui                           |
 | `moon_gui`    | The application                                                    |
+| `xtask`       | Packaging and releases (`cargo xtask …`)                           |
 
 ## Build
 
 ```sh
 cargo run --release
+```
+
+Packaging and releases:
+
+```sh
+# target/dist/moon_vfs-<version>-<os>-<arch>.zip: the executable, and on Windows the usvfs
+# DLLs and proxies of the pinned vfs release (or of a local build with --usvfs-dir <dir>).
+cargo xtask dist
+
+# Set the workspace version, test, commit, tag 0.1.0 and pack; pushing stays manual.
+cargo xtask release 0.1.0
 ```
 
 ## License

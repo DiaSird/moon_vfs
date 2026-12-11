@@ -1,0 +1,21 @@
+[package]
+name = "xtask"
+description = "Project tasks: packaging (`cargo xtask dist`) and releases (`cargo xtask release 0.1.0`)"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+sha2.workspace = true
+ureq.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
