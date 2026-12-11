@@ -1,25 +1,30 @@
 //! The game's own folders outside the game directory (documents, saves), from the path
 //! templates of its definition, in MO2's placeholders.
+//!
+//! A template may name folders by pattern (`*`, `?`): Steam keeps cloud saves under the
+//! user's account number, `%STEAM%/userdata/*/<app id>/remote`, which no template can spell
+//! (MO2's game plugins list those folders in code).
 
 use std::path::{Component, Path, PathBuf};
 
 use super::Instance;
 
 /// Expand `template`: `%GAME_PATH%`, `%GAME_DOCUMENTS%`, `%DOCUMENTS%`, `%USERPROFILE%`,
-/// `%LOCALAPPDATA%`, `%APPDATA%`. `None` when it uses a folder that is unknown here, or is
+/// `%LOCALAPPDATA%`, `%APPDATA%`, `%STEAM%` (the Steam client's folder). `None` when it uses a folder that is unknown here, or is
 /// empty. `..` is resolved, as MO2's templates use it (`%GAME_DOCUMENTS%/../../SaveGames`).
 pub(crate) fn expand(template: &str, game: &Path, game_documents: Option<&Path>) -> Option<PathBuf> {
     if template.trim().is_empty() {
         return None;
     }
     let template = template.replace('\\', "/");
-    let vars: [(&str, Option<PathBuf>); 6] = [
+    let vars: [(&str, Option<PathBuf>); 7] = [
         ("%GAME_PATH%", Some(game.to_path_buf())),
         ("%GAME_DOCUMENTS%", game_documents.map(Path::to_path_buf)),
         ("%DOCUMENTS%", dirs::document_dir()),
         ("%USERPROFILE%", dirs::home_dir()),
         ("%LOCALAPPDATA%", dirs::data_local_dir()),
         ("%APPDATA%", dirs::data_dir()),
+        ("%STEAM%", moon_steam::steam_roots().into_iter().next()),
     ];
     let (base, rest) = match vars.iter().find(|(var, _)| template.starts_with(var)) {
         Some((var, dir)) => (dir.clone()?, &template[var.len()..]),
@@ -45,11 +50,69 @@ impl Instance {
         expand(&self.game.documents_dir, &self.config.game_dir, None)
     }
 
-    /// Where the game writes its saves.
+    /// Where the game writes its saves. A Steam game without a saves folder in its definition
+    /// gets its Steam Cloud folder, when there is one. Patterns pick the folder written last
+    /// (the Steam account played last, on a shared computer).
     pub fn saves_dir(&self) -> Option<PathBuf> {
         let docs = self.game_documents_dir();
-        expand(&self.game.saves_dir, &self.config.game_dir, docs.as_deref())
+        let template = match (self.game.saves_dir.trim(), self.game.steam_ids.first()) {
+            ("", Some(id)) => format!("%STEAM%/userdata/*/{id}/remote"),
+            (template, _) => template.to_owned(),
+        };
+        resolve(expand(&template, &self.config.game_dir, docs.as_deref())?)
     }
+
+    /// Whether the game has a saves folder to show, without looking for it.
+    pub fn has_saves(&self) -> bool {
+        !self.game.saves_dir.trim().is_empty() || !self.game.steam_ids.is_empty()
+    }
+}
+
+/// `path` with its pattern parts (`*`, `?`) matched against the folders on disk: the most
+/// recently changed existing match. A path without patterns is returned as it is.
+fn resolve(path: PathBuf) -> Option<PathBuf> {
+    let is_pattern = |s: &str| s.contains(['*', '?']);
+    if !is_pattern(&path.to_string_lossy()) {
+        return Some(path);
+    }
+    let mut found = vec![PathBuf::new()];
+    for part in path.components() {
+        let name = part.as_os_str().to_string_lossy();
+        if !is_pattern(&name) {
+            found.iter_mut().for_each(|f| f.push(part));
+            continue;
+        }
+        found = found
+            .iter()
+            .filter_map(|dir| std::fs::read_dir(dir).ok())
+            .flatten()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+            .filter(|e| wildcard(&name, &e.file_name().to_string_lossy()))
+            .map(|e| e.path())
+            .collect();
+    }
+    found.into_iter().filter(|p| p.is_dir()).max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
+}
+
+/// `name` matches `pattern` (`*` any run, `?` one character), ignoring case.
+fn wildcard(pattern: &str, name: &str) -> bool {
+    let (p, n): (Vec<char>, Vec<char>) =
+        (pattern.to_lowercase().chars().collect(), name.to_lowercase().chars().collect());
+    // Classic two-pointer match with backtracking to the last `*`.
+    let (mut i, mut j, mut star, mut mark) = (0, 0, None, 0);
+    while j < n.len() {
+        if i < p.len() && (p[i] == '?' || p[i] == n[j]) {
+            (i, j) = (i + 1, j + 1);
+        } else if i < p.len() && p[i] == '*' {
+            (star, mark, i) = (Some(i), j, i + 1);
+        } else if let Some(s) = star {
+            (i, mark, j) = (s + 1, mark + 1, mark + 1);
+        } else {
+            return false;
+        }
+    }
+    p[i..].iter().all(|&c| c == '*')
 }
 
 #[cfg(test)]
@@ -65,5 +128,18 @@ mod tests {
         assert_eq!(expand("%GAME_DOCUMENTS%/Saves", game, None), None);
         assert_eq!(expand("%UNKNOWN%/x", game, None), None);
         assert_eq!(expand("", game, None), None);
+    }
+
+    #[test]
+    fn patterns_match_folders_on_disk() {
+        assert!(wildcard("*", "406621538") && wildcard("data?", "DATA1") && wildcard("a*c", "abbc"));
+        assert!(!wildcard("a*c", "abd") && !wildcard("?", ""));
+        let tmp = tempfile::tempdir().unwrap();
+        let saves = tmp.path().join("userdata/123/2246340/remote");
+        std::fs::create_dir_all(&saves).unwrap();
+        std::fs::create_dir_all(tmp.path().join("userdata/456/other")).unwrap();
+        assert_eq!(resolve(tmp.path().join("userdata/*/2246340/remote")), Some(saves));
+        assert_eq!(resolve(tmp.path().join("userdata/*/1/remote")), None);
+        assert_eq!(resolve(tmp.path().join("plain")), Some(tmp.path().join("plain")));
     }
 }

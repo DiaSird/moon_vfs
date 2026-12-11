@@ -63,13 +63,11 @@ impl std::fmt::Debug for SavesPanel {
     }
 }
 
-/// The saves in `dir` with extension `ext` (any file when empty), newest first.
+/// The saves in `dir` and its subfolders (Steam Cloud keeps them in `remote/win64_save`)
+/// with extension `ext` (any file when empty), newest first.
 fn read_saves(dir: &Path, ext: &str) -> Vec<Save> {
-    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
-    let mut saves: Vec<Save> = entries
-        .filter_map(|e| e.ok())
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
-        .map(|e| e.path())
+    let mut saves: Vec<Save> = files_below(dir, 3)
+        .into_iter()
         .filter(|p| ext.is_empty() || p.extension().is_some_and(|x| x.eq_ignore_ascii_case(ext)))
         .map(|path| {
             let modified = std::fs::metadata(&path)
@@ -84,6 +82,20 @@ fn read_saves(dir: &Path, ext: &str) -> Vec<Save> {
         .collect();
     saves.sort_by_key(|s| std::cmp::Reverse(s.modified));
     saves
+}
+
+/// Files in `dir` and in its subfolders down to `depth` levels.
+fn files_below(dir: &Path, depth: usize) -> Vec<std::path::PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut files = Vec::new();
+    for entry in entries.filter_map(|e| e.ok()) {
+        match entry.file_type() {
+            Ok(t) if t.is_file() => files.push(entry.path()),
+            Ok(t) if t.is_dir() && depth > 0 => files.extend(files_below(&entry.path(), depth - 1)),
+            _ => {}
+        }
+    }
+    files
 }
 
 impl SavesPanel {
@@ -165,7 +177,7 @@ impl Panel for SavesPanel {
     }
 
     fn applies(&self, session: &moon_core::Session) -> bool {
-        !session.instance.game.saves_dir.is_empty()
+        session.instance.has_saves()
     }
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
