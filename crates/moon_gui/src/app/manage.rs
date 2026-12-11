@@ -34,6 +34,8 @@ pub(crate) enum Manage {
     CopyProfile(String, String),
     RenameProfile(String, String),
     RemoveProfile(String),
+    /// Reorder the open profile like another one, keeping the checks.
+    OrderLike(String),
     /// MO2's "Send to": move mods to a place in the list.
     SendTo(Vec<ModId>, SendTo),
     /// Fold or unfold every separator group.
@@ -99,13 +101,21 @@ impl App {
         let result = match request {
             Manage::OpenPath(_) | Manage::Reveal(_) | Manage::ImportStore(_) => Ok(String::new()),
             Manage::SetProfileSettings(name, settings) => match &self.session {
+                // Sync switched on: the open profile's order goes to the synced ones now (when
+                // the open one syncs), not at the next move.
                 Some(s) => s
                     .instance
                     .apply_profile_settings(&name, &settings)
+                    .and_then(|()| if settings.sync_order { s.sync_order(true) } else { Ok(()) })
                     .map(|()| String::new())
                     .map_err(|e| e.to_string()),
                 None => Ok(String::new()),
             },
+            Manage::OrderLike(name) => self.with_session(|s| {
+                let moved = s.order_like_profile(&name)?;
+                let key = if moved { k::status::ORDERED_LIKE } else { k::status::ALREADY_ORDERED_LIKE };
+                Ok(tf(key, &[("name", &name)]))
+            }),
             Manage::SendTo(ids, to) => self.with_session(|s| {
                 let bounds = s.conflict_bounds(&ids);
                 s.edit(|list| match to {

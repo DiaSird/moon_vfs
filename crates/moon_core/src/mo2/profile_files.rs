@@ -43,6 +43,8 @@ pub(crate) fn settings(dir: &Path) -> ProfileSettings {
         collapsed,
         locked_plugins,
         archives: lines(read("archives.txt")),
+        // Not an MO2 option.
+        sync_order: false,
     }
 }
 

@@ -21,6 +21,9 @@ pub struct ProfileSettings {
     pub locked_plugins: Vec<(String, u32)>,
     /// Archive order (MO2's `archives.txt`).
     pub archives: Vec<String>,
+    /// The mod order is shared with the other profiles that have this on; each keeps its
+    /// own checks.
+    pub sync_order: bool,
 }
 
 /// Whether the profile folder already has game INIs (not MO2's own `settings.ini`).

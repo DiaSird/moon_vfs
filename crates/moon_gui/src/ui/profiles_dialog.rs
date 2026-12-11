@@ -86,6 +86,10 @@ pub(super) fn ui(
             edited |= ui
                 .add(Switch::new(&mut settings.archive_invalidation, t(k::profiles::AUTOMATIC_ARCHIVE_INVALIDATION)))
                 .changed();
+            edited |= ui
+                .add(Switch::new(&mut settings.sync_order, t(k::profiles::SYNC_ORDER)))
+                .on_hover_text(t(k::profiles::SYNC_ORDER_HINT))
+                .changed();
             if edited {
                 changed = Some((name.clone(), settings.clone()));
             }

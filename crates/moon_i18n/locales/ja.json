@@ -348,6 +348,8 @@
     "newer_on_nexus": "Nexus に新しい版: {version}",
     "none_recorded": "記録なし",
     "open_in_explorer": "エクスプローラで開く",
+    "order_like_profile": "他のプロファイルの順番にする",
+    "order_like_profile_hint": "その順番だけを適用 (チェック状態はそのまま)",
     "overwrite": "Overwrite",
     "overwrite_files": "{n} ファイル",
     "overwrite_folder": "Overwrite フォルダ",
@@ -415,6 +417,7 @@
     "stop": "停止"
   },
   "status": {
+    "already_ordered_like": "既に {name} と同じ順番です",
     "already_sorted": "ソート済み: LOOT は今の順序を維持",
     "backup_before_sorting": "ソート前のバックアップ: {error}",
     "backup_created": "バックアップを作成",
@@ -438,6 +441,7 @@
     "no_open_profile": "開いているプロファイルなし",
     "no_program_named": "`{title}` という名前のプログラムなし",
     "opened": "{instance} · Mod {mods} 個、{files} ファイル",
+    "ordered_like": "{name} と同じ順番にしました",
     "overwrite_moved": "Overwrite の内容を {name} へ移動",
     "renamed_to": "{name} に名前を変更",
     "restored_backup": "{label} のバックアップを復元",
@@ -502,6 +506,8 @@
     "rename": "名前を変更…",
     "rename_profile": "プロファイル名を変更",
     "select_a_profile": "プロファイルを選択",
+    "sync_order": "modの順番を共有",
+    "sync_order_hint": "これがオンのプロファイル同士でmodの順番を共有。どれかで動かすと他も同じ順番になる。チェック状態は各自のまま。",
     "the_game_reads_the_inis_in_the_profile_folder_in": "ゲームはドキュメントの代わりにプロファイルフォルダの INI を読む (usvfs)",
     "the_game_saves_into_profile_saves_usvfs": "ゲームは <profile>/saves にセーブ (usvfs)"
   },

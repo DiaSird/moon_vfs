@@ -11,6 +11,7 @@ mod conflicts;
 mod export;
 mod hidden;
 mod manage;
+mod order_sync;
 mod overwrite;
 mod plugins;
 
@@ -48,6 +49,9 @@ pub struct Session {
     /// The inverse of `layers`. The grid asks "conflicts of this row?" for every visible row
     /// every frame; a linear search there would be O(rows x mods) per frame.
     layer_index: FxHashMap<ModId, u32>,
+    /// Hash of the order last spread to the synced profiles (see `order_sync`); atomic so
+    /// `save` stays `&self`.
+    synced_order: std::sync::atomic::AtomicU64,
 }
 
 impl Session {
@@ -67,9 +71,11 @@ impl Session {
             overlay: Overlay::default(),
             layers: Vec::new(),
             layer_index: FxHashMap::default(),
+            synced_order: std::sync::atomic::AtomicU64::default(),
         };
         session.load_plugin_state()?;
         session.rescan_all();
+        session.mark_order_synced();
         Ok(session)
     }
 
@@ -92,7 +98,8 @@ impl Session {
     /// Fails when `modlist.txt` cannot be written.
     pub fn save(&self) -> Result<()> {
         self.profile.save()?;
-        self.save_plugins()
+        self.save_plugins()?;
+        self.sync_order(false)
     }
 
     /// Directory of a mod.

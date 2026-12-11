@@ -349,6 +349,8 @@
     "newer_on_nexus": "Newer on Nexus: {version}",
     "none_recorded": "none recorded",
     "open_in_explorer": "Open in explorer",
+    "order_like_profile": "Order like profile",
+    "order_like_profile_hint": "Take its mod order; the checks stay as they are.",
     "overwrite": "Overwrite",
     "overwrite_files": "{n} files",
     "overwrite_folder": "Overwrite folder",
@@ -416,6 +418,7 @@
     "stop": "Stop"
   },
   "status": {
+    "already_ordered_like": "Already in the order of {name}",
     "already_sorted": "Already sorted: LOOT keeps the current order",
     "backup_before_sorting": "Backup before sorting: {error}",
     "backup_created": "Backup created",
@@ -439,6 +442,7 @@
     "no_open_profile": "No open profile",
     "no_program_named": "No program named `{title}`",
     "opened": "{instance} · {mods} mods, {files} files",
+    "ordered_like": "Ordered like {name}",
     "overwrite_moved": "Moved the overwrite into {name}",
     "renamed_to": "Renamed to {name}",
     "restored_backup": "Restored the backup of {label}",
@@ -503,6 +507,8 @@
     "rename": "Rename…",
     "rename_profile": "Rename profile",
     "select_a_profile": "Select a profile",
+    "sync_order": "Share the mod order",
+    "sync_order_hint": "Profiles with this on keep one mod order: a move in one moves the others too. Each keeps its own checks.",
     "the_game_reads_the_inis_in_the_profile_folder_in": "The game reads the INIs in the profile folder instead of Documents (usvfs)",
     "the_game_saves_into_profile_saves_usvfs": "The game saves into <profile>/saves (usvfs)"
   },

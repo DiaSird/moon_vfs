@@ -11,7 +11,7 @@
 
 use std::ops::Range;
 
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{ModEntry, ModId, ModKind, ModList};
 
@@ -56,6 +56,34 @@ impl ModList {
         let rank = |id: ModId| order.iter().position(|o| *o == id).unwrap_or(usize::MAX);
         // Stable sort: entries missing from `order` keep their relative order.
         self.entries.sort_by_key(|e| rank(e.id));
+    }
+
+    /// Reorder like `other` (another profile's list of the same mods), keeping every entry's
+    /// enabled state. Entries are matched by kind and name, case ignored; one `other` lacks
+    /// stays right after the entry it follows now (or first, when nothing precedes it).
+    ///
+    /// Returns whether anything moved.
+    pub fn order_like(&mut self, other: &Self) -> bool {
+        let key = |e: &ModEntry| (e.kind, e.name.to_lowercase());
+        let rank: FxHashMap<_, usize> = other.entries.iter().enumerate().map(|(i, e)| (key(e), i)).collect();
+        let before = self.ids();
+        // (rank of the entry or of the last ranked one before it, unranked after ranked)
+        let mut anchor: Option<usize> = None;
+        let mut keys: FxHashMap<ModId, (Option<usize>, bool)> = FxHashMap::default();
+        for e in &self.entries {
+            match rank.get(&key(e)) {
+                Some(&r) => {
+                    anchor = Some(r);
+                    keys.insert(e.id, (Some(r), false));
+                }
+                None => {
+                    keys.insert(e.id, (anchor, true));
+                }
+            }
+        }
+        // Stable: unranked entries after one anchor keep their order.
+        self.entries.sort_by_key(|e| keys[&e.id]);
+        self.ids() != before
     }
 
     /// Enable or disable entries. Separators cannot be enabled: they are not layers.

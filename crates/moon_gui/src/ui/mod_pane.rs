@@ -102,6 +102,20 @@ fn list_options(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
     ui.separator();
     entry(ui, actions, t(k::mods::CREATE_BACKUP), Action::Manage(Manage::Backup(BackupKind::Mods)));
     entry(ui, actions, t(k::mods::RESTORE_BACKUP), Action::Backups(BackupKind::Mods));
+    ui.separator();
+    let others: Vec<String> = session.instance.profile_names().unwrap_or_default();
+    let others: Vec<String> = others.into_iter().filter(|n| *n != session.profile.name).collect();
+    ui.add_enabled_ui(!others.is_empty(), |ui| {
+        ui.menu_button(t(k::mods::ORDER_LIKE_PROFILE), |ui| {
+            for name in others {
+                let response = ui.add(egui_glass::MenuItem::new(&name));
+                if response.on_hover_text(t(k::mods::ORDER_LIKE_PROFILE_HINT)).clicked() {
+                    actions.push(Action::Manage(Manage::OrderLike(name)));
+                    ui.close();
+                }
+            }
+        });
+    });
 }
 
 /// MO2's open folder menu: every directory the instance uses.
