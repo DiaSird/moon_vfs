@@ -78,7 +78,7 @@ pub(super) const ALL: &[Func] = &[
         note: "The plugin's other calls wait meanwhile (a `before_run` that asks holds the launch).",
         example: "local answer = ctx.ui.ask {\n  title = \"Rename\",\n  fields = { { id = \"prefix\", label = \"Prefix\", default = \"zz_\" } },\n}\nif answer then ctx.log.info(answer.prefix) end",
         params: &[shaped("form", "{ title: string?, fields: moon.Field[] }", "")],
-        returns: &[shaped("", "table<string, string|boolean|number>?", "")],
+        returns: &[shaped("", "table<string, any>?", "Each of the type its field kind gives.")],
         ..UI
     },
     Func {

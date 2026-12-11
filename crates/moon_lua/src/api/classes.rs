@@ -97,7 +97,11 @@ pub(super) const ALL: &[Class] = &[
             p("instance", "moon.Instance", ""),
             p("profile", "moon.Profile", ""),
             p("mods", "moon.Mods", "The mods of the open profile."),
-            p("settings", "table<string, string|boolean|number>", "The plugin's settings, by id."),
+            p(
+                "settings",
+                "table<string, any>",
+                "The plugin's settings, by id (each of the type its field kind gives).",
+            ),
             p("log", "moon.Log", "Lines for the log window."),
             p("ui", "moon.Ui", "Messages and dialogs."),
         ],

@@ -67,7 +67,7 @@
 ---@field instance moon.Instance
 ---@field profile moon.Profile
 ---@field mods moon.Mods The mods of the open profile.
----@field settings table<string, string|boolean|number> The plugin's settings, by id.
+---@field settings table<string, any> The plugin's settings, by id (each of the type its field kind gives).
 ---@field log moon.Log Lines for the log window.
 ---@field ui moon.Ui Messages and dialogs.
 
@@ -230,7 +230,7 @@ function Ui.notify(text) end
 ---if answer then ctx.log.info(answer.prefix) end
 ---```
 ---@param form { title: string?, fields: moon.Field[] }
----@return table<string, string|boolean|number>?
+---@return table<string, any>? Each of the type its field kind gives.
 function Ui.ask(form) end
 
 ---OK or Cancel; waits for the user. `true` for OK.
