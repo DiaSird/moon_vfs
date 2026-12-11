@@ -17,7 +17,8 @@ impl App {
             if ui.add(Button::new(t(k::plugins::OPEN_FOLDER)).small()).clicked() {
                 // Made here, on request: no folder appears in the home unasked.
                 let dir = self.plugins_dir();
-                match std::fs::create_dir_all(&dir) {
+                // With the editor definitions, so the folder opens ready for LuaLS.
+                match std::fs::create_dir_all(&dir).and_then(|()| moon_lua::api::write_types(&dir)) {
                     Ok(()) => self.actions.push(Action::Manage(Manage::OpenPath(dir))),
                     Err(e) => self.error(format!("{}: {e}", dir.display())),
                 }

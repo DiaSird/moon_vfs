@@ -1,4 +1,5 @@
 -- A Tools menu entry with settings: shows what a plugin sees of the open instance.
+---@type moon.Plugin
 return {
   id = "hello_tool",
   name = "Hello tool",

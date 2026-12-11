@@ -237,14 +237,17 @@ refresh), never to files behind its back.
 
 ### Editor support: LuaLS type definitions
 
-The `ctx` API is described once, in Rust (a table of modules, functions, parameters, return
-types and doc strings in `moon_lua`). From it, `cargo xtask lua-types` writes a
-[LuaLS](https://luals.github.io/) (sumneko) definition file, and moon_vfs writes the same
-file into the plugins folder when it is missing or older than the running version:
+The plugin API is described once, in Rust (`moon_lua::api`: classes, functions, parameters,
+return types and doc). From it, `cargo xtask lua-types` writes a
+[LuaLS](https://luals.github.io/) (sumneko) definition file into `examples/plugins/types`,
+and moon_vfs writes the same file into the plugins folder at start (when the folder exists)
+and when Settings › Plugins opens it. `.luarc.json` is written only when missing. Put
+`---@type moon.Plugin` above the `return` of `init.lua` to get completion in the table and
+typed `ctx` parameters:
 
 ```text
 plugins/
-  .luarc.json          { "workspace.library": ["types"], "runtime.version": "Lua 5.4" }
+  .luarc.json          Lua 5.4, `types` as library, io/os/debug/package disabled
   types/moon.lua       ---@meta definitions of ctx, the manifest and the settings
 ```
 

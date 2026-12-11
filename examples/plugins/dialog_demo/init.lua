@@ -1,4 +1,5 @@
 -- Tools menu › Dialog demo: the three dialogs a plugin can open, one after another.
+---@type moon.Plugin
 return {
   id = "dialog_demo",
   name = "Dialog demo",

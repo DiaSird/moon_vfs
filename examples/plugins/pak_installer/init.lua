@@ -1,5 +1,6 @@
 -- An installer: archives of loose .pak files get them under pak_mods/, the rest dropped
 -- when it is only documentation.
+---@type moon.Plugin
 return {
   id = "pak_installer",
   name = "Pak installer",

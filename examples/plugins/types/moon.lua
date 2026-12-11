@@ -1,0 +1,428 @@
+---@meta
+-- moon_vfs 0.1.0: written by moon_vfs, changes are overwritten.
+
+---What `init.lua` returns: the plugin's description and its functions.
+---
+---Annotate the table (`---@type moon.Plugin` above `return`) for completion inside it.
+---
+---# Example
+---```lua
+---return {
+---  id = "my_tool",
+---  name = "My tool",
+---  license = "MIT OR Apache-2.0",
+---  tool = { title = "Hello", run = function(ctx) ctx.ui.notify("hi") end },
+---}
+---```
+---@class moon.Plugin
+---@field id string? Unique; settings are stored under it. Default: the folder name.
+---@field name string? Shown in Settings › Plugins. Default: the id.
+---@field version string?
+---@field author string?
+---@field description string?
+---@field license string? An SPDX expression, as in Cargo.toml: `MIT OR Apache-2.0` is suggested.
+---@field games string[]? Game ids it is for (`skyrimse`, `mhrise`); absent or empty: every game.
+---@field settings moon.Field[]? Settings the user edits in Settings › Plugins; read as `ctx.settings`.
+---@field installer moon.Installer? Installs archives the built-in installer gets wrong.
+---@field tool moon.Tool? An entry in the Tools menu.
+---@field on moon.Events? Functions called on events.
+
+---A setting, or a field of `ctx.ui.ask`.
+---@class moon.Field
+---@field id string The key in `ctx.settings` or in the answer.
+---@field kind ("text"|"bool"|"number"|"choice")? Default: `text`.
+---@field label string? Default: the id.
+---@field default (string|boolean|number)? Default: empty, false, 0 (or `min`), the first choice.
+---@field min number? `number` only.
+---@field max number? `number` only.
+---@field choices string[]? `choice` only.
+
+---An installer: asked before the built-in ones, highest priority first.
+---
+---# Note
+---With a FOMOD installer in the archive only priorities above 100 are asked.
+---An installer that raises an error is skipped.
+---@class moon.Installer
+---@field priority integer? Higher is asked first. Default: 50; the built-in FOMOD installer is 100.
+---@field supported (fun(tree: moon.Tree, ctx: moon.Ctx): boolean)? Whether it takes the archive. Absent: every archive.
+---@field install fun(tree: moon.Tree, ctx: moon.Ctx): moon.Tree? Rearrange the tree and return it; `nil` cancels the install.
+
+---An entry in the Tools menu.
+---@class moon.Tool
+---@field title string? The menu entry. Default: the plugin id.
+---@field run fun(ctx: moon.Ctx) Called when the entry is clicked.
+
+---Functions called on events, for the plugins of the open game.
+---@class moon.Events
+---@field instance_opened (fun(ctx: moon.Ctx))? An instance was opened.
+---@field profile_changed (fun(ctx: moon.Ctx, old: string, new: string))? Another profile was opened.
+---@field installed (fun(ctx: moon.Ctx, name: string))? A mod was installed.
+---@field mod_toggled (fun(ctx: moon.Ctx, names: string[], enabled: boolean))? Mods were checked or unchecked.
+---@field before_run (fun(ctx: moon.Ctx, run: moon.Run): boolean?)? A program is about to start: change `run`; return `false` to cancel.
+---@field after_run (fun(ctx: moon.Ctx, run: moon.Run, exit_code: integer?))? A program ended.
+
+---What a call sees of moon_vfs, and what it may ask for. Valid for that call only.
+---@class moon.Ctx
+---@field game moon.Game
+---@field instance moon.Instance
+---@field profile moon.Profile
+---@field mods moon.Mods The mods of the open profile.
+---@field settings table<string, string|boolean|number> The plugin's settings, by id.
+---@field log moon.Log Lines for the log window.
+---@field ui moon.Ui Messages and dialogs.
+
+---The game of the open instance.
+---@class moon.Game
+---@field id string `skyrimse`, `mhrise`, …
+---@field name string
+---@field dir string The game folder.
+---@field data_dir string Where mods go (`Data` of Bethesda games; else the game folder).
+---@field documents_dir string Its folder in Documents (INIs); may be empty.
+---@field saves_dir string May be empty.
+
+---The open instance.
+---@class moon.Instance
+---@field name string
+---@field dir string
+---@field mods_dir string
+---@field downloads_dir string
+---@field overwrite_dir string
+
+---The open profile.
+---@class moon.Profile
+---@field name string
+---@field dir string
+---@field local_inis boolean The profile has its own INI files.
+---@field local_saves boolean The profile has its own saves.
+
+---A mod of the open profile.
+---@class moon.Mod
+---@field name string Folder name of the mod.
+---@field enabled boolean Checked in the open profile.
+---@field priority integer 0 is the lowest; higher wins a file conflict.
+---@field version string
+---@field nexus_id integer?
+---@field kind "regular"|"separator"|"foreign"
+
+---The mods of the open profile.
+---@class moon.Mods
+local Mods = {}
+
+---Every mod of the open profile, lowest priority first.
+---
+---# Note
+---A snapshot taken for this call: changes made by `set_enabled` show in the next call.
+---
+---# Example
+---```lua
+---for _, mod in ipairs(ctx.mods.list()) do
+---  if mod.enabled then ctx.log.info(mod.name) end
+---end
+---```
+---@return moon.Mod[]
+function Mods.list() end
+
+---The mod of that name (letter case ignored), or `nil`.
+---
+---# Example
+---```lua
+---local skyui = ctx.mods.get("SkyUI")
+---if skyui then ctx.log.info(skyui.version) end
+---```
+---@param name string Mod folder name.
+---@return moon.Mod?
+function Mods.get(name) end
+
+---Whether the mod of that name is checked; `false` when there is none.
+---
+---# Example
+---```lua
+---if not ctx.mods.enabled("SKSE") then ctx.ui.notify("SKSE is off") end
+---```
+---@param name string Mod folder name.
+---@return boolean
+function Mods.enabled(name) end
+
+---Check or uncheck mods; saved like a click in the mod list.
+---
+---# Errors
+---When a name is not a mod of the open profile (nothing changes then).
+---
+---# Note
+---Applied when the call ends.
+---
+---# Example
+---```lua
+---ctx.mods.set_enabled({ "SkyUI", "SKSE" }, true)
+---```
+---@param names string[] Mod folder names.
+---@param enabled boolean
+function Mods.set_enabled(names, enabled) end
+
+---The folder of the mod of that name (it may not exist).
+---
+---# Example
+---```lua
+---local dir = ctx.mods.path("SkyUI")
+---```
+---@param name string Mod folder name.
+---@return string
+function Mods.path(name) end
+
+---Lines for the log window, prefixed with the plugin id.
+---@class moon.Log
+local Log = {}
+
+---A line for the log window.
+---
+---# Example
+---```lua
+---ctx.log.info("done")
+---```
+---@param text string
+function Log.info(text) end
+
+---A warning for the log window.
+---
+---# Example
+---```lua
+---ctx.log.warn("odd")
+---```
+---@param text string
+function Log.warn(text) end
+
+---An error for the log window.
+---
+---# Example
+---```lua
+---ctx.log.error("failed")
+---```
+---@param text string
+function Log.error(text) end
+
+---Messages and dialogs.
+---@class moon.Ui
+local Ui = {}
+
+---A short message in the status bar.
+---
+---# Note
+---Shown when the call ends.
+---
+---# Example
+---```lua
+---ctx.ui.notify("3 mods renamed")
+---```
+---@param text string
+function Ui.notify(text) end
+
+---A form; waits for the user. Returns every field's value by id, or `nil` when cancelled.
+---
+---# Note
+---The plugin's other calls wait meanwhile (a `before_run` that asks holds the launch).
+---
+---# Example
+---```lua
+---local answer = ctx.ui.ask {
+---  title = "Rename",
+---  fields = { { id = "prefix", label = "Prefix", default = "zz_" } },
+---}
+---if answer then ctx.log.info(answer.prefix) end
+---```
+---@param form { title: string?, fields: moon.Field[] }
+---@return table<string, string|boolean|number>?
+function Ui.ask(form) end
+
+---OK or Cancel; waits for the user. `true` for OK.
+---
+---# Example
+---```lua
+---if ctx.ui.confirm { title = "Rename", text = "Rename 3 mods?" } then end
+---```
+---@param question string|{ title: string?, text: string }
+---@return boolean
+function Ui.confirm(question) end
+
+---One of the choices; waits for the user. The index (from 1) and the text, or `nil`.
+---
+---# Errors
+---When there are no choices.
+---
+---# Example
+---```lua
+---local i, name = ctx.ui.choose { text = "Which?", choices = { "a", "b" } }
+---```
+---@param question { title: string?, text: string?, choices: string[] }
+---@return integer?
+---@return string?
+function Ui.choose(question) end
+
+---A program about to start, or that ended.
+---@class moon.Run
+---@field program string Read only: what the user chose to run.
+---@field args string[]
+---@field env table<string, string> Variables added to the environment.
+---@field cwd string Empty: the program's folder.
+
+---An archive's files as paths (`/` between folders; letter case ignored). Moving them changes where they are installed; nothing on disk changes while the plugin runs.
+---@class moon.Tree
+local Tree = {}
+
+---Every file, sorted.
+---
+---# Example
+---```lua
+---for _, file in ipairs(tree:files()) do print(file:path()) end
+---```
+---@return moon.Entry[]
+function Tree:files() end
+
+---Every folder, then every file.
+---
+---# Example
+---```lua
+---for _, e in ipairs(tree:entries()) do if e:is_dir() then print(e:path()) end end
+---```
+---@return moon.Entry[]
+function Tree:entries() end
+
+---The file at that path, else the folder, else `nil`.
+---
+---# Errors
+---When a path leaves the mod (`..`, a drive, an absolute path).
+---
+---# Example
+---```lua
+---local natives = tree:find("natives")
+---```
+---@param path string
+---@return moon.Entry?
+function Tree:find(path) end
+
+---The files whose path matches: `*` and `?` inside a folder, `**` across folders (`**/` also matches no folder).
+---
+---# Example
+---```lua
+---for _, pak in ipairs(tree:glob("**/*.pak")) do pak:move_to("paks/" .. pak:name()) end
+---```
+---@param pattern string
+---@return moon.Entry[]
+function Tree:glob(pattern) end
+
+---Move a folder's content up into its parent (drop a wrapper folder).
+---
+---# Errors
+---When a path leaves the mod (`..`, a drive, an absolute path).
+---
+---# Example
+---```lua
+---tree:merge("MyMod v1.2")
+---```
+---@param dir string
+function Tree:merge(dir) end
+
+---Move a file, or a folder and all in it.
+---
+---# Errors
+---When nothing is at `from`, or a path leaves the mod (`..`, a drive, an absolute path).
+---
+---# Example
+---```lua
+---tree:move("readme.txt", "docs/readme.txt")
+---```
+---@param from string
+---@param to string
+function Tree:move(from, to) end
+
+---Leave a file, or a folder and all in it, out of the install. Nothing there: nothing happens.
+---
+---# Errors
+---When a path leaves the mod (`..`, a drive, an absolute path).
+---
+---# Example
+---```lua
+---tree:remove("screenshots")
+---```
+---@param path string
+function Tree:remove(path) end
+
+---A file or a folder of a [moon.Tree].
+---@class moon.Entry
+local Entry = {}
+
+---The last part of the path.
+---
+---# Example
+---```lua
+---local n = entry:name()
+---```
+---@return string
+function Entry:name() end
+
+---The whole path, with `/`.
+---
+---# Example
+---```lua
+---local p = entry:path()
+---```
+---@return string
+function Entry:path() end
+
+---Whether it is a folder.
+---
+---# Example
+---```lua
+---local d = entry:is_dir()
+---```
+---@return boolean
+function Entry:is_dir() end
+
+---The folder it is in; `nil` at the top.
+---
+---# Example
+---```lua
+---local up = entry:parent()
+---```
+---@return moon.Entry?
+function Entry:parent() end
+
+---The folders, then the files, right inside this folder.
+---
+---# Example
+---```lua
+---for _, c in ipairs(entry:children()) do print(c:name()) end
+---```
+---@return moon.Entry[]
+function Entry:children() end
+
+---Move it (a folder: with all in it) to a new path.
+---
+---# Errors
+---When a path leaves the mod (`..`, a drive, an absolute path).
+---
+---# Example
+---```lua
+---entry:move_to("pak_mods/" .. entry:name())
+---```
+---@param path string
+function Entry:move_to(path) end
+
+---Rename it in its folder.
+---
+---# Errors
+---When the name has a `/` (use `move_to`).
+---
+---# Example
+---```lua
+---entry:rename("natives")
+---```
+---@param name string
+function Entry:rename(name) end
+
+---Leave it (a folder: with all in it) out of the install.
+---
+---# Example
+---```lua
+---entry:remove()
+---```
+function Entry:remove() end

@@ -6,6 +6,7 @@
 //!   commits get.
 //! - `release <version>`: set the workspace version, test, commit, tag `<version>`, then `dist`.
 //!   Nothing is pushed: the commands to publish are printed.
+//! - `lua-types`: write the LuaLS definitions of the plugin API into `examples/plugins`.
 
 mod dist;
 mod release;
@@ -28,13 +29,18 @@ Tasks:
                              development build (profile release-no-lto, `-dev` in the name).
                              The usvfs files come from the pinned vfs release, or from <dir>.
   release <version>          Set the workspace version (e.g. 0.1.0), run the tests, commit,
-                             tag <version>, then run dist. Nothing is pushed.";
+                             tag <version>, then run dist. Nothing is pushed.
+  lua-types                  Write the plugin API's LuaLS definitions into examples/plugins.";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["dist", rest @ ..] => dist::Options::parse(rest).and_then(|o| dist::run(&o)),
         ["release", version] => release::run(version),
+        ["lua-types"] => {
+            let dir = root().join("examples/plugins");
+            moon_lua::api::write_types(&dir).map_err(|e| format!("{}: {e}", dir.display()))
+        }
         ["help" | "-h" | "--help"] | [] => {
             println!("{HELP}");
             Ok(())

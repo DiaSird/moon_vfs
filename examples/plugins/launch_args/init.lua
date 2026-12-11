@@ -1,4 +1,5 @@
 -- Adds arguments to every launch, and reports how the program ended.
+---@type moon.Plugin
 return {
   id = "launch_args",
   name = "Launch arguments",

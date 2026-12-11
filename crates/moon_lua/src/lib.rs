@@ -5,6 +5,7 @@
 //! [`Snapshot`] of the open instance and gets [`Message`]s back through the callback given
 //! at start. What a plugin asks for comes back as [`Effect`]s the GUI applies itself.
 
+pub mod api;
 mod ctx;
 mod dialog;
 mod host;
