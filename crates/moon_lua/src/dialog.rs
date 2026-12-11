@@ -9,6 +9,7 @@ use mlua::{Lua, Table, Value as LuaValue};
 
 use crate::{
     Message,
+    api::bind,
     manifest::{self, Field, Values},
     sandbox,
 };
@@ -88,46 +89,34 @@ fn text(t: &Table, key: &str) -> mlua::Result<String> {
 
 /// Add `ask`, `confirm` and `choose` to `ctx.ui`.
 pub(crate) fn add(lua: &Lua, ui: &Table) -> mlua::Result<()> {
-    ui.set(
-        "ask",
-        lua.create_function(|lua, t: Table| {
-            let fields = manifest::fields(t.get("fields")?)?;
-            let defaults: Values = fields.iter().map(|f| (f.id.clone(), f.default.clone())).collect();
-            match ask(lua, text(&t, "title")?, AskKind::Fields(fields)) {
-                Some(Answer::Values(mut values)) => {
-                    let out = lua.create_table()?;
-                    // A field the GUI left out keeps its default: the plugin always gets every id.
-                    for (id, default) in defaults {
-                        let value = values.remove(&id).unwrap_or(default);
-                        out.set(id, value.to_lua(lua)?)?;
-                    }
-                    Ok(LuaValue::Table(out))
-                }
-                _ => Ok(LuaValue::Nil),
-            }
-        })?,
-    )?;
-    ui.set(
-        "confirm",
-        lua.create_function(|lua, arg: LuaValue| {
-            let (title, text) = title_and_text(&arg)?;
-            Ok(matches!(ask(lua, title, AskKind::Confirm(text)), Some(Answer::Yes)))
-        })?,
-    )?;
-    ui.set(
-        "choose",
-        lua.create_function(|lua, t: Table| {
-            let choices: Vec<String> = t.get::<Option<Vec<String>>>("choices")?.unwrap_or_default();
-            if choices.is_empty() {
-                return Err(mlua::Error::runtime("choose: no choices"));
-            }
-            let kind = AskKind::Choose { text: text(&t, "text")?, choices: choices.clone() };
-            match ask(lua, text(&t, "title")?, kind) {
-                // Lua counts from 1; the text comes along so the plugin need not look it up.
-                Some(Answer::Choice(i)) if i < choices.len() => Ok((Some(i + 1), Some(choices[i].clone()))),
-                _ => Ok((None, None)),
-            }
-        })?,
-    )?;
-    Ok(())
+    bind::function(lua, ui, "moon.Ui", "ask", |lua, t: Table| {
+        let fields = manifest::fields(t.get("fields")?)?;
+        let defaults: Values = fields.iter().map(|f| (f.id.clone(), f.default.clone())).collect();
+        let Some(Answer::Values(mut values)) = ask(lua, text(&t, "title")?, AskKind::Fields(fields)) else {
+            return Ok(None);
+        };
+        let out = lua.create_table()?;
+        // A field the GUI left out keeps its default: the plugin always gets every id.
+        for (id, default) in defaults {
+            let value = values.remove(&id).unwrap_or(default);
+            out.set(id, value.to_lua(lua)?)?;
+        }
+        Ok(Some(out))
+    })?;
+    bind::function(lua, ui, "moon.Ui", "confirm", |lua, arg: LuaValue| {
+        let (title, text) = title_and_text(&arg)?;
+        Ok(matches!(ask(lua, title, AskKind::Confirm(text)), Some(Answer::Yes)))
+    })?;
+    bind::function(lua, ui, "moon.Ui", "choose", |lua, t: Table| {
+        let choices: Vec<String> = t.get::<Option<Vec<String>>>("choices")?.unwrap_or_default();
+        if choices.is_empty() {
+            return Err(mlua::Error::runtime("choose: no choices"));
+        }
+        let kind = AskKind::Choose { text: text(&t, "text")?, choices: choices.clone() };
+        match ask(lua, text(&t, "title")?, kind) {
+            // Lua counts from 1; the text comes along so the plugin need not look it up.
+            Some(Answer::Choice(i)) if i < choices.len() => Ok((Some(i + 1), Some(choices[i].clone()))),
+            _ => Ok((None, None)),
+        }
+    })
 }

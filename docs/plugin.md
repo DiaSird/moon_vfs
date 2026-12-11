@@ -237,10 +237,15 @@ refresh), never to files behind its back.
 
 ### Editor support: LuaLS type definitions
 
-The plugin API is described once, in Rust (`moon_lua::api`: classes, functions, parameters,
-return types and doc). From it, `cargo xtask lua-types` writes a
-[LuaLS](https://luals.github.io/) (sumneko) definition file into `examples/plugins/types`,
-and moon_vfs writes the same file into the plugins folder at start (when the folder exists)
+The definitions are generated, not written. Every binding is registered through
+`moon_lua::api::bind` (`function`, `method`), which takes the Lua types of the arguments and
+return values from the Rust signature (`Vec<String>` is `string[]`, `Option<T>` is `T?`). By
+hand there is only prose, in `moon_lua::api` (`funcs.rs`: summary, sections, argument names;
+`classes.rs`: classes and fields); a written type is allowed only where the binding takes or
+gives a bare table. Tests fail when a binding has no prose or prose no binding, when a class
+does not match the table `ctx` really holds, or when an example does not parse.
+`cargo xtask lua-types` writes the [LuaLS](https://luals.github.io/) (sumneko) definition
+file into `examples/plugins/types`, and moon_vfs writes the same file into the plugins folder at start (when the folder exists)
 and when Settings › Plugins opens it. `.luarc.json` is written only when missing. Put
 `---@type moon.Plugin` above the `return` of `init.lua` to get completion in the table and
 typed `ctx` parameters:
@@ -295,12 +300,9 @@ function Mods.list() end
 function Mods.set_enabled(names, enabled) end
 ````
 
-The Rust table holds the same sections as fields (`summary`, `errors`, `note`, `example`),
-so a test can also require an `# Example` for every function, and run it (see Testing).
-
 Opening the plugins folder in VS Code (or any editor with LuaLS) then completes `ctx.` and
-checks types. Since the bindings and the definitions come from the same table, they cannot
-drift; a test fails when a binding has no entry.
+checks types. In this repository `.vscode/settings.json` points LuaLS at
+`examples/plugins/types` (LuaLS reads `.luarc.json` only at the workspace root).
 
 ### Translations
 

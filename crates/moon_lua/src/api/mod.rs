@@ -1,14 +1,17 @@
-//! The plugin API described once: classes, fields and functions with rustdoc-style doc
-//! (summary, `# Errors`, `# Note`, `# Example`). From it come the LuaLS (sumneko) definition
-//! file plugin authors get completion and hover from, and tests that keep the description and
-//! the bindings in step.
+//! The plugin API described once. The functions are what the bindings register (see
+//! [`bind`]): their names and Lua types come from the Rust code. The prose (summary, `# Errors`,
+//! `# Note`, `# Example`) and the argument names are written in `funcs.rs`, the classes in
+//! `classes.rs`. From both comes the LuaLS (sumneko) definition file.
 
+pub(crate) mod bind;
 mod classes;
 mod funcs;
 
 use std::{fmt::Write as _, path::Path};
 
-/// A field of a class: `---@field name type doc`.
+/// A field of a class, an argument or a return value. For a function, `ty` is empty (the
+/// type comes from the binding) except where the binding takes or gives a bare table or any
+/// value: there it says what shape.
 #[derive(Debug, Clone, Copy)]
 pub struct Prop {
     pub name: &'static str,
@@ -25,38 +28,25 @@ pub struct Class {
     pub fields: &'static [Prop],
 }
 
-/// A function of a class. `binding`: where it lives at run time, for the binding test
-/// (`ctx.mods`, `tree`, `entry`).
+/// The prose of a function the bindings register as `class`.`name`.
 #[derive(Debug, Clone, Copy)]
 pub struct Func {
     pub class: &'static str,
-    pub binding: &'static str,
     pub name: &'static str,
-    /// Called with `:` (a userdata method).
-    pub method: bool,
     pub summary: &'static str,
     pub errors: &'static str,
     pub note: &'static str,
     /// Lua code, without the fence.
     pub example: &'static str,
+    /// One per argument, in order.
     pub params: &'static [Prop],
-    /// `(type, doc)` of each return value.
-    pub returns: &'static [(&'static str, &'static str)],
+    /// One per return value, in order (the names are not used); may be left empty.
+    pub returns: &'static [Prop],
 }
 
 impl Func {
-    const EMPTY: Self = Self {
-        class: "",
-        binding: "",
-        name: "",
-        method: false,
-        summary: "",
-        errors: "",
-        note: "",
-        example: "",
-        params: &[],
-        returns: &[],
-    };
+    const EMPTY: Self =
+        Self { class: "", name: "", summary: "", errors: "", note: "", example: "", params: &[], returns: &[] };
 }
 
 /// Every class, in the order the file lists them.
@@ -98,6 +88,7 @@ fn section(out: &mut String, title: &str, body: &str, code: bool) {
 
 /// The LuaLS definition file (`types/moon.lua`).
 pub fn luals() -> String {
+    let records = bind::record();
     let mut out = format!("---@meta\n{}\n", stamp());
     for class in classes() {
         out.push('\n');
@@ -106,26 +97,34 @@ pub fn luals() -> String {
         for f in class.fields {
             let _ = writeln!(out, "{}", format!("---@field {} {} {}", f.name, f.ty, f.doc).trim_end());
         }
-        let own: Vec<&Func> = funcs().iter().filter(|f| f.class == class.name).collect();
+        let own: Vec<(&Func, &bind::Record)> = funcs()
+            .iter()
+            .filter(|f| f.class == class.name)
+            .filter_map(|f| Some((f, records.iter().find(|r| r.class == f.class && r.name == f.name)?)))
+            .collect();
         if own.is_empty() {
             continue;
         }
         let table = class.name.rsplit('.').next().unwrap_or(class.name);
         let _ = writeln!(out, "local {table} = {{}}");
-        for f in own {
+        for (f, r) in own {
             out.push('\n');
             doc(&mut out, f.summary);
             section(&mut out, "Errors", f.errors, false);
             section(&mut out, "Note", f.note, false);
             section(&mut out, "Example", f.example, true);
-            for p in f.params {
-                let _ = writeln!(out, "{}", format!("---@param {} {} {}", p.name, p.ty, p.doc).trim_end());
+            for (i, ty) in r.params.iter().enumerate() {
+                let p = f.params.get(i).copied().unwrap_or(Prop { name: "arg", ty: "", doc: "" });
+                let ty = if p.ty.is_empty() { ty.as_str() } else { p.ty };
+                let _ = writeln!(out, "{}", format!("---@param {} {ty} {}", p.name, p.doc).trim_end());
             }
-            for (ty, d) in f.returns {
-                let _ = writeln!(out, "{}", format!("---@return {ty} {d}").trim_end());
+            for (i, ty) in r.returns.iter().enumerate() {
+                let p = f.returns.get(i).copied().unwrap_or(Prop { name: "", ty: "", doc: "" });
+                let ty = if p.ty.is_empty() { ty.as_str() } else { p.ty };
+                let _ = writeln!(out, "{}", format!("---@return {ty} {}", p.doc).trim_end());
             }
-            let names: Vec<&str> = f.params.iter().map(|p| p.name.trim_end_matches('?')).collect();
-            let sep = if f.method { ':' } else { '.' };
+            let names: Vec<&str> = f.params.iter().map(|p| p.name).collect();
+            let sep = if r.method { ':' } else { '.' };
             let _ = writeln!(out, "function {table}{sep}{}({}) end", f.name, names.join(", "));
         }
     }

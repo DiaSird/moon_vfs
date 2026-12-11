@@ -6,6 +6,8 @@ use std::{cell::RefCell, rc::Rc};
 
 use mlua::{Lua, MetaMethod, UserData, UserDataMethods, Value};
 
+use crate::api::bind::{self, LuaTy};
+
 /// One archive file: where it is in the archive, and where it goes (`None`: dropped).
 #[derive(Debug, Clone)]
 struct File {
@@ -137,35 +139,48 @@ fn glob(pattern: &str, path: &str) -> bool {
     at(&chars(pattern), &chars(path))
 }
 
+impl LuaTy for Tree {
+    fn ty() -> String {
+        "moon.Tree".to_owned()
+    }
+}
+
+impl LuaTy for Entry {
+    fn ty() -> String {
+        "moon.Entry".to_owned()
+    }
+}
+
 impl UserData for Tree {
     fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
-        methods.add_method("files", |_, this, ()| {
+        const CLASS: &str = "moon.Tree";
+        bind::method(methods, CLASS, "files", |_, this, ()| {
             Ok(this.current().into_iter().map(|p| this.entry(p, false)).collect::<Vec<_>>())
         });
-        methods.add_method("entries", |_, this, ()| {
+        bind::method(methods, CLASS, "entries", |_, this, ()| {
             let dirs = this.dirs().into_iter().map(|p| this.entry(p, true));
             Ok(dirs.chain(this.current().into_iter().map(|p| this.entry(p, false))).collect::<Vec<_>>())
         });
-        methods.add_method("find", |_, this, path: String| Ok(this.find(&clean(&path)?)));
-        methods.add_method("glob", |_, this, pattern: String| {
+        bind::method(methods, CLASS, "find", |_, this, path: String| Ok(this.find(&clean(&path)?)));
+        bind::method(methods, CLASS, "glob", |_, this, pattern: String| {
             let pattern = pattern.replace('\\', "/");
             let found = this.current().into_iter().filter(|p| glob(&pattern, p));
             Ok(found.map(|p| this.entry(p, false)).collect::<Vec<_>>())
         });
         // Move a folder's content up into its parent folder (a wrapper folder).
-        methods.add_method("merge", |_, this, dir: String| {
+        bind::method(methods, CLASS, "merge", |_, this, dir: String| {
             let dir = clean(&dir)?;
             let parent = dir.rsplit_once('/').map_or("", |(p, _)| p);
             this.rename_path(&dir, parent, true);
             Ok(())
         });
-        methods.add_method("move", |_, this, (from, to): (String, String)| {
+        bind::method(methods, CLASS, "move", |_, this, (from, to): (String, String)| {
             let (from, to) = (clean(&from)?, clean(&to)?);
             let entry = this.find(&from).ok_or_else(|| mlua::Error::runtime(format!("no `{from}` in the archive")))?;
             this.rename_path(&entry.path, &to, entry.dir);
             Ok(())
         });
-        methods.add_method("remove", |_, this, path: String| {
+        bind::method(methods, CLASS, "remove", |_, this, path: String| {
             let path = clean(&path)?;
             if let Some(entry) = this.find(&path) {
                 this.remove_path(&entry.path, entry.dir);
@@ -177,26 +192,29 @@ impl UserData for Tree {
 
 impl UserData for Entry {
     fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
-        methods.add_method("name", |_, this, ()| Ok(this.path.rsplit('/').next().unwrap_or_default().to_owned()));
-        methods.add_method("path", |_, this, ()| Ok(this.path.clone()));
-        methods.add_method("is_dir", |_, this, ()| Ok(this.dir));
-        methods.add_method("parent", |_, this, ()| {
+        const CLASS: &str = "moon.Entry";
+        bind::method(methods, CLASS, "name", |_, this, ()| {
+            Ok(this.path.rsplit('/').next().unwrap_or_default().to_owned())
+        });
+        bind::method(methods, CLASS, "path", |_, this, ()| Ok(this.path.clone()));
+        bind::method(methods, CLASS, "is_dir", |_, this, ()| Ok(this.dir));
+        bind::method(methods, CLASS, "parent", |_, this, ()| {
             Ok(this.path.rsplit_once('/').map(|(p, _)| this.tree.entry(p.to_owned(), true)))
         });
         // The files and folders right inside this folder.
-        methods.add_method("children", |_, this, ()| {
+        bind::method(methods, CLASS, "children", |_, this, ()| {
             let direct = |p: &String| under(p, &this.path) && !p[this.path.len() + 1..].contains('/');
             let dirs = this.tree.dirs().into_iter().filter(direct).map(|p| this.tree.entry(p, true));
             let files = this.tree.current().into_iter().filter(direct).map(|p| this.tree.entry(p, false));
             Ok(dirs.chain(files).collect::<Vec<_>>())
         });
-        methods.add_method_mut("move_to", |_, this, to: String| {
+        bind::method_mut(methods, CLASS, "move_to", |_, this, to: String| {
             let to = clean(&to)?;
             this.tree.rename_path(&this.path, &to, this.dir);
             this.path = to;
             Ok(())
         });
-        methods.add_method_mut("rename", |_, this, name: String| {
+        bind::method_mut(methods, CLASS, "rename", |_, this, name: String| {
             if name.contains(['/', '\\']) {
                 return Err(mlua::Error::runtime("a name has no `/`: use move_to"));
             }
@@ -205,7 +223,7 @@ impl UserData for Entry {
             this.path = to;
             Ok(())
         });
-        methods.add_method("remove", |_, this, ()| {
+        bind::method(methods, CLASS, "remove", |_, this, ()| {
             this.tree.remove_path(&this.path, this.dir);
             Ok(())
         });

@@ -4,9 +4,10 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use mlua::{Lua, Table, Value as LuaValue};
+use mlua::{Lua, Table};
 
 use crate::{
+    api::bind::{self, MOD, Typed},
     manifest::Values,
     snapshot::{Mod, Run, Snapshot},
 };
@@ -87,19 +88,17 @@ pub(crate) fn build(lua: &Lua, snap: &Snapshot, settings: &Values) -> mlua::Resu
 
     let log = lua.create_table()?;
     for (name, level) in [("info", Level::Info), ("warn", Level::Warn), ("error", Level::Error)] {
-        let f = lua.create_function(move |lua, text: String| {
+        bind::function(lua, &log, "moon.Log", name, move |lua, text: String| {
             push(lua, Effect::Log(level, text));
             Ok(())
         })?;
-        log.set(name, f)?;
     }
     ctx.set("log", log)?;
     let ui = lua.create_table()?;
-    let notify = lua.create_function(|lua, text: String| {
+    bind::function(lua, &ui, "moon.Ui", "notify", |lua, text: String| {
         push(lua, Effect::Notify(text));
         Ok(())
     })?;
-    ui.set("notify", notify)?;
     crate::dialog::add(lua, &ui)?;
     ctx.set("ui", ui)?;
     Ok(ctx)
@@ -121,44 +120,29 @@ fn mods(lua: &Lua, list: &Rc<Vec<Mod>>, mods_dir: String) -> mlua::Result<Table>
     let t = lua.create_table()?;
     let find = |list: &[Mod], name: &str| list.iter().position(|m| m.name.eq_ignore_ascii_case(name));
     let l = Rc::clone(list);
-    t.set(
-        "list",
-        lua.create_function(move |lua, ()| {
-            let out = lua.create_table()?;
-            for (i, m) in l.iter().enumerate() {
-                out.raw_set(i + 1, mod_table(lua, m)?)?;
-            }
-            Ok(out)
-        })?,
-    )?;
+    bind::function(lua, &t, "moon.Mods", "list", move |lua, ()| {
+        l.iter().map(|m| Ok(Typed::<MOD>(mod_table(lua, m)?))).collect::<mlua::Result<Vec<_>>>()
+    })?;
     let l = Rc::clone(list);
-    t.set(
-        "get",
-        lua.create_function(move |lua, name: String| match find(&l, &name) {
-            Some(i) => Ok(LuaValue::Table(mod_table(lua, &l[i])?)),
-            None => Ok(LuaValue::Nil),
-        })?,
-    )?;
+    bind::function(lua, &t, "moon.Mods", "get", move |lua, name: String| {
+        find(&l, &name).map(|i| Ok(Typed::<MOD>(mod_table(lua, &l[i])?))).transpose()
+    })?;
     let l = Rc::clone(list);
-    t.set("enabled", lua.create_function(move |_, name: String| Ok(find(&l, &name).is_some_and(|i| l[i].enabled)))?)?;
+    bind::function(lua, &t, "moon.Mods", "enabled", move |_, name: String| {
+        Ok(find(&l, &name).is_some_and(|i| l[i].enabled))
+    })?;
     let l = Rc::clone(list);
-    t.set(
-        "set_enabled",
-        lua.create_function(move |lua, (names, on): (Vec<String>, bool)| {
-            if let Some(missing) = names.iter().find(|n| find(&l, n).is_none()) {
-                return Err(mlua::Error::runtime(format!("set_enabled: no mod `{missing}` in the profile")));
-            }
-            push(lua, Effect::SetEnabled(names, on));
-            Ok(())
-        })?,
-    )?;
-    t.set(
-        "path",
-        lua.create_function(move |_, name: String| {
-            let sep = if mods_dir.contains('\\') { '\\' } else { '/' };
-            Ok(format!("{mods_dir}{sep}{name}"))
-        })?,
-    )?;
+    bind::function(lua, &t, "moon.Mods", "set_enabled", move |lua, (names, on): (Vec<String>, bool)| {
+        if let Some(missing) = names.iter().find(|n| find(&l, n).is_none()) {
+            return Err(mlua::Error::runtime(format!("set_enabled: no mod `{missing}` in the profile")));
+        }
+        push(lua, Effect::SetEnabled(names, on));
+        Ok(())
+    })?;
+    bind::function(lua, &t, "moon.Mods", "path", move |_, name: String| {
+        let sep = if mods_dir.contains('\\') { '\\' } else { '/' };
+        Ok(format!("{mods_dir}{sep}{name}"))
+    })?;
     Ok(t)
 }
 

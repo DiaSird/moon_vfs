@@ -216,7 +216,7 @@ local Ui = {}
 ---@param text string
 function Ui.notify(text) end
 
----A form; waits for the user. Returns every field's value by id, or `nil` when cancelled.
+---A form; waits for the user. Every field's value by id, or `nil` when cancelled.
 ---
 ---# Note
 ---The plugin's other calls wait meanwhile (a `before_run` that asks holds the launch).

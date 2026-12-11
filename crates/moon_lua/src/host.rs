@@ -33,7 +33,7 @@ pub enum Event {
 }
 
 impl Event {
-    const fn name(&self) -> &'static str {
+    pub(crate) const fn name(&self) -> &'static str {
         match self {
             Self::InstanceOpened => "instance_opened",
             Self::ProfileChanged { .. } => "profile_changed",

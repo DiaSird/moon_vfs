@@ -6,6 +6,17 @@
     "source.fixAll.sortJSON": "never"
   },
   "editor.formatOnSave": true,
+  "Lua.runtime.builtin": {
+    "debug": "disable",
+    "ffi": "disable",
+    "io": "disable",
+    "os": "disable",
+    "package": "disable"
+  },
+  "Lua.runtime.version": "Lua 5.4",
+  "Lua.workspace.checkThirdParty": false,
+  "Lua.workspace.ignoreDir": [".vscode", "target"],
+  "Lua.workspace.library": ["examples/plugins/types"],
   "files.watcherExclude": {
     "**/.git/objects/**": true,
     "**/target/**": true
