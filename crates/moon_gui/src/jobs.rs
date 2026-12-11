@@ -4,7 +4,13 @@
 //! drains with [`Jobs::poll`]. The UI keeps drawing (and animating) meanwhile; the egui context
 //! is woken when a result arrives, so an idle window does not spin.
 
-use std::path::PathBuf;
+use std::{
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+};
 
 use crossbeam_channel::{Receiver, Sender};
 use moon_core::{Instance, Session};
@@ -156,12 +162,14 @@ pub(crate) struct Jobs {
     rx: Receiver<Done>,
     ctx: egui::Context,
     running: usize,
+    /// Bytes extracted and to extract by the running installs, together.
+    extracting: Arc<[AtomicU64; 2]>,
 }
 
 impl Jobs {
     pub(crate) fn new(ctx: egui::Context) -> Self {
         let (tx, rx) = crossbeam_channel::unbounded();
-        Self { tx, rx, ctx, running: 0 }
+        Self { tx, rx, ctx, running: 0, extracting: Arc::default() }
     }
 
     pub(crate) const fn is_busy(&self) -> bool {
@@ -173,7 +181,16 @@ impl Jobs {
         let done: Vec<Done> = self.rx.try_iter().collect();
         let counted = done.iter().filter(|d| !d.is_quiet()).count();
         self.running -= counted.min(self.running);
+        if self.running == 0 {
+            self.extracting.iter().for_each(|n| n.store(0, Ordering::Relaxed));
+        }
         done
+    }
+
+    /// How far the running installs' extraction is, 0..=100; `None` when none extracts.
+    pub(crate) fn extract_percent(&self) -> Option<u64> {
+        let [done, total] = [0, 1].map(|i| self.extracting[i].load(Ordering::Relaxed));
+        (total > 0 && done < total).then(|| done * 100 / total)
     }
 
     fn spawn(&mut self, name: &str, work: impl FnOnce() -> Done + Send + 'static) {
@@ -204,9 +221,19 @@ impl Jobs {
         guess: moon_core::install::Guess,
         on: moon_core::install::OnExisting,
     ) {
+        let extracting = Arc::clone(&self.extracting);
         self.spawn("install", move || {
             let fail = |e: moon_core::Error| format!("{}: {e}", archive.display());
-            match moon_core::install::extract(&archive, &mods_dir) {
+            // This install's share of the shared counters: its total once, then each step.
+            let (seen, counted) = (AtomicU64::new(0), std::sync::atomic::AtomicBool::new(false));
+            let progress = |done: u64, total: u64| {
+                if !counted.swap(true, Ordering::Relaxed) {
+                    extracting[1].fetch_add(total, Ordering::Relaxed);
+                }
+                let before = seen.swap(done, Ordering::Relaxed);
+                extracting[0].fetch_add(done.saturating_sub(before), Ordering::Relaxed);
+            };
+            match moon_core::install::extract_with(&archive, &mods_dir, &progress) {
                 Err(e) => Done::Installed(Err(fail(e))),
                 Ok(extracted) if extracted.fomod.is_some() => {
                     Done::Fomod(Box::new(FomodReady { extracted, guess, on }))

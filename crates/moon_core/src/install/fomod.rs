@@ -16,8 +16,13 @@ pub struct Fomod {
 
 impl Fomod {
     /// A path the installer names (an image), found without case as on Windows.
+    /// `None` for a file that is not there, and for an empty path (`<image path=""/>`, which
+    /// some installers write for "no picture").
     pub fn file(&self, rel: &str) -> Option<PathBuf> {
-        rel.split('/').filter(|p| !p.is_empty()).try_fold(self.root.clone(), |dir, part| child(&dir, part))
+        rel.split(['/', '\\'])
+            .filter(|p| !p.is_empty())
+            .try_fold(self.root.clone(), |dir, part| child(&dir, part))
+            .filter(|path| path.is_file())
     }
 }
 

@@ -6,12 +6,16 @@
 //!   per worker); a large texture pack is bound by the disk, not by one core. 7z archives are
 //!   usually solid (one stream), which must be read in order.
 
+mod progress;
+
 use std::{
     fs::File,
     io,
     path::{Component, Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
 };
 
+pub use progress::Progress;
 use rayon::prelude::*;
 
 // unrar's C++ code calls the registry and crypto APIs of advapi32, which `unrar_sys` does not
@@ -65,24 +69,46 @@ pub fn is_archive(path: &Path) -> bool {
 /// # Errors
 /// Fails on an unknown archive type, a broken archive, or a write error.
 pub fn extract(archive: &Path, dest: &Path) -> Result<()> {
+    extract_with(archive, dest, &|_, _| {})
+}
+
+/// [`extract`], telling `progress` how far it is.
+///
+/// # Errors
+/// As [`extract`].
+pub fn extract_with(archive: &Path, dest: &Path, progress: Progress<'_>) -> Result<()> {
     std::fs::create_dir_all(dest).map_err(|source| Error::Io { path: dest.to_path_buf(), source })?;
     match Kind::of(archive).ok_or_else(|| Error::Unsupported(archive.to_path_buf()))? {
-        Kind::Zip => zip(archive, dest),
-        Kind::SevenZip => sevenz_rust2::decompress_file(archive, dest).map_err(|e| failed(archive, e)),
-        Kind::Rar => rar(archive, dest),
+        Kind::Zip => zip(archive, dest, progress),
+        Kind::SevenZip => sevenz(archive, dest, progress),
+        Kind::Rar => rar(archive, dest, progress),
     }
+}
+
+/// 7z archives are mostly solid: progress is how far into the archive the reading is.
+fn sevenz(archive: &Path, dest: &Path, progress: Progress<'_>) -> Result<()> {
+    let file = File::open(archive).map_err(|source| Error::Io { path: archive.to_path_buf(), source })?;
+    let total = file.metadata().map_or(0, |m| m.len());
+    let reader = progress::Counting::new(io::BufReader::new(file), total, progress);
+    sevenz_rust2::decompress_with_extract_fn(reader, dest, sevenz_rust2::default_entry_extract_fn)
+        .map_err(|e| failed(archive, e))
 }
 
 fn failed(path: &Path, e: impl std::fmt::Display) -> Error {
     Error::Archive { path: path.to_path_buf(), message: e.to_string() }
 }
 
-fn zip(archive: &Path, dest: &Path) -> Result<()> {
+fn zip(archive: &Path, dest: &Path, progress: Progress<'_>) -> Result<()> {
     let open = || -> Result<zip::ZipArchive<File>> {
         let file = File::open(archive).map_err(|source| Error::Io { path: archive.to_path_buf(), source })?;
         zip::ZipArchive::new(file).map_err(|e| failed(archive, e))
     };
-    let count = open()?.len();
+    let (count, total) = {
+        let mut zip = open()?;
+        let total = (0..zip.len()).filter_map(|i| zip.by_index_raw(i).ok().map(|e| e.size())).sum::<u64>();
+        (zip.len(), total)
+    };
+    let done = AtomicU64::new(0);
     let threads = rayon::current_num_threads().max(1);
     let chunk = count.div_ceil(threads).max(1);
     // Each worker opens its own handle: a `ZipArchive` reads through one cursor.
@@ -101,18 +127,31 @@ fn zip(archive: &Path, dest: &Path) -> Result<()> {
                 std::fs::create_dir_all(parent).map_err(|source| Error::Io { path: parent.to_path_buf(), source })?;
             }
             let mut file = File::create(&out).map_err(|source| Error::Io { path: out.clone(), source })?;
-            io::copy(&mut entry, &mut file).map_err(|source| Error::Io { path: out.clone(), source })?;
+            let n = io::copy(&mut entry, &mut file).map_err(|source| Error::Io { path: out.clone(), source })?;
+            progress(done.fetch_add(n, Ordering::Relaxed) + n, total);
         }
         Ok(())
     })
 }
 
-fn rar(archive: &Path, dest: &Path) -> Result<()> {
+fn rar(archive: &Path, dest: &Path, progress: Progress<'_>) -> Result<()> {
+    // A listing pass first for the total: it reads only the headers.
+    let total: u64 = unrar::Archive::new(archive)
+        .open_for_listing()
+        .map_err(|e| failed(archive, e))?
+        .filter_map(std::result::Result::ok)
+        .map(|e| e.unpacked_size)
+        .sum();
+    let mut done = 0;
     let mut open = unrar::Archive::new(archive).open_for_processing().map_err(|e| failed(archive, e))?;
     while let Some(header) = open.read_header().map_err(|e| failed(archive, e))? {
         let entry = header.entry();
+        let size = entry.unpacked_size;
         open = if entry.is_file() && is_enclosed(&entry.filename) {
-            header.extract_with_base(dest).map_err(|e| failed(archive, e))?
+            let next = header.extract_with_base(dest).map_err(|e| failed(archive, e))?;
+            done += size;
+            progress(done.min(total), total);
+            next
         } else {
             // Directories are created with their files; escaping paths are skipped.
             header.skip().map_err(|e| failed(archive, e))?

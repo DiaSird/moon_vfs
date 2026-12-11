@@ -127,11 +127,19 @@ pub fn clean_stale(mods_dir: &Path) {
 /// # Errors
 /// An extraction or file system error.
 pub fn extract(archive: &Path, mods_dir: &Path) -> Result<Extracted> {
+    extract_with(archive, mods_dir, &|_, _| {})
+}
+
+/// [`extract`], telling `progress` how far the extraction is (`(done, total)` bytes).
+///
+/// # Errors
+/// As [`extract`].
+pub fn extract_with(archive: &Path, mods_dir: &Path, progress: moon_archive::Progress<'_>) -> Result<Extracted> {
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     let tmp = mods_dir.join(format!("{TMP_PREFIX}{}-{nanos}", std::process::id()));
     let mut extracted =
         Extracted { tmp, archive: archive.to_path_buf(), mods_dir: mods_dir.to_path_buf(), fomod: None };
-    moon_archive::extract(archive, &extracted.tmp).map_err(|e| Error::Invalid(e.to_string()))?;
+    moon_archive::extract_with(archive, &extracted.tmp, progress).map_err(|e| Error::Invalid(e.to_string()))?;
     extracted.fomod = fomod::find(&extracted.tmp)?;
     Ok(extracted)
 }

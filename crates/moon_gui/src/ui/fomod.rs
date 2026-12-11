@@ -1,7 +1,7 @@
 //! The FOMOD installer wizard: MO2's layout, a page of option groups on the left and the
 //! option under the mouse (description and picture) on the right; Back, Next or Install.
 
-use egui::{Align, Layout, RichText, ScrollArea, Ui, vec2};
+use egui::{Align, Layout, RichText, ScrollArea, Ui};
 use egui_glass::{Button, Palette, widgets};
 use moon_fomod::{ChoiceType, GroupKind, Wizard};
 use moon_i18n::{k, t, tf};
@@ -72,17 +72,29 @@ impl FomodWindow {
         if !self.wizard.requirements_met() {
             ui.label(RichText::new(t(k::fomod::THIS_INSTALLER_S_REQUIREMENTS_ARE_NOT_MET_IT_MAY)).color(p.warn));
         }
-        let footer = 40.0;
-        let body = (ui.available_height() - footer).max(120.0);
-        ui.allocate_ui(vec2(ui.available_width(), body), |ui| {
-            // The full height even on a short page: the buttons stay where they were.
-            ui.set_min_height(body);
-            ui.columns(2, |cols| {
-                ScrollArea::vertical().id_salt("fomod_groups").show(&mut cols[0], |ui| self.page(ui, &p));
-                self.details(&mut cols[1], &p);
+        // Bottom up: the buttons first, at the window's bottom whatever the page holds; the
+        // page takes what is left above them (its own scroll areas, never past the buttons).
+        ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
+            // Room for the buttons' shadow above the window's bottom edge.
+            ui.add_space(4.0);
+            let step = self.buttons(ui);
+            ui.separator();
+            ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                ui.columns(2, |cols| {
+                    ScrollArea::vertical()
+                        .id_salt("fomod_groups")
+                        .auto_shrink(false)
+                        .show(&mut cols[0], |ui| self.page(ui, &p));
+                    self.details(&mut cols[1], &p);
+                });
             });
-        });
-        ui.separator();
+            step
+        })
+        .inner
+    }
+
+    /// Cancel on the left; Back and Next (or Install) on the right.
+    fn buttons(&mut self, ui: &mut Ui) -> Step {
         ui.horizontal(|ui| {
             let mut step = Step::Stay;
             if ui.add(Button::new(t(k::common::CANCEL)).ghost()).clicked() {

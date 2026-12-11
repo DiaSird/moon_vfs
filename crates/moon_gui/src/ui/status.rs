@@ -30,6 +30,14 @@ impl App {
                     if self.jobs.is_busy() && !busy_message {
                         widgets::dot(ui, p.accent, true);
                     }
+                    // An archive being extracted (an install): how far, as a bar and a number.
+                    if let Some(percent) = self.jobs.extract_percent() {
+                        #[expect(clippy::cast_precision_loss, reason = "0..=100")]
+                        let bar =
+                            egui::ProgressBar::new(percent as f32 / 100.0).desired_width(80.0).desired_height(6.0);
+                        ui.add(bar);
+                        ui.label(RichText::new(format!("{percent}%")).size(12.0).color(p.text2));
+                    }
                     let mut dismiss = false;
                     if let Some(status) = &self.status {
                         let alpha = match status.level {
