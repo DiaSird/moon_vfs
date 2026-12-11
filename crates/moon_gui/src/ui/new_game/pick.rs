@@ -103,19 +103,9 @@ impl Pick {
             let hover = "A portable MO2 instance, or the data folder of an instance (mods, profiles…): \
                          the instance using it is found and opened as it is";
             if ui.add(Button::new("Other MO2 folder…")).on_hover_text(hover).clicked()
-                && let Some(dir) = rfd::FileDialog::new().set_title("MO2 instance or its data folder").pick_folder()
+                && let Some(picked) = super::pick_mo2_folder()
             {
-                // A folder of instances (MO2's `%LOCALAPPDATA%/ModOrganizer`): all of them.
-                let many = moon_core::mo2::instances::instances_in(&dir);
-                next = match moon_core::mo2::instances::find(&dir) {
-                    _ if !many.is_empty() => Next::Mo2All(many),
-                    Some(found) => Next::Mo2Open(found.dir, found.name),
-                    None => Next::Error(format!(
-                        "No MO2 instance uses {}: pick the folder with ModOrganizer.ini or the instance's \
-                         base directory",
-                        dir.display()
-                    )),
-                };
+                next = picked;
             }
         });
         if self.mo2.is_empty() {

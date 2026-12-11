@@ -14,8 +14,15 @@ pub struct GlassWindow {
     title: String,
     subtitle: Option<String>,
     size: Vec2,
+    /// Share of the screen height to use instead of `size.y`.
+    tall: Option<f32>,
     resizable: bool,
+    scroll: bool,
 }
+
+/// The screen share [`GlassWindow::tall`] uses: high enough for long lists, low enough to
+/// leave the main window visible around it.
+pub const TALL_SHARE: f32 = 0.7;
 
 impl GlassWindow {
     /// `id_salt` keeps the window's place while its title changes (a mod's name).
@@ -25,7 +32,9 @@ impl GlassWindow {
             title: title.into(),
             subtitle: None,
             size: vec2(520.0, 0.0),
+            tall: None,
             resizable: false,
+            scroll: false,
         }
     }
 
@@ -41,6 +50,19 @@ impl GlassWindow {
         self
     }
 
+    /// A fixed height of [`TALL_SHARE`] of the screen: windows with tabs keep their height
+    /// whichever tab is shown (content that does not fit scrolls, see [`Self::scroll`]).
+    pub const fn tall(mut self) -> Self {
+        self.tall = Some(TALL_SHARE);
+        self
+    }
+
+    /// Put the content in a scroll area filling the window (for a fixed height).
+    pub const fn scroll(mut self) -> Self {
+        self.scroll = true;
+        self
+    }
+
     /// Let the user resize the window (the size is then the initial one).
     pub const fn resizable(mut self) -> Self {
         self.resizable = true;
@@ -53,6 +75,11 @@ impl GlassWindow {
             return None;
         }
         let p = Palette::get(ctx);
+        let mut size = self.size;
+        if let Some(share) = self.tall {
+            // The frame's margins (18 each side) are outside the size.
+            size.y = (ctx.content_rect().height() * share - 36.0).max(240.0);
+        }
         let frame = egui::Frame::window(&ctx.global_style()).inner_margin(18).corner_radius(14);
         let mut window = egui::Window::new(&self.title)
             .id(self.id)
@@ -62,11 +89,11 @@ impl GlassWindow {
             .pivot(Align2::CENTER_CENTER)
             .default_pos(ctx.content_rect().center())
             .resizable(self.resizable);
-        let fixed = self.size.y > 0.0;
+        let fixed = size.y > 0.0;
         window = match (fixed, self.resizable) {
-            (true, false) => window.fixed_size(self.size),
-            (true, true) => window.default_size(self.size).min_size(vec2(320.0, 200.0)),
-            (false, _) => window.min_width(self.size.x).max_width(self.size.x),
+            (true, false) => window.fixed_size(size),
+            (true, true) => window.default_size(size).min_size(vec2(320.0, 200.0)),
+            (false, _) => window.min_width(size.x).max_width(size.x),
         };
         let mut close = false;
         let out = window.show(ctx, |ui| {
@@ -80,11 +107,18 @@ impl GlassWindow {
                 ui.with_layout(Layout::right_to_left(Align::Min), |ui| close = close_button(ui, &p));
             });
             ui.add_space(10.0);
-            if fixed && !self.resizable {
-                // Fill the fixed size, so the window keeps it however short the content is.
-                ui.set_min_size(vec2(self.size.x, ui.available_height().max(0.0)));
+            if !fixed {
+                return add(ui);
             }
-            add(ui)
+            // The body takes exactly the room left: a short tab does not shrink the window
+            // and a long one does not grow it (it scrolls or clips).
+            let body = vec2(if self.resizable { ui.available_width() } else { size.x }, ui.available_height().max(0.0));
+            ui.allocate_ui_with_layout(body, Layout::top_down(Align::Min), |ui| {
+                ui.set_min_size(body);
+                ui.set_max_size(body);
+                if self.scroll { egui::ScrollArea::vertical().auto_shrink(false).show(ui, add).inner } else { add(ui) }
+            })
+            .inner
         });
         // Escape closes the top dialog, unless a popup (menu, combo box) is open in it.
         let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !egui::Popup::is_any_open(ctx);

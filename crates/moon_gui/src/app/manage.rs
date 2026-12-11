@@ -37,6 +37,10 @@ pub(crate) enum Manage {
     SendTo(Vec<ModId>, SendTo),
     /// Fold or unfold every separator group.
     SetAllCollapsed(bool),
+    HideFiles(ModId, Vec<String>),
+    UnhideFiles(ModId, Vec<String>),
+    /// MO2's "Restore hidden files" of these mods.
+    RestoreHidden(Vec<ModId>),
     Backup(BackupKind),
     RestoreBackup(BackupKind, String),
     RemoveBackup(BackupKind, String),
@@ -110,6 +114,17 @@ impl App {
                 }
                 self.save_collapsed();
                 Ok(String::new())
+            }
+            Manage::HideFiles(id, rels) => self.with_session(|s| {
+                let rels: Vec<&str> = rels.iter().map(String::as_str).collect();
+                s.hide_files(id, &rels).map(|()| format!("Hid {} file(s)", rels.len()))
+            }),
+            Manage::UnhideFiles(id, rels) => self.with_session(|s| {
+                let rels: Vec<&str> = rels.iter().map(String::as_str).collect();
+                s.unhide_files(id, &rels).map(|()| format!("Unhid {} file(s)", rels.len()))
+            }),
+            Manage::RestoreHidden(ids) => {
+                self.with_session(|s| s.restore_hidden(&ids).map(|n| format!("Restored {n} hidden file(s)")))
             }
             Manage::Backup(kind) => self.with_session(|s| s.create_backup(kind).map(|_| "Backup created".to_owned())),
             Manage::RestoreBackup(kind, key) => {
@@ -223,6 +238,8 @@ impl App {
                 Err(e) => self.error(e.to_string()),
             },
             moon_plugin::Request::Select(id) => self.selection.click(id, false, false, &[]),
+            moon_plugin::Request::HideFiles(id, rels) => self.manage(Manage::HideFiles(id, rels)),
+            moon_plugin::Request::UnhideFiles(id, rels) => self.manage(Manage::UnhideFiles(id, rels)),
             moon_plugin::Request::SetPluginsEnabled(names, enabled) => {
                 self.edit_plugins(|list| list.set_enabled(&names, enabled));
             }

@@ -58,7 +58,15 @@
     "expand_all": "Expand all",
     "collapse_all": "Collapse all",
     "select_origin": "Select origin mod",
-    "copy_path": "Copy path"
+    "copy_path": "Copy path",
+    "hide": "Hide (.mohidden)",
+    "unhide": "Unhide",
+    "hidden_files": "Hidden files",
+    "only_conflicts": "Only conflicts",
+    "filter": "Filter",
+    "files": "{n} files",
+    "also_in": "Also in: {mods}",
+    "building": "Reading the data tree…"
   },
   "saves": {
     "title": "Saves",

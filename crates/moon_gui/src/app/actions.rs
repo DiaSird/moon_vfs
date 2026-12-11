@@ -94,7 +94,7 @@ impl App {
             Action::OpenSettings(tab) => self.open_settings(tab),
             Action::ModInfo(id) => {
                 if let Some(session) = &self.session {
-                    self.mod_info = Some(crate::ui::mod_info::ModInfo::new(session, id));
+                    self.mod_info = Some(crate::ui::mod_info::ModInfo::new(session, id, self.rows.generation()));
                 }
             }
             Action::CloseInstance => {

@@ -13,11 +13,14 @@
 mod configure;
 mod paths;
 mod pick;
+mod quick;
 
 use std::path::PathBuf;
 
 use egui_glass::Palette;
 use moon_core::{GameDef, GameRegistry, Instance, mo2};
+
+pub(super) use self::quick::pick_mo2_folder;
 
 use self::{
     configure::{Configure, Mo2Source},
@@ -89,7 +92,7 @@ fn mo2_dir_step(games: &GameRegistry, dir: PathBuf) -> Result<Step, String> {
 }
 
 /// The wizard's size, the same for every step.
-const WINDOW: [f32; 2] = [680.0, 540.0];
+const WINDOW: f32 = 680.0;
 /// Height kept for the buttons at the bottom.
 const FOOTER: f32 = 44.0;
 
@@ -153,7 +156,8 @@ impl App {
         // A fixed size: the window must not jump while moving between steps or as lists fill.
         egui_glass::GlassWindow::new("new_game", "Add a game")
             .subtitle("A Steam game, any folder, or an MO2 instance")
-            .size(WINDOW[0], WINDOW[1])
+            .size(WINDOW, 0.0)
+            .tall()
             .show(&self.ctx, &mut open, |ui| {
                 steps_header(ui, &wizard.step, &p);
                 if let Some(error) = &wizard.error {
@@ -186,28 +190,13 @@ impl App {
                 wizard.error = None;
             }
             Next::Error(e) => wizard.error = Some(e),
-            Next::Mo2All(found) => {
-                let mut failed = Vec::new();
-                let mut added = 0;
-                for f in &found {
-                    let existed = self.instances.contains(&f.name);
-                    match self.open_mo2(&f.dir, &f.name) {
-                        Ok(_) => added += usize::from(!existed),
-                        Err(e) => failed.push(format!("{}: {e}", f.name)),
-                    }
-                }
-                wizard.error = (!failed.is_empty()).then(|| failed.join("\n"));
-                self.info(format!("Imported {added} MO2 instances; click one to open it"));
-            }
+            Next::Mo2All(found) => wizard.error = self.mo2_all(&found).err(),
             Next::Mo2Dir(dir) => match mo2_dir_step(&self.games, dir) {
                 Ok(step) => (wizard.step, wizard.error) = (step, None),
                 Err(e) => wizard.error = Some(e),
             },
             Next::Mo2Open(dir, name) => match self.open_mo2(&dir, &name) {
-                Ok(name) => {
-                    self.actions.push(Action::OpenInstance(name));
-                    return; // closes the wizard
-                }
+                Ok(()) => return, // closes the wizard
                 Err(e) => wizard.error = Some(e),
             },
             Next::Paths => {
@@ -237,28 +226,6 @@ impl App {
         if open {
             self.new_game = Some(wizard);
         }
-    }
-
-    /// Quick import: every MO2 setting kept (mods, downloads and overwrite read in place, no
-    /// copy), profiles copied; an unknown game gets its guessed definition.
-    fn open_mo2(&mut self, dir: &std::path::Path, name: &str) -> Result<String, String> {
-        if self.instances.iter().any(|i| i == name) {
-            return Ok(name.to_owned());
-        }
-        let (game_name, mut config) = mo2::read_raw(dir).map_err(|e| e.to_string())?;
-        let id = match self.games.by_mo2_name(&game_name) {
-            Some(def) => def.id.clone(),
-            None => {
-                let def = GameDef::guess(&game_name, None, &config.game_dir);
-                let id = def.id.clone();
-                self.games.save_user_game(&self.home, def).map_err(|e| e.to_string())?;
-                id
-            }
-        };
-        config.game = id;
-        let instance = mo2::import_config(&self.home, &self.games, name, config).map_err(|e| e.to_string())?;
-        self.instances = self.home.instance_names().unwrap_or_default();
-        Ok(instance.name().to_owned())
     }
 
     fn create_instance(&mut self, paths: &Paths) -> Result<String, String> {

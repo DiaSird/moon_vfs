@@ -232,6 +232,10 @@ fn menu(ui: &mut Ui, session: &Session, selection: &Selection, id: moon_core::Mo
             }),
         );
     }
+    // Only offered when there is something to restore, as MO2 does.
+    if ids.iter().any(|&m| session.files(m).is_some_and(|f| !f.hidden().is_empty())) {
+        act(ui, slot, "Restore hidden files", Action::Manage(Manage::RestoreHidden(ids.clone())));
+    }
     if entry.kind == moon_core::ModKind::Separator {
         ui.menu_button("Color", |ui| {
             ui.horizontal(|ui| {

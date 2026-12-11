@@ -76,6 +76,11 @@ pub enum Request {
     Trash(Vec<std::path::PathBuf>),
     /// Select a mod in the grid.
     Select(ModId),
+    /// Hide files of a mod from the game (MO2's `.mohidden` rename); paths as the overlay
+    /// shows them, relative to the mod.
+    HideFiles(ModId, Vec<String>),
+    /// Unhide files of a mod: paths with the `.mohidden` suffix.
+    UnhideFiles(ModId, Vec<String>),
     /// Enable or disable plugins (`.esp`/`.esm`/`.esl`) by name.
     SetPluginsEnabled(Vec<String>, bool),
     /// Move plugins (by name) to an index of the load order.

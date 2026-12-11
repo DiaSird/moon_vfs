@@ -44,7 +44,8 @@ impl App {
         let instance = &session.instance;
         let window = egui_glass::GlassWindow::new("executables", "Executables")
             .subtitle("Programs started through the virtual file system")
-            .size(720.0, 500.0);
+            .size(720.0, 0.0)
+            .tall();
         window.show(&self.ctx, &mut open, |ui| {
             let expand = |t: &str| instance.expand(t);
             let mut env = editor::Env {

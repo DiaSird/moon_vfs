@@ -7,6 +7,7 @@
 mod backup;
 pub(crate) use self::backup::backup_ns;
 mod conflicts;
+mod hidden;
 mod manage;
 mod plugins;
 

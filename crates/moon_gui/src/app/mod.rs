@@ -165,9 +165,12 @@ impl App {
     /// Remember the window's place for the next start (saved with the settings on exit).
     /// While maximized, the normal geometry is kept so un-maximizing next time goes back to it.
     fn track_window(&mut self) {
-        let (outer, inner, maximized, minimized) = self.ctx.input(|i| {
+        let (outer, inner, maximized, minimized, zoom) = self.ctx.input(|i| {
             let v = i.viewport();
-            (v.outer_rect, v.inner_rect, v.maximized.unwrap_or(false), v.minimized.unwrap_or(false))
+            // Points per logical pixel, from the same frame as the rects (the zoom setting
+            // may change between frames).
+            let zoom = v.native_pixels_per_point.map_or(1.0, |native| i.pixels_per_point / native);
+            (v.outer_rect, v.inner_rect, v.maximized.unwrap_or(false), v.minimized.unwrap_or(false), zoom)
         });
         if minimized {
             return;
@@ -175,7 +178,14 @@ impl App {
         let previous = self.settings.window;
         let geometry = match (outer, inner) {
             (Some(outer), Some(inner)) if !maximized => {
-                crate::settings::WindowGeometry { pos: outer.min.into(), size: inner.size().into(), maximized }
+                // The viewport reports egui points, which the zoom (UI size setting) divides;
+                // the window is restored in the OS's logical pixels. Without this the window
+                // shrank by the zoom on every start.
+                crate::settings::WindowGeometry {
+                    pos: (outer.min.to_vec2() * zoom).into(),
+                    size: (inner.size() * zoom).into(),
+                    maximized,
+                }
             }
             _ => match previous {
                 Some(w) => crate::settings::WindowGeometry { maximized, ..w },

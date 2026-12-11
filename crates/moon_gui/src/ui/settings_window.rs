@@ -42,17 +42,21 @@ impl App {
         let mut apply_paths = false;
         // A handle of its own: the tabs borrow `self` mutably.
         let ctx = self.ctx.clone();
-        egui_glass::GlassWindow::new("settings", "Settings").size(600.0, 480.0).show(&ctx, &mut open, |ui| {
-            widgets::segmented(ui, "settings_tab", &mut self.settings_tab, &tab::TITLES, false);
-            ui.add_space(8.0);
-            match self.settings_tab {
-                tab::GENERAL => general(ui, &mut self.settings, &self.language_names),
-                tab::THEME => look(ui, &mut self.settings, &self.theme_names),
-                tab::PATHS => apply_paths = self.paths_tab(ui),
-                tab::WORKAROUNDS => launch(ui, &mut self.settings),
-                _ => {}
-            }
-        });
+        egui_glass::GlassWindow::new("settings", "Settings").size(600.0, 0.0).tall().scroll().show(
+            &ctx,
+            &mut open,
+            |ui| {
+                widgets::segmented(ui, "settings_tab", &mut self.settings_tab, &tab::TITLES, false);
+                ui.add_space(8.0);
+                match self.settings_tab {
+                    tab::GENERAL => general(ui, &mut self.settings, &self.language_names),
+                    tab::THEME => look(ui, &mut self.settings, &self.theme_names),
+                    tab::PATHS => apply_paths = self.paths_tab(ui),
+                    tab::WORKAROUNDS => launch(ui, &mut self.settings),
+                    _ => {}
+                }
+            },
+        );
         if self.settings != before {
             self.actions.push(Action::SaveSettings);
         }

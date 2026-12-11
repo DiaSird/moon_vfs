@@ -20,6 +20,16 @@ use crate::path::{SEP, fold_into};
 /// directory be used as is without it leaking into the game's data directory.
 const IGNORED_ROOT_FILES: &[&str] = &["meta.ini"];
 
+/// MO2's suffix for a file hidden from the game: renamed, not deleted, so it can come back.
+pub const HIDDEN_SUFFIX: &str = ".mohidden";
+
+/// Whether a file or folder name carries [`HIDDEN_SUFFIX`] (any case).
+fn is_hidden(name: &str) -> bool {
+    name.len() > HIDDEN_SUFFIX.len()
+        && name.is_char_boundary(name.len() - HIDDEN_SUFFIX.len())
+        && name[name.len() - HIDDEN_SUFFIX.len()..].eq_ignore_ascii_case(HIDDEN_SUFFIX)
+}
+
 /// One file of a mod.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileEntry {
@@ -37,6 +47,9 @@ pub struct FileEntry {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ModFiles {
     files: Box<[FileEntry]>,
+    /// Hidden files and folders (`*.mohidden`), relative paths as on disk with the suffix:
+    /// not part of the overlay, listed so they can be shown and unhidden.
+    hidden: Box<[Arc<str>]>,
 }
 
 impl ModFiles {
@@ -46,7 +59,12 @@ impl ModFiles {
     pub fn from_entries(mut files: Vec<FileEntry>) -> Self {
         files.sort_unstable_by(|a, b| a.key.cmp(&b.key));
         files.dedup_by(|b, a| a.key == b.key);
-        Self { files: files.into_boxed_slice() }
+        Self { files: files.into_boxed_slice(), hidden: Box::default() }
+    }
+
+    /// The hidden files and folders, sorted.
+    pub fn hidden(&self) -> &[Arc<str>] {
+        &self.hidden
     }
 
     /// The entries, sorted by key. A slice (not only an iterator) lets list views index rows
@@ -84,14 +102,18 @@ impl ModFiles {
 /// locked folder does not hide the rest of the mod.
 pub fn scan_dir(root: &Path) -> io::Result<ModFiles> {
     let mut entries = Vec::new();
+    let mut hidden = Vec::new();
     let mut stack: Vec<(PathBuf, String)> = Vec::new();
 
-    read_level(root, "", &mut stack, &mut entries)?;
+    read_level(root, "", &mut stack, &mut entries, &mut hidden)?;
     while let Some((dir, rel)) = stack.pop() {
         // Errors below the root are not fatal: see the doc comment.
-        let _ = read_level(&dir, &rel, &mut stack, &mut entries);
+        let _ = read_level(&dir, &rel, &mut stack, &mut entries, &mut hidden);
     }
-    Ok(ModFiles::from_entries(entries))
+    hidden.sort_unstable();
+    let mut files = ModFiles::from_entries(entries);
+    files.hidden = hidden.into_boxed_slice();
+    Ok(files)
 }
 
 /// List one directory: files go to `entries`, subdirectories onto `stack`.
@@ -100,6 +122,7 @@ fn read_level(
     rel_dir: &str,
     stack: &mut Vec<(PathBuf, String)>,
     entries: &mut Vec<FileEntry>,
+    hidden: &mut Vec<Arc<str>>,
 ) -> io::Result<()> {
     let mut key = String::new();
     for entry in fs::read_dir(dir)? {
@@ -119,6 +142,12 @@ fn read_level(
             file_type.is_dir()
         };
 
+        // Hidden files and folders are left out of the overlay (a hidden folder with all of
+        // its content), as in MO2.
+        if is_hidden(&rel) {
+            hidden.push(Arc::from(rel));
+            continue;
+        }
         if is_dir {
             stack.push((entry.path(), rel));
             continue;
@@ -163,6 +192,15 @@ mod tests {
         let files = scan_dir(dir.path()).unwrap();
         let keys: Vec<&str> = files.iter().map(|f| &*f.key).collect();
         assert_eq!(keys, ["sub/meta.ini", "textures/a.dds"]);
+
+        write(dir.path(), "Textures/b.dds.mohidden");
+        write(dir.path(), "old.MOHIDDEN/c.dds");
+        let files = scan_dir(dir.path()).unwrap();
+        assert_eq!(files.as_slice().len(), 2);
+        assert_eq!(
+            files.hidden().iter().map(|h| &**h).collect::<Vec<_>>(),
+            ["Textures/b.dds.mohidden", "old.MOHIDDEN"]
+        );
         assert_eq!(&*files.get("textures/a.dds").unwrap().rel, "Textures/A.dds");
     }
 }

@@ -1,48 +1,54 @@
 //! The Data tab: the game's data directory as the game will see it (MO2's data tab). Every
 //! virtual file with the mod it comes from, as a folder tree.
 //!
-//! Large instances have hundreds of thousands of files, so nothing is laid out per frame
-//! beyond the visible rows: the file list is rebuilt when the session changes, the visible
-//! rows when a folder opens or the filter changes, and only the rows on screen are drawn.
+//! Large instances have tens of thousands of files, so nothing is laid out per frame beyond
+//! the visible rows: the tree is built (or patched) when the session changes, the visible
+//! rows when a folder opens or the filter changes, and rows are painted directly instead of
+//! through nested layouts.
 
 mod tree;
 
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::Arc};
 
-use egui::{Align, Layout, RichText, ScrollArea, Sense, Ui, UiBuilder, vec2};
+use egui::{
+    Align2, FontId, Galley, Rect, RichText, ScrollArea, Sense, TextStyle, Ui, pos2,
+    text::{LayoutJob, TextWrapping},
+    vec2,
+};
 use egui_glass::{Button, Palette, Switch};
 use moon_core::Session;
-use moon_i18n::t;
+use moon_i18n::{t, tf};
 use moon_plugin::{Panel, PanelCtx, Request};
 use rustc_hash::FxHashSet;
 
-use self::tree::{Item, Row, prefix};
+use self::tree::{Row, Tree};
 
-const ROW: f32 = 20.0;
-const INDENT: f32 = 14.0;
+const ROW: f32 = 22.0;
+const INDENT: f32 = 16.0;
+/// The origin column never takes more than this share of the row: long mod names are
+/// elided instead of running over the file name.
+const ORIGIN_SHARE: f32 = 0.4;
 
 #[derive(Debug, Default)]
 pub(super) struct DataPanel {
-    /// Generation the items were built for.
+    /// Generation the tree was built for.
     key: Option<u64>,
-    items: Vec<Item>,
+    tree: Tree,
     rows: Vec<Row>,
-    /// Open folders, by case-folded path.
-    open: FxHashSet<String>,
+    /// Open folders, by folded path; kept across rebuilds.
+    open: FxHashSet<Box<str>>,
     filter: String,
     only_conflicts: bool,
     /// The rows must be rebuilt (folder toggled, filter changed).
     dirty: bool,
 }
 
-/// A folding asked from a context menu, applied after the row is drawn.
+/// What a row asked for, applied once the rows are drawn.
 #[derive(Debug, Clone, Copy)]
 enum Fold {
-    Toggle,
-    ExpandBelow,
-    CollapseBelow,
-    ExpandAll,
-    CollapseAll,
+    Toggle(u32),
+    Below(u32, bool),
+    All(bool),
 }
 
 /// A context menu entry; closes the menu when clicked.
@@ -57,155 +63,180 @@ fn menu_item(ui: &mut Ui, label: &str) -> bool {
 /// The whole-tree entries every row's menu has (tree views fold from anywhere).
 fn tree_menu(ui: &mut Ui, fold: &mut Option<Fold>) {
     if menu_item(ui, t("tree.expand_all")) {
-        *fold = Some(Fold::ExpandAll);
+        *fold = Some(Fold::All(true));
     }
     if menu_item(ui, t("tree.collapse_all")) {
-        *fold = Some(Fold::CollapseAll);
+        *fold = Some(Fold::All(false));
     }
 }
 
+/// `text` on one line, cut with an ellipsis to fit `width`.
+fn elided(ui: &Ui, text: &str, font: FontId, color: egui::Color32, width: f32) -> Arc<Galley> {
+    let mut job = LayoutJob::simple_singleline(text.to_owned(), font, color);
+    job.wrap = TextWrapping::truncate_at_width(width.max(0.0));
+    ui.painter().layout_job(job)
+}
+
+/// The real file behind a virtual path: in the mod of `layer` or the overwrite directory.
+fn source_of(session: &Session, layer: u32, rel: &str) -> PathBuf {
+    let dir = match session.mod_of_layer(layer).and_then(|id| session.mods().get(id)) {
+        Some(entry) => session.mod_dir(&entry.dir_name()),
+        None => session.instance.overwrite_dir(),
+    };
+    moon_overlay::path::join(&dir, rel)
+}
+
+fn layer_name(session: &Session, layer: u32) -> &str {
+    session.mod_of_layer(layer).and_then(|m| session.mods().get(m)).map_or("Overwrite", |e| e.name.as_str())
+}
+
 impl DataPanel {
-    fn toolbar(&mut self, ui: &mut Ui, session: &Session) {
+    fn toolbar(&mut self, ui: &mut Ui, session: &Session, fold: &mut Option<Fold>) {
         ui.horizontal(|ui| {
-            if ui.add(Button::new("Expand all").small().ghost()).clicked() {
-                self.expand_below("");
+            if ui.add(Button::new(t("tree.expand_all")).small().ghost()).clicked() {
+                *fold = Some(Fold::All(true));
             }
-            if ui.add(Button::new("Collapse all").small().ghost()).clicked() {
-                self.collapse_below("");
+            if ui.add(Button::new(t("tree.collapse_all")).small().ghost()).clicked() {
+                *fold = Some(Fold::All(false));
             }
-            self.dirty |= ui.add(Switch::new(&mut self.only_conflicts, "Only conflicts")).changed();
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(RichText::new(format!("{} files", session.overlay().len())).small());
+            self.dirty |= ui.add(Switch::new(&mut self.only_conflicts, t("tree.only_conflicts"))).changed();
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let n = session.overlay().len().to_string();
+                ui.label(RichText::new(tf("tree.files", &[("n", &n)])).small());
             });
         });
         // The clear button empties the text without a `changed` response: compare lengths.
         let before = self.filter.len();
-        let edited = egui_glass::widgets::search_field(ui, &mut self.filter, "Filter", ui.available_width()).changed();
+        let edited =
+            egui_glass::widgets::search_field(ui, &mut self.filter, t("tree.filter"), ui.available_width()).changed();
         self.dirty |= edited || self.filter.len() != before;
     }
 
-    /// The real file behind a virtual path: in the winning mod or the overwrite directory.
-    fn source(session: &Session, item: &Item) -> PathBuf {
-        Self::source_of(session, item.winner, &item.rel)
-    }
-
-    /// `rel` in the directory of `layer` (a mod or the overwrite directory).
-    fn source_of(session: &Session, layer: u32, rel: &str) -> PathBuf {
-        let dir = match session.mod_of_layer(layer).and_then(|id| session.mods().get(id)) {
-            Some(entry) => session.mod_dir(&entry.dir_name()),
-            None => session.instance.overwrite_dir(),
-        };
-        moon_overlay::path::join(&dir, rel)
-    }
-
-    fn row(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>, row: Row, p: &Palette) {
-        let session = ctx.session;
-        let name_of = |layer: u32| {
-            session.mod_of_layer(layer).and_then(|m| session.mods().get(m)).map_or("Overwrite", |e| e.name.as_str())
-        };
+    fn dir_row(&self, ui: &mut Ui, ctx: &mut PanelCtx<'_>, node: u32, p: &Palette, fold: &mut Option<Fold>) {
+        let n = &self.tree.nodes[node as usize];
         let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
         if response.hovered() {
             ui.painter().rect_filled(rect, 4.0, p.fill2);
         }
-        let mut child = ui.new_child(UiBuilder::new().max_rect(rect).layout(Layout::left_to_right(Align::Center)));
-        match row {
-            Row::Dir { item, comp, open } => {
-                child.add_space(comp as f32 * INDENT + 4.0);
-                let name = self.items[item].rel.split('/').nth(comp).unwrap_or_default();
-                let arrow = if open { "⏷" } else { "⏵" };
-                child.label(RichText::new(format!("{arrow} {name}")).color(p.text));
-                let key = prefix(&self.items[item].rel, comp);
-                if response.clicked() {
-                    if !self.open.remove(&key) {
-                        self.open.insert(key.clone());
-                    }
-                    self.dirty = true;
-                }
-                // The folder as it is in the mod that wins its first file.
-                let it = &self.items[item];
-                let rel: Vec<&str> = it.rel.split('/').take(comp + 1).collect();
-                let path = Self::source_of(session, it.winner, &rel.join("/"));
-                let mut fold = None;
-                response.context_menu(|ui| {
-                    let label = if open { t("tree.collapse") } else { t("tree.expand") };
-                    if menu_item(ui, label) {
-                        fold = Some(Fold::Toggle);
-                    }
-                    if menu_item(ui, t("tree.expand_below")) {
-                        fold = Some(Fold::ExpandBelow);
-                    }
-                    if menu_item(ui, t("tree.collapse_below")) {
-                        fold = Some(Fold::CollapseBelow);
-                    }
-                    ui.separator();
-                    tree_menu(ui, &mut fold);
-                    ui.separator();
-                    if menu_item(ui, t("tree.open_folder")) {
-                        ctx.requests.push(Request::OpenPath(path.clone()));
-                    }
-                    if menu_item(ui, t("tree.reveal")) {
-                        ctx.requests.push(Request::Reveal(path));
-                    }
-                });
-                match fold {
-                    Some(Fold::Toggle) => {
-                        if !self.open.remove(&key) {
-                            self.open.insert(key);
-                        }
-                        self.dirty = true;
-                    }
-                    Some(Fold::ExpandBelow) => self.expand_below(&key),
-                    Some(Fold::CollapseBelow) => self.collapse_below(&key),
-                    Some(Fold::ExpandAll) => self.expand_below(""),
-                    Some(Fold::CollapseAll) => self.collapse_below(""),
-                    None => {}
-                }
-            }
-            Row::File { item, depth } => {
-                let it = &self.items[item];
-                child.add_space(depth as f32 * INDENT + 18.0);
-                let shown = if depth == 0 { &*it.rel } else { it.rel.rsplit('/').next().unwrap_or_default() };
-                let color = if it.hidden.is_empty() { p.text2 } else { p.ok };
-                child.add(egui::Label::new(RichText::new(shown).color(color)).truncate());
-                child.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.add_space(6.0);
-                    if !it.hidden.is_empty() {
-                        let losers: Vec<&str> = it.hidden.iter().map(|&l| name_of(l)).collect();
-                        ui.label(RichText::new(format!("+{}", it.hidden.len())).small().color(p.warn))
-                            .on_hover_text(format!("Also in: {}", losers.join(", ")));
-                    }
-                    ui.label(RichText::new(name_of(it.winner)).small().color(p.text3));
-                });
-                let path = Self::source(session, it);
-                let origin = session.mod_of_layer(it.winner);
-                let mut fold = None;
-                response.context_menu(|ui| {
-                    if menu_item(ui, t("tree.open")) {
-                        ctx.requests.push(Request::OpenPath(path.clone()));
-                    }
-                    if menu_item(ui, t("tree.reveal")) {
-                        ctx.requests.push(Request::Reveal(path.clone()));
-                    }
-                    if let Some(origin) = origin
-                        && menu_item(ui, t("tree.select_origin"))
-                    {
-                        ctx.requests.push(Request::Select(origin));
-                    }
-                    if self.filter.trim().is_empty() {
-                        ui.separator();
-                        tree_menu(ui, &mut fold);
-                    }
-                });
-                match fold {
-                    Some(Fold::ExpandAll) => self.expand_below(""),
-                    Some(Fold::CollapseAll) => self.collapse_below(""),
-                    _ => {}
-                }
-                if response.double_clicked() {
-                    ctx.requests.push(Request::OpenPath(path));
-                }
-            }
+        let x = rect.left() + f32::from(n.depth - 1) * INDENT + 4.0;
+        let arrow = if n.open { "⏷" } else { "⏵" };
+        let font = TextStyle::Body.resolve(ui.style());
+        ui.painter().text(pos2(x, rect.center().y), Align2::LEFT_CENTER, arrow, font.clone(), p.text3);
+        let mut right = rect.right() - 6.0;
+        if n.conflicts > 0 {
+            let small = TextStyle::Small.resolve(ui.style());
+            let count = ui.painter().layout_no_wrap(n.conflicts.to_string(), small, p.warn);
+            right -= count.size().x;
+            ui.painter().galley(pos2(right, rect.center().y - count.size().y / 2.0), count, p.warn);
+            right -= 8.0;
         }
+        let name = elided(ui, &n.name, font, p.text, right - x - 16.0);
+        ui.painter().galley(pos2(x + 16.0, rect.center().y - name.size().y / 2.0), name, p.text);
+        if response.clicked() {
+            *fold = Some(Fold::Toggle(node));
+        }
+        response.context_menu(|ui| {
+            let label = if n.open { t("tree.collapse") } else { t("tree.expand") };
+            if menu_item(ui, label) {
+                *fold = Some(Fold::Toggle(node));
+            }
+            if menu_item(ui, t("tree.expand_below")) {
+                *fold = Some(Fold::Below(node, true));
+            }
+            if menu_item(ui, t("tree.collapse_below")) {
+                *fold = Some(Fold::Below(node, false));
+            }
+            ui.separator();
+            tree_menu(ui, fold);
+            ui.separator();
+            // The folder as it is in the mod that wins one of its files.
+            let path = source_of(ctx.session, n.sample, &n.rel);
+            if menu_item(ui, t("tree.open_folder")) {
+                ctx.requests.push(Request::OpenPath(path.clone()));
+            }
+            if menu_item(ui, t("tree.reveal")) {
+                ctx.requests.push(Request::Reveal(path));
+            }
+        });
+    }
+
+    fn file_row(
+        &self,
+        ui: &mut Ui,
+        ctx: &mut PanelCtx<'_>,
+        (item, depth): (u32, u16),
+        p: &Palette,
+        fold: &mut Option<Fold>,
+    ) {
+        let session = ctx.session;
+        let it = &self.tree.items[item as usize];
+        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
+        if response.hovered() {
+            ui.painter().rect_filled(rect, 4.0, p.fill2);
+        }
+        let x = rect.left() + f32::from(depth) * INDENT + 20.0;
+        let small = TextStyle::Small.resolve(ui.style());
+        let mid = rect.center().y;
+        // Right to left: origin mod (elided), then the loser count, then the name in the rest.
+        let mut right = rect.right() - 6.0;
+        let origin = elided(ui, layer_name(session, it.winner), small.clone(), p.text3, rect.width() * ORIGIN_SHARE);
+        right -= origin.size().x;
+        ui.painter().galley(pos2(right, mid - origin.size().y / 2.0), origin, p.text3);
+        if !it.hidden.is_empty() {
+            let count = ui.painter().layout_no_wrap(format!("+{}", it.hidden.len()), small, p.warn);
+            right -= count.size().x + 8.0;
+            ui.painter().galley(pos2(right, mid - count.size().y / 2.0), count, p.warn);
+        }
+        let shown = if depth == 0 && !self.filter.trim().is_empty() { &*it.rel } else { it.name() };
+        let color = if it.hidden.is_empty() { p.text2 } else { p.ok };
+        let name = elided(ui, shown, TextStyle::Body.resolve(ui.style()), color, right - x - 12.0);
+        let clip = Rect::from_x_y_ranges(x..=right - 8.0, rect.y_range());
+        ui.painter().with_clip_rect(clip).galley(pos2(x, mid - name.size().y / 2.0), name, color);
+
+        // Names and origins are cut to fit: the tooltip has them whole.
+        let response = response.on_hover_ui(|ui| {
+            ui.label(&*it.rel);
+            ui.label(RichText::new(layer_name(session, it.winner)).color(p.text3));
+            if !it.hidden.is_empty() {
+                let losers: Vec<&str> = it.hidden.iter().map(|&l| layer_name(session, l)).collect();
+                ui.label(RichText::new(tf("tree.also_in", &[("mods", &losers.join(", "))])).color(p.warn));
+            }
+        });
+        let path = source_of(session, it.winner, &it.rel);
+        let origin = session.mod_of_layer(it.winner);
+        response.context_menu(|ui| {
+            if menu_item(ui, t("tree.open")) {
+                ctx.requests.push(Request::OpenPath(path.clone()));
+            }
+            if menu_item(ui, t("tree.reveal")) {
+                ctx.requests.push(Request::Reveal(path.clone()));
+            }
+            if let Some(origin) = origin {
+                if menu_item(ui, t("tree.select_origin")) {
+                    ctx.requests.push(Request::Select(origin));
+                }
+                if menu_item(ui, t("tree.hide")) {
+                    ctx.requests.push(Request::HideFiles(origin, vec![it.rel.to_string()]));
+                }
+            }
+            if self.filter.trim().is_empty() {
+                ui.separator();
+                tree_menu(ui, fold);
+            }
+        });
+        if response.double_clicked() {
+            ctx.requests.push(Request::OpenPath(path));
+        }
+    }
+
+    fn apply(&mut self, fold: Fold) {
+        let (node, value, below) = match fold {
+            Fold::Toggle(node) => (node, !self.tree.nodes[node as usize].open, false),
+            Fold::Below(node, value) => (node, value, true),
+            Fold::All(value) => (0, value, true),
+        };
+        self.tree.set_open(node, value, below, &mut self.open);
+        self.dirty = true;
     }
 }
 
@@ -221,27 +252,38 @@ impl Panel for DataPanel {
     fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
         let p = Palette::get(ui.ctx());
         if self.key != Some(ctx.generation) {
-            self.rebuild_items(ctx.session);
+            // A toggle or a move keeps the file set: patch the winners instead of rebuilding.
+            if self.key.is_none() || !self.tree.patch(ctx.session) {
+                self.tree = Tree::build(ctx.session, &self.open);
+            }
             self.key = Some(ctx.generation);
+            self.dirty = true;
         }
-        self.toolbar(ui, ctx.session);
+        let mut fold = None;
+        self.toolbar(ui, ctx.session, &mut fold);
+        if let Some(fold) = fold.take() {
+            self.apply(fold);
+        }
         if self.dirty {
-            self.rebuild_rows();
+            let needle = self.filter.trim().to_lowercase();
+            self.tree.rows(&needle, self.only_conflicts, &mut self.rows);
+            self.dirty = false;
         }
         if self.rows.is_empty() {
             ui.label(RichText::new("No files from mods.").color(p.text3));
             return;
         }
         ui.spacing_mut().item_spacing.y = 0.0;
-        let rows = std::mem::take(&mut self.rows);
-        ScrollArea::vertical().auto_shrink(false).show_rows(ui, ROW, rows.len(), |ui, range| {
-            for &row in &rows[range] {
-                self.row(ui, ctx, row, &p);
+        ScrollArea::vertical().auto_shrink(false).show_rows(ui, ROW, self.rows.len(), |ui, range| {
+            for &row in &self.rows[range] {
+                match row {
+                    Row::Dir(node) => self.dir_row(ui, ctx, node, &p, &mut fold),
+                    Row::File { item, depth } => self.file_row(ui, ctx, (item, depth), &p, &mut fold),
+                }
             }
         });
-        // A click may have asked for new rows; otherwise keep these.
-        if !self.dirty {
-            self.rows = rows;
+        if let Some(fold) = fold {
+            self.apply(fold);
         }
     }
 }
