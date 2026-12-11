@@ -88,7 +88,7 @@ impl Configure {
         ui.label(RichText::new(self.game_dir.display().to_string()).size(11.5).color(p.text3));
         ui.horizontal(|ui| {
             ui.label("Game name");
-            ui.text_edit_singleline(&mut self.name);
+            ui.add(egui::TextEdit::singleline(&mut self.name));
         });
 
         widgets::section_label(ui, "DIRECTORY TO VIRTUALIZE");

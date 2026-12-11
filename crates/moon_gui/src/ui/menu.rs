@@ -19,7 +19,7 @@ impl App {
                 ui.menu_button("Run", |ui| self.run_menu(ui));
             }
             ui.menu_button("Help", |ui| {
-                if ui.button("Project page").clicked() {
+                if ui.add(egui_glass::MenuItem::new("Project page")).clicked() {
                     let _ = open::that_detached(env!("CARGO_PKG_REPOSITORY"));
                     ui.close();
                 }
@@ -30,7 +30,7 @@ impl App {
 
     fn file_menu(&mut self, ui: &mut Ui) {
         let mut push = |ui: &mut Ui, label: &str, action: Action| {
-            if ui.button(label).clicked() {
+            if ui.add(egui_glass::MenuItem::new(label)).clicked() {
                 self.actions.push(action);
                 ui.close();
             }
@@ -44,7 +44,7 @@ impl App {
         }
         push(ui, "Import MO2 game plugins…", Action::ImportMo2Games);
         ui.separator();
-        if ui.button("Exit").clicked() {
+        if ui.add(egui_glass::MenuItem::new("Exit")).clicked() {
             self.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
     }
@@ -54,14 +54,14 @@ impl App {
         ui.radio_value(&mut view.mode, GridMode::Relative, "Relative order (MO2)");
         ui.radio_value(&mut view.mode, GridMode::Absolute, "Absolute priorities");
         ui.separator();
-        if ui.button("Reset sort and filter").clicked() {
+        if ui.add(egui_glass::MenuItem::new("Reset sort and filter")).clicked() {
             view.reset_order();
             ui.close();
         }
     }
 
     fn tools_menu(&mut self, ui: &mut Ui) {
-        if self.session.is_some() && ui.button("Refresh mods").clicked() {
+        if self.session.is_some() && ui.add(egui_glass::MenuItem::new("Refresh mods")).clicked() {
             self.actions.push(Action::Rescan);
             ui.close();
         }
@@ -71,36 +71,36 @@ impl App {
                 ("Create empty mod…", "New mod", Then::NewMod(None)),
                 ("Create separator…", "New separator", Then::NewSeparator(None)),
             ] {
-                if ui.button(label).clicked() {
+                if ui.add(egui_glass::MenuItem::new(label)).clicked() {
                     self.dialog = Some(Dialog::Prompt { title, text: String::new(), then });
                     ui.close();
                 }
             }
-            if ui.button("Profiles…").clicked() {
+            if ui.add(egui_glass::MenuItem::new("Profiles…")).clicked() {
                 self.dialog = Some(Dialog::Profiles { selected: None });
                 ui.close();
             }
             ui.separator();
-            if ui.button("Paths…").clicked() {
+            if ui.add(egui_glass::MenuItem::new("Paths…")).clicked() {
                 self.actions.push(Action::OpenSettings(crate::ui::settings_window::tab::PATHS));
                 ui.close();
             }
-            if ui.button("Executables…").clicked() {
+            if ui.add(egui_glass::MenuItem::new("Executables…")).clicked() {
                 self.actions.push(Action::EditExecutables(self.run_index));
                 ui.close();
             }
             ui.separator();
         }
-        if ui.button("Add game…").clicked() {
+        if ui.add(egui_glass::MenuItem::new("Add game…")).clicked() {
             self.new_game = Some(NewGame::start());
             ui.close();
         }
-        if ui.button("Detect Steam games").clicked() {
+        if ui.add(egui_glass::MenuItem::new("Detect Steam games")).clicked() {
             self.actions.push(Action::DetectSteam);
             ui.close();
         }
         ui.separator();
-        if ui.button("Settings…").clicked() {
+        if ui.add(egui_glass::MenuItem::new("Settings…")).clicked() {
             self.actions.push(Action::OpenSettings(crate::ui::settings_window::tab::GENERAL));
             ui.close();
         }
@@ -109,13 +109,13 @@ impl App {
     fn run_menu(&mut self, ui: &mut Ui) {
         let Some(session) = &self.session else { return };
         for (i, exe) in session.instance.config.executables.iter().enumerate().filter(|(_, e)| !e.hidden) {
-            if ui.add_enabled(!self.jobs.is_busy(), egui::Button::new(&exe.title)).clicked() {
+            if ui.add_enabled(!self.jobs.is_busy(), egui_glass::MenuItem::new(&exe.title)).clicked() {
                 self.actions.push(Action::Run(i));
                 ui.close();
             }
         }
         ui.separator();
-        if ui.button("Edit executables…").clicked() {
+        if ui.add(egui_glass::MenuItem::new("Edit executables…")).clicked() {
             self.actions.push(Action::EditExecutables(self.run_index));
             ui.close();
         }

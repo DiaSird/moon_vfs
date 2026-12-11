@@ -9,6 +9,7 @@ pub(crate) mod executables;
 pub(crate) mod grid;
 pub(crate) mod icons;
 mod menu;
+pub(crate) mod mod_info;
 mod mod_pane;
 pub(crate) mod new_game;
 pub(crate) mod paths_form;
@@ -44,6 +45,7 @@ impl App {
         self.new_game_window();
         self.settings_window();
         self.executables_window();
+        self.mod_info_window();
         self.dialog_window();
     }
 

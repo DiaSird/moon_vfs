@@ -7,8 +7,18 @@ use moon_plugin::Registry;
 
 const HEADER_H: f32 = 26.0;
 
-/// `left`: space before the first column (the conflict-link gutter).
-pub(super) fn show(ui: &mut Ui, registry: &Registry, widths: &[f32], view: &mut ViewState, left: f32) {
+/// `left`: space before the first column (the conflict-link gutter). `all_enabled`: whether
+/// the visible mods are all enabled (`Some(true)`), none (`Some(false)`) or some (`None`);
+/// drawn as a check box over the enabled column. Returns the state the user clicked it to.
+pub(super) fn show(
+    ui: &mut Ui,
+    registry: &Registry,
+    widths: &[f32],
+    view: &mut ViewState,
+    left: f32,
+    all_enabled: Option<bool>,
+) -> Option<bool> {
+    let mut set_all = None;
     let p = Palette::get(ui.ctx());
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), HEADER_H), Sense::hover());
     let painter = ui.painter_at(rect);
@@ -27,6 +37,20 @@ pub(super) fn show(ui: &mut Ui, registry: &Registry, widths: &[f32], view: &mut 
             SortBy::Priority => is_priority,
             SortBy::Column(id) => id == column.id(),
         };
+        if column.id() == "enabled" {
+            // MO2-style "check all": checks or unchecks every visible mod.
+            let mut checked = all_enabled == Some(true);
+            let indeterminate = all_enabled.is_none();
+            let builder = egui::UiBuilder::new()
+                .max_rect(cell.shrink2(vec2(6.0, 0.0)))
+                .layout(egui::Layout::left_to_right(egui::Align::Center));
+            let mut child = ui.new_child(builder);
+            let check = egui::Checkbox::without_text(&mut checked).indeterminate(indeterminate);
+            if child.add(check).on_hover_text("Enable or disable all visible mods").changed() {
+                set_all = Some(checked);
+            }
+            continue;
+        }
         let resp = ui.interact(cell, ui.scope_id().with(("header", column.id())), Sense::click());
         let color = if active || resp.hovered() { p.text } else { p.text2 };
         painter.text(
@@ -49,4 +73,5 @@ pub(super) fn show(ui: &mut Ui, registry: &Registry, widths: &[f32], view: &mut 
             view.click_header(if is_priority { SortBy::Priority } else { SortBy::Column(column.id().to_owned()) });
         }
     }
+    set_all
 }

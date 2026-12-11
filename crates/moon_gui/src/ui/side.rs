@@ -37,36 +37,45 @@ impl App {
                     };
                     let current = visible.contains(&index).then(|| icon(&mut self.exe_icons, index)).flatten();
                     let image =
-                        crate::ui::exe_icons::image(current.as_ref(), 22.0).unwrap_or_else(|| Icon::Program.image());
-                    ui.add(image.fit_to_exact_size(vec2(22.0, 22.0)));
+                        crate::ui::exe_icons::image(current.as_ref(), 20.0).unwrap_or_else(|| Icon::Program.image());
                     let title = exes.get(index).filter(|e| !e.hidden).map_or("No program", |e| e.title.as_str());
-                    let combo = egui::ComboBox::from_id_salt("program")
-                        .selected_text(RichText::new(title).strong())
-                        .width((ui.available_width() - 150.0).max(100.0))
-                        .show_ui(ui, |ui| {
+                    // A button and a popup list rather than a combo box: icons per entry, a
+                    // bounded height, and the same menu style as everywhere else.
+                    let width = (ui.available_width() - 150.0).max(120.0);
+                    let picker = Button::new(RichText::new(format!("{title}  ▾")).strong())
+                        .icon(image, vec2(20.0, 20.0))
+                        .min_size(vec2(width, 30.0));
+                    let response = ui.add(picker).on_hover_text("Program to run (right-click one to pin it)");
+                    egui::Popup::menu(&response).width(width).show(|ui| {
+                        egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
                             for &i in &visible {
                                 let exe = &exes[i];
                                 let texture = icon(&mut self.exe_icons, i);
-                                let row = ui.horizontal(|ui| {
-                                    let image = crate::ui::exe_icons::image(texture.as_ref(), 16.0)
-                                        .unwrap_or_else(|| Icon::Program.image());
-                                    ui.add(image.fit_to_exact_size(vec2(16.0, 16.0)));
-                                    ui.selectable_value(&mut index, i, &exe.title)
-                                });
-                                row.inner.context_menu(|ui| {
+                                let image = crate::ui::exe_icons::image(texture.as_ref(), 16.0)
+                                    .unwrap_or_else(|| Icon::Program.image());
+                                let mut item = egui_glass::MenuItem::new(&exe.title).icon(image);
+                                if i == index {
+                                    item = item.trailing("✔");
+                                }
+                                let row = ui.add(item);
+                                if row.clicked() {
+                                    index = i;
+                                    ui.close();
+                                }
+                                row.context_menu(|ui| {
                                     let pin = if exe.toolbar { "Remove from tool bar" } else { "Add to tool bar" };
-                                    if ui.button(pin).clicked() {
+                                    if egui_glass::widgets::menu_item(ui, egui_glass::MenuItem::new(pin)) {
                                         self.actions.push(Action::PinExecutable(i, !exe.toolbar));
-                                        ui.close();
                                     }
                                 });
                             }
-                            ui.separator();
-                            if ui.selectable_label(false, "<Edit…>").clicked() {
-                                self.actions.push(Action::EditExecutables(index));
-                            }
                         });
-                    combo.response.on_hover_text("Right-click a program in the list to pin it to the tool bar");
+                        ui.separator();
+                        let edit = egui_glass::MenuItem::new("Edit executables…").icon(Icon::Executables.image());
+                        if egui_glass::widgets::menu_item(ui, edit) {
+                            self.actions.push(Action::EditExecutables(index));
+                        }
+                    });
                     self.run_index = index;
                     let can_run = !visible.is_empty() && !self.jobs.is_busy();
                     let run = Button::new(RichText::new("Run").size(15.0))
@@ -79,14 +88,14 @@ impl App {
                     if let Some(exe) = exes.get(index).filter(|_| !visible.is_empty()) {
                         crate::ui::icons::menu(ui, Icon::Link, "Shortcut", |ui| {
                             let pin = if exe.toolbar { "Remove from tool bar" } else { "Add to tool bar" };
-                            if ui.button(pin).clicked() {
+                            if ui.add(egui_glass::MenuItem::new(pin)).clicked() {
                                 self.actions.push(Action::PinExecutable(index, !exe.toolbar));
                                 ui.close();
                             }
                             for place in [Place::Desktop, Place::StartMenu] {
-                                if ui.button(format!("Create {} shortcut", place.label())).clicked() {
+                                let item = egui_glass::MenuItem::new(format!("Create {} shortcut", place.label()));
+                                if egui_glass::widgets::menu_item(ui, item) {
                                     self.actions.push(Action::Shortcut(index, place));
-                                    ui.close();
                                 }
                             }
                         });

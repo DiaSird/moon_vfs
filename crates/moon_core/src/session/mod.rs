@@ -5,11 +5,13 @@
 //! thousands costs a hash pass over the files, never a disk scan.
 
 mod backup;
+mod conflicts;
 mod manage;
 mod plugins;
 
 pub use self::{
     backup::{BackupKind, backup_label},
+    conflicts::FileConflicts,
     manage::validate_name,
 };
 

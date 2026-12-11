@@ -159,7 +159,7 @@ fn install(
         ui.add(egui::TextEdit::singleline(&mut guess.name).desired_width(320.0));
         ui.end_row();
         ui.label("Version");
-        ui.text_edit_singleline(&mut guess.version);
+        ui.add(egui::TextEdit::singleline(&mut guess.version));
         ui.end_row();
     });
     if exists {

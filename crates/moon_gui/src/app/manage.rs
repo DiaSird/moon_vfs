@@ -20,6 +20,8 @@ pub(crate) enum Manage {
     Rename(ModId, String),
     Remove(Vec<ModId>),
     SetColor(ModId, Option<[u8; 3]>),
+    /// Replace a mod's meta data (version, notes, ...) from the information window.
+    SetMeta(ModId, Box<moon_core::ModMeta>),
     /// Enable or disable every visible regular mod (MO2's "enable all visible").
     SetAllVisible(bool),
     OpenPath(PathBuf),
@@ -112,6 +114,7 @@ impl App {
                 }
                 result
             }
+            Manage::SetMeta(id, meta) => self.with_session(|s| s.set_meta(id, *meta).map(|()| "Saved".to_owned())),
             Manage::SetColor(id, color) => self.with_session(|s| {
                 let mut meta = s.meta(id).cloned().unwrap_or_default();
                 meta.color = color;

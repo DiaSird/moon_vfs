@@ -30,6 +30,12 @@ impl Selection {
         self.anchor = None;
     }
 
+    /// Select every id of `visible` (Ctrl+A), in display order.
+    pub fn select_all(&mut self, visible: &[ModId]) {
+        self.ids = visible.to_vec();
+        self.anchor = visible.first().copied();
+    }
+
     /// Handle a click on `id`. `visible` is the displayed order of ids.
     pub fn click(&mut self, id: ModId, ctrl: bool, shift: bool, visible: &[ModId]) {
         match (shift, self.anchor) {

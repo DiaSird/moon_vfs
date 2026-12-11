@@ -104,7 +104,7 @@ impl Paths {
         widgets::section_label(ui, "INSTANCE");
         ui.horizontal(|ui| {
             ui.label("Name");
-            ui.text_edit_singleline(&mut self.instance_name);
+            ui.add(egui::TextEdit::singleline(&mut self.instance_name));
         });
 
         widgets::section_label(ui, "PATHS");

@@ -96,7 +96,7 @@ impl Panel for DownloadsPanel {
         if refresh {
             self.refresh(&dir, ctx);
         }
-        ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Filter").desired_width(f32::INFINITY));
+        egui_glass::widgets::search_field(ui, &mut self.filter, "Filter", ui.available_width());
         if self.list.is_empty() {
             ui.label(RichText::new(format!("No archives in {}", dir.display())).color(p.text3));
             return;

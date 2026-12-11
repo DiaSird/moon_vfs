@@ -85,8 +85,15 @@ impl Grid<'_> {
     pub(crate) fn show(self, ui: &mut Ui) {
         let Self { session, registry, view, selection, drag, cache, actions } = self;
         let widths = column_widths(registry, ui.available_width() - links::GUTTER);
-        header::show(ui, registry, &widths, view, links::GUTTER);
         cache.refresh(session, view, registry);
+        let all_enabled = all_enabled(session, cache.visible_ids());
+        if let Some(enabled) = header::show(ui, registry, &widths, view, links::GUTTER, all_enabled) {
+            actions.push(Action::Manage(crate::app::Manage::SetAllVisible(enabled)));
+        }
+        // Ctrl+A selects every visible row, unless a text field has the keyboard.
+        if !ui.ctx().egui_wants_keyboard_input() && ui.input(|i| i.modifiers.command && i.key_pressed(egui::Key::A)) {
+            selection.select_all(cache.visible_ids());
+        }
         let picked = match selection.ids() {
             [one] => Some(*one),
             _ => None,
@@ -130,6 +137,17 @@ impl Grid<'_> {
         }
         finish_drag(ui, body.inner_rect, drag, line, actions);
     }
+}
+
+/// Whether the visible mods (separators aside) are all enabled, none, or some.
+fn all_enabled(session: &moon_core::Session, visible: &[moon_core::ModId]) -> Option<bool> {
+    let mut states = visible
+        .iter()
+        .filter_map(|id| session.mods().get(*id))
+        .filter(|e| e.kind == moon_core::ModKind::Regular)
+        .map(|e| e.enabled);
+    let first = states.next()?;
+    states.all(|s| s == first).then_some(first)
 }
 
 /// Column widths in points: declared widths, the name column takes what is left.

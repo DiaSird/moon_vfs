@@ -73,7 +73,7 @@ impl App {
 
 /// A menu entry that queues an action.
 fn entry(ui: &mut Ui, actions: &mut Vec<Action>, label: &str, action: Action) {
-    if ui.button(label).clicked() {
+    if ui.add(egui_glass::MenuItem::new(label)).clicked() {
         actions.push(action);
         ui.close();
     }
@@ -98,7 +98,8 @@ fn open_folders(ui: &mut Ui, session: &Session, home: &AppHome, actions: &mut Ve
     let instance = &session.instance;
     let mut open = |label: &str, path: std::path::PathBuf| {
         let exists = path.is_dir();
-        let response = ui.add_enabled(exists, egui::Button::new(label)).on_hover_text(path.display().to_string());
+        let response =
+            ui.add_enabled(exists, egui_glass::MenuItem::new(label)).on_hover_text(path.display().to_string());
         if response.clicked() {
             actions.push(Action::Manage(Manage::OpenPath(path)));
             ui.close();

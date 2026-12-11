@@ -34,6 +34,8 @@ pub(crate) enum Action {
     Open(crate::ui::dialogs::Dialog),
     /// Store the open instance's edited configuration (instance settings window).
     SaveInstance(Box<moon_core::InstanceConfig>),
+    /// Open the information window of a mod.
+    ModInfo(ModId),
     /// Open the executables window with a program selected.
     EditExecutables(usize),
     /// Open the settings window at a tab (`ui::settings_window::tab`).
@@ -76,6 +78,11 @@ impl App {
                 }
             }
             Action::OpenSettings(tab) => self.open_settings(tab),
+            Action::ModInfo(id) => {
+                if let Some(session) = &self.session {
+                    self.mod_info = Some(crate::ui::mod_info::ModInfo::new(session, id));
+                }
+            }
             Action::CloseInstance => {
                 self.session = None;
                 self.settings.last_instance = None;

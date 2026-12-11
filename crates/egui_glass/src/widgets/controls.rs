@@ -147,6 +147,9 @@ pub fn search_field(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> R
                 let resp = ui.add(
                     egui::TextEdit::singleline(text)
                         .frame(egui::Frame::NONE)
+                        // Text sits on its baseline; without descenders ("Filter") it looks
+                        // high when centered on the line box, so it is set a little lower.
+                        .margin(Margin { left: 0, right: 0, top: 3, bottom: 1 })
                         .hint_text(RichText::new(hint).color(p.text3))
                         .desired_width(width - 40.0),
                 );

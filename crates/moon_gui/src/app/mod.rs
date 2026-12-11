@@ -58,6 +58,8 @@ pub(crate) struct App {
     pub status: Option<Status>,
     pub new_game: Option<NewGame>,
     pub show_settings: bool,
+    /// The mod information window, when open.
+    pub mod_info: Option<crate::ui::mod_info::ModInfo>,
     /// The executables window, when open.
     pub executables: Option<crate::ui::executables::ExecutablesWindow>,
     /// The settings window's tab.
@@ -116,6 +118,7 @@ impl App {
             new_game: None,
             show_settings: false,
             executables: None,
+            mod_info: None,
             settings_tab: 0,
             paths_form: None,
             paths_first_run: false,

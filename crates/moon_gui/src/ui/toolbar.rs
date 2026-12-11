@@ -72,7 +72,7 @@ impl App {
                 self.actions.push(Action::Run(i));
             }
             response.context_menu(|ui| {
-                if ui.button("Remove from tool bar").clicked() {
+                if ui.add(egui_glass::MenuItem::new("Remove from tool bar")).clicked() {
                     self.actions.push(Action::PinExecutable(i, false));
                     ui.close();
                 }

@@ -110,7 +110,7 @@ impl PluginsPanel {
                 }
             });
         });
-        ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text("Filter").desired_width(f32::INFINITY));
+        egui_glass::widgets::search_field(ui, &mut self.filter, "Filter", ui.available_width());
     }
 
     /// One row: checkbox, name, origin, badges, index; click selects, drag reorders.
@@ -200,7 +200,7 @@ impl PluginsPanel {
         let names = self.selected_names(session);
         let all: Vec<String> = session.plugins().plugins().iter().map(|p| p.name.clone()).collect();
         let mut push = |this: &mut Self, ui: &mut Ui, label: &str, request: Request| {
-            if ui.button(label).clicked() {
+            if ui.add(egui_glass::MenuItem::new(label)).clicked() {
                 this.push(ctx, request);
                 ui.close();
             }

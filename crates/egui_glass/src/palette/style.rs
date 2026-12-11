@@ -17,8 +17,9 @@ impl Palette {
         v.window_stroke = Stroke::new(1.0, self.glass_border);
         v.window_corner_radius = CornerRadius::same(12);
         v.window_shadow = Shadow { offset: [0, 18], blur: 48, spread: 0, color: self.shadow };
-        v.popup_shadow = Shadow { offset: [0, 8], blur: 24, spread: 0, color: self.shadow.gamma_multiply(0.7) };
-        v.menu_corner_radius = CornerRadius::same(10);
+        // Menus and popups float well above the window: a wide, soft shadow and round corners.
+        v.popup_shadow = Shadow { offset: [0, 10], blur: 32, spread: 0, color: self.shadow.gamma_multiply(0.8) };
+        v.menu_corner_radius = CornerRadius::same(12);
         v.extreme_bg_color = self.fill2;
         v.text_edit_bg_color = Some(self.fill2);
         v.faint_bg_color = self.fill;
@@ -41,7 +42,9 @@ impl Palette {
         w.inactive.bg_stroke = Stroke::new(1.0, self.line);
         w.inactive.fg_stroke = Stroke::new(1.0, self.text);
         w.hovered.bg_fill = self.fill2;
-        w.hovered.weak_bg_fill = self.fill2;
+        // Also the highlight of egui's own menu entries (submenus): a tint of the accent,
+        // like `MenuItem`'s, readable with the normal text color.
+        w.hovered.weak_bg_fill = self.accent.gamma_multiply(0.35);
         w.hovered.bg_stroke = Stroke::new(1.0, self.line_strong);
         w.hovered.fg_stroke = Stroke::new(1.5, self.text);
         w.active.bg_fill = self.fill2;
@@ -62,7 +65,8 @@ impl Palette {
         sp.item_spacing = vec2(8.0, 6.0);
         sp.button_padding = vec2(10.0, 4.0);
         sp.interact_size.y = 24.0;
-        sp.menu_margin = Margin::same(6);
+        sp.menu_margin = Margin::same(5);
+        sp.menu_spacing = 2.0;
         sp.window_margin = Margin::same(14);
         sp.combo_width = 160.0;
         // The hit area of a scroll bar is `bar_width` wide: keep it wide enough to grab,

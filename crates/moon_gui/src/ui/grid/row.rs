@@ -25,6 +25,9 @@ pub(super) struct Row<'a> {
     pub left: f32,
 }
 
+/// Vertical move (points) before a press on a row becomes a drag: half a row.
+const DRAG_START: f32 = super::ROW_H * 0.5;
+
 /// What a row reports back to the grid.
 #[derive(Default)]
 pub(super) struct RowOut {
@@ -56,7 +59,18 @@ impl Row<'_> {
             let m = ui.input(|i| i.modifiers);
             selection.click(id, m.command, m.shift, visible);
         }
-        if draggable && resp.drag_started() {
+        // MO2 opens the mod information on a double click.
+        let mut info = None;
+        if resp.double_clicked() && entry.kind == ModKind::Regular {
+            info = Some(Action::ModInfo(id));
+        }
+        // A drag starts only after a real move: a press on a checkbox that wiggles a few
+        // pixels (or is held a moment) must not move the row.
+        let moved = ui.input(|i| match (i.pointer.press_origin(), i.pointer.latest_pos()) {
+            (Some(a), Some(b)) => (b.y - a.y).abs() > DRAG_START,
+            _ => false,
+        });
+        if draggable && drag.is_none() && resp.dragged() && moved {
             if !selection.contains(id) {
                 selection.click(id, false, false, visible);
             }
@@ -127,6 +141,7 @@ impl Row<'_> {
             ));
         }
         resp.context_menu(|ui| menu(ui, self.session, selection, id, &mut out));
+        out.action = out.action.or(info);
         out
     }
 }
@@ -145,7 +160,7 @@ fn to_action(action: RowAction, selection: &Selection) -> Action {
 
 /// A menu entry that sets the menu's result.
 fn act(ui: &mut Ui, slot: &mut Option<Action>, label: &str, action: Action) {
-    if ui.button(label).clicked() {
+    if ui.add(egui_glass::MenuItem::new(label)).clicked() {
         *slot = Some(action);
         ui.close();
     }
@@ -176,6 +191,10 @@ fn menu(ui: &mut Ui, session: &Session, selection: &Selection, id: moon_core::Mo
     let Some(entry) = session.mods().get(id) else { return };
     let slot = &mut out.action;
     let prompt = |title, text: String, then| Action::Open(Dialog::Prompt { title, text, then });
+    if entry.kind == moon_core::ModKind::Regular {
+        act(ui, slot, "Information…", Action::ModInfo(id));
+        ui.separator();
+    }
 
     act(ui, slot, "Create empty mod above", prompt("New mod", String::new(), Then::NewMod(Some((id, Side::Before)))));
     act(ui, slot, "Create empty mod below", prompt("New mod", String::new(), Then::NewMod(Some((id, Side::After)))));
@@ -221,7 +240,7 @@ fn menu(ui: &mut Ui, session: &Session, selection: &Selection, id: moon_core::Mo
                     }
                 }
             });
-            if ui.button("Reset").clicked() {
+            if ui.add(egui_glass::MenuItem::new("Reset")).clicked() {
                 *slot = Some(Action::Manage(Manage::SetColor(id, None)));
                 ui.close();
             }

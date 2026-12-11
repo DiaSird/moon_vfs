@@ -3,6 +3,7 @@
 
 mod button;
 mod controls;
+mod menu_item;
 mod misc;
 
-pub use self::{button::*, controls::*, misc::*};
+pub use self::{button::*, controls::*, menu_item::*, misc::*};

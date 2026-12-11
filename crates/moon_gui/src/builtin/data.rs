@@ -152,8 +152,10 @@ impl DataPanel {
                 ui.label(RichText::new(format!("{} files", session.overlay().len())).small());
             });
         });
-        let filter = egui::TextEdit::singleline(&mut self.filter).hint_text("Filter").desired_width(f32::INFINITY);
-        self.dirty |= ui.add(filter).changed();
+        // The clear button empties the text without a `changed` response: compare lengths.
+        let before = self.filter.len();
+        let edited = egui_glass::widgets::search_field(ui, &mut self.filter, "Filter", ui.available_width()).changed();
+        self.dirty |= edited || self.filter.len() != before;
     }
 
     /// The real file behind a virtual path: in the winning mod or the overwrite directory.
@@ -208,7 +210,7 @@ impl DataPanel {
                 let origin = session.mod_of_layer(it.winner);
                 response.context_menu(|ui| {
                     let mut push = |ui: &mut Ui, label: &str, request: Request| {
-                        if ui.button(label).clicked() {
+                        if ui.add(egui_glass::MenuItem::new(label)).clicked() {
                             ctx.requests.push(request);
                             ui.close();
                         }
