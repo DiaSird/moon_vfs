@@ -1,0 +1,278 @@
+# Lua plugins (design)
+
+Status: design only, nothing implemented yet. This page is the plan to build from; change it
+as decisions change.
+
+## Why
+
+MO2's plugins are what make it useful for games its authors never touched: a user drops a
+Python file into `plugins/` and MO2 gains an installer for a new archive layout, a tool, a
+check, or a whole game. A plugin system only has value if it works at run time, without
+rebuilding moon_vfs. The compiled-in `moon_plugin` traits (grid columns, side panels,
+built-in tools) stay as they are: they are the internal seams. Lua plugins are the
+external ones.
+
+Lua (through `mlua`, Lua 5.4) because:
+- it is small, embeds without a runtime to install (MO2 ships a whole Python);
+- it is fast enough for what plugins do: walking a file tree, comparing versions;
+- it can be sandboxed: a plugin sees only the functions we hand it.
+
+## What MO2 plugins do
+
+Counted from the plugins of a real MO2 install (`plugins/` of MO2 2.5, with basic_games and
+the common third-party ones):
+
+- `IPluginInstallerSimple`: installers for layouts MO2 does not understand (MH Wilds,
+  Unreal pak mods, Witcher 3, installer wizards). The most common kind after games.
+- `IPluginTool`: an entry in the Tools menu that opens a dialog.
+- `IPluginGame`: a game definition, with code where the data is not enough (basic_games
+  turns most of these into data, which moon_vfs already reads).
+- `IPluginDiagnose`: a problem shown with the warning icon, with an optional fix.
+- `IPluginFileMapper`: extra mappings into the VFS (SKSE log redirection).
+- `IPluginPreview`: a preview of a file type in the data tab.
+- Plain `IPlugin` with callbacks: `onAboutToRun`, `onFinishedRun`,
+  `onUserInterfaceInitialized`, mod and profile changes.
+
+The APIs they use most: `IFileTree` (by far), plugin settings, the managed game's
+directories, the mod list, the plugin list, the profile, `findFiles` and
+`getFileOrigins`.
+
+## Layout on disk
+
+```
+<home>/plugins/
+  wilds_installer/
+    init.lua        -- returns the plugin table
+    README.md       -- optional
+  my_tool/
+    init.lua
+    lib/helpers.lua -- `require "helpers"` resolves inside the plugin folder only
+```
+
+One folder per plugin. `init.lua` is run once at load and returns a table that describes
+the plugin and holds its functions:
+
+```lua
+return {
+  id = "wilds_installer",          -- unique; settings are stored under it
+  name = "MH Wilds installer",
+  version = "1.0.0",
+  author = "someone",
+  description = "Puts REFramework scripts and pak mods where the game reads them.",
+  games = { "monsterhunterwilds" }, -- empty or absent: every game
+
+  settings = { ... },               -- see Settings
+  installer = { ... },              -- any of the kinds below
+  tool = { ... },
+  on = { ... },
+}
+```
+
+A plugin that fails to load (syntax error, wrong table) is listed in Settings › Plugins
+with its error and stays off; the rest of moon_vfs is not affected.
+
+## Kinds
+
+### Installer (phase 1)
+
+Asked, in priority order, before the built-in installers. MO2's
+`IPluginInstallerSimple`.
+
+```lua
+installer = {
+  priority = 50,                   -- higher first; the built-in FOMOD installer is 100
+  supported = function(tree) return tree:find("reframework") ~= nil end,
+  install = function(tree, ctx)
+    -- move things around, return the tree to install, or nil to cancel
+    for _, pak in ipairs(tree:glob("**/*.pak")) do
+      pak:move_to("pak_mods/" .. pak:name())
+    end
+    return tree
+  end,
+}
+```
+
+`tree` is a view of the archive's entries (nothing is extracted while the plugin runs):
+- `tree:entries()`, `tree:find(path)`, `tree:glob(pattern)`
+- an entry: `name()`, `path()`, `is_dir()`, `parent()`, `children()`, `move_to(path)`,
+  `remove()`, `rename(name)`
+- `tree:merge(dir)` (move a folder's content up), `tree:mkdir(path)`
+
+The returned tree becomes the list of moves applied after extraction, the same way the
+FOMOD installer and the placement rules work now.
+
+### Tool (phase 1)
+
+An entry in the Tools menu. MO2's `IPluginTool`.
+
+```lua
+tool = {
+  title = "Rename pak mods",
+  run = function(ctx)
+    local answer = ctx.ui.ask {
+      title = "Rename pak mods",
+      fields = {
+        { id = "prefix", kind = "text", label = "Prefix", default = "zz_" },
+        { id = "dry", kind = "bool", label = "Only show what changes" },
+      },
+    }
+    if not answer then return end
+    ...
+  end,
+}
+```
+
+Dialogs are declarative (`ctx.ui.ask`, `ctx.ui.confirm`, `ctx.ui.choose`, `ctx.ui.notify`)
+so they look like the rest of moon_vfs and need no GUI code in the plugin. A free-form UI
+is phase 3.
+
+### Events (phase 1)
+
+```lua
+on = {
+  before_run = function(ctx, run)   -- run.program, run.args, run.env, run.cwd
+    run.args[#run.args + 1] = "-skipintro"
+    -- return false to cancel the launch
+  end,
+  after_run = function(ctx, run, exit_code) end,
+  installed = function(ctx, mod) end,
+  mod_toggled = function(ctx, mod, enabled) end,
+  profile_changed = function(ctx, old, new) end,
+  instance_opened = function(ctx) end,
+}
+```
+
+`before_run` may change the arguments, the environment and the working directory; the
+program itself only through the executables list, so the user always sees what runs.
+
+### Diagnose (phase 2)
+
+```lua
+diagnose = {
+  check = function(ctx)
+    if not ctx.game.file_exists("dinput8.dll") and ctx.mods.enabled("REFramework") then
+      return {{
+        short = "REFramework is enabled but dinput8.dll is missing",
+        long = "...",
+        fix = function(ctx) ... end,   -- optional; adds a Fix button
+      }}
+    end
+  end,
+}
+```
+
+Shown with the existing problems indicator. Checks run after refresh, on a job thread.
+
+### Game definition (phase 2)
+
+A table with the same fields as a TOML game definition (`id`, `name`, `steam_ids`,
+`data_dir`, `executables`, ...), plus optional functions where data is not enough:
+`detect(dir)`, `save_dir(ctx)`, `data_checker(tree)`. Most games need only the table, and
+MO2 basic_games plugins keep being read as they are now.
+
+### File mapper (phase 2)
+
+```lua
+mapper = {
+  mappings = function(ctx)
+    return {{ source = ctx.paths.overwrite .. "/SKSE", target = ctx.paths.documents .. "/SKSE", create = true }}
+  end,
+}
+```
+
+Added to `MountPlan.extra` at launch, the place the documents folder INIs go now.
+
+### Preview (phase 3)
+
+`preview = { extensions = { "lua", "txt" }, text = function(path) ... end }`: a text or
+image preview in the data tab.
+
+## The `ctx` API
+
+Every function above gets `ctx`, valid for that call only.
+
+- `ctx.game`: `id`, `name`, `dir`, `data_dir`, `documents_dir`, `saves_dir`,
+  `file_exists(rel)`
+- `ctx.instance`: `name`, `dir`, `mods_dir`, `downloads_dir`, `overwrite_dir`
+- `ctx.profile`: `name`, `dir`, `local_inis`, `local_saves`
+- `ctx.mods`: `list()` (name, enabled, priority, version, nexus id, kind),
+  `get(name)`, `enabled(name)`, `set_enabled(names, bool)`, `path(name)`
+- `ctx.plugins`: the plugin list (name, enabled, load index, master, light)
+- `ctx.vfs`: `find(pattern)`, `origin(rel)` (the winning mod), `origins(rel)` (all mods
+  providing it): what MO2's `findFiles` and `getFileOrigins` give
+- `ctx.settings`: the plugin's own settings, read and written
+- `ctx.log.info/warn/error(text)`: into the log window, prefixed with the plugin id
+- `ctx.ui`: the dialogs above, `notify(text)`
+- `ctx.fs`: `read`, `write`, `list`, `exists`, `copy`, `move`, `remove`, limited to the
+  game, instance and home folders
+- `ctx.run(program, args)`: start a program; asks the user once per plugin and program
+- `ctx.version.compare(a, b)`: the comparison the update check uses
+
+Writes to the mod list or profile go through the same edit path as the GUI (undo, save,
+refresh), never to files behind its back.
+
+## Settings
+
+Declared, typed, stored in the home's SQLite store under `plugin_settings/<plugin id>`.
+Settings › Plugins builds their UI; the plugin never draws it.
+
+```lua
+settings = {
+  { id = "rename_paks", kind = "bool", label = "Rename pak files on launch", default = false },
+  { id = "prefix", kind = "text", label = "Prefix", default = "zz_" },
+  { id = "mode", kind = "choice", label = "Mode", choices = { "fast", "safe" }, default = "safe" },
+  { id = "limit", kind = "number", label = "Limit", default = 10, min = 0, max = 100 },
+}
+```
+
+Settings › Plugins also lists every plugin (on/off, version, author, load error) and
+has a button to open the plugins folder and one to reload them.
+
+## Sandbox and safety
+
+- Only the safe standard libraries: `string`, `table`, `math`, `utf8`, `coroutine`. No
+  `io`, `os.execute`, `debug`, `load` of binary chunks, or `package.loadlib`. File and
+  process access only through `ctx.fs` and `ctx.run`.
+- `require` resolves inside the plugin's own folder.
+- A call has a time budget (instruction-count hook); a plugin stuck in a loop is stopped,
+  reported and turned off for the session.
+- A plugin error never crashes moon_vfs: it is logged with the plugin id and the Lua trace,
+  and the step it took part in falls back to the built-in behavior (an installer error
+  goes to the next installer).
+- Plugins are code from strangers. The first time a plugin is found, it is listed as new
+  and stays off until the user turns it on.
+
+## Running them
+
+- One Lua state per plugin, owned by a plugin thread; the GUI sends requests to it and gets
+  answers back, like the job threads. The GUI thread never runs Lua, so a slow plugin
+  cannot freeze the window.
+- `ctx` data is a snapshot taken for the call; changes come back as requests the GUI applies
+  (the `moon_plugin::Request` path used by the built-in tools).
+- Plugins load at start and when Reload is pressed; editing `init.lua` and pressing Reload is
+  the development loop.
+
+## Crates
+
+- `moon_lua` (new): the mlua embedding, the sandbox, the `ctx` bindings, the file tree view.
+  Depends on `moon_core`, not on the GUI.
+- `moon_plugin`: gains the request and event types the Lua side needs; the GUI dispatches
+  them to `moon_lua` as it does for built-in plugins.
+- `moon_gui`: Settings › Plugins, the Tools menu entries, the dialog renderer for
+  `ctx.ui`, the event calls at the existing seams (launch, install, toggle, profile).
+
+## Phases
+
+1. Loading, settings, installer, tool, events. Enough for the MO2 plugins people use most
+   (installers for new layouts, launch hooks, small tools).
+2. Diagnose, game definition, file mapper.
+3. Preview, free-form UI.
+
+## Open questions
+
+- Plugin updates and sharing: a folder is enough at first; a list fetched from somewhere
+  is a later question.
+- Whether installers may run code after extraction (on real files) or only plan moves.
+  Planned moves only for now: they can be shown and undone.
+- Whether to also read MO2's Python plugins. Not planned: it needs a Python runtime, and the
+  data-only part (basic_games) is read already.
