@@ -3,6 +3,8 @@
 
 use std::sync::Arc;
 
+use moon_overlay::{LayerConflicts, ModFiles};
+
 use super::Session;
 use crate::ModId;
 
@@ -21,8 +23,30 @@ impl Session {
     /// The conflicts of a mod, by file. Empty for a mod that is not active: inactive mods
     /// take no part in the overlay. Computed on demand (one lookup per file of the mod).
     pub fn file_conflicts(&self, id: ModId) -> FileConflicts {
+        match (self.layer_of(id), self.files(id)) {
+            (Some(layer), Some(files)) => self.conflicts_in(layer, files),
+            _ => FileConflicts::default(),
+        }
+    }
+
+    /// The conflicts of the overwrite directory, by file. It is the top layer, so it only
+    /// wins or is unique.
+    pub fn overwrite_conflicts(&self) -> FileConflicts {
+        self.conflicts_in(self.overwrite_layer(), self.overwrite_files())
+    }
+
+    /// Conflict summary of the overwrite directory.
+    pub fn overwrite_summary(&self) -> Option<&LayerConflicts> {
+        self.overlay().conflicts(self.overwrite_layer())
+    }
+
+    /// The overlay layer of the overwrite directory: after every active mod.
+    fn overwrite_layer(&self) -> u32 {
+        self.layers.len() as u32
+    }
+
+    fn conflicts_in(&self, layer: u32, files: &ModFiles) -> FileConflicts {
         let mut out = FileConflicts::default();
-        let (Some(layer), Some(files)) = (self.layer_of(id), self.files(id)) else { return out };
         let other = |l: u32| self.mod_of_layer(l);
         for file in files.iter() {
             let Some(slot) = self.overlay().get(&file.key) else { continue };

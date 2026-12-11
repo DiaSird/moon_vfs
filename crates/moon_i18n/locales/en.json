@@ -560,6 +560,7 @@
     "col_other_mods": "Other mods",
     "col_path": "Path",
     "col_state": "State",
+    "folder_counts": "Overwrites {wins} · overwritten {loses}",
     "loses_to": "Loses to",
     "no_files": "No files.",
     "select_a_mod": "Select a mod.",
@@ -567,6 +568,8 @@
     "state_inactive": "Inactive",
     "state_overwrites": "Overwrites",
     "state_overwritten": "Overwritten",
+    "tree": "Tree",
+    "tree_hint": "Show the files in their folders; off: one flat list",
     "wins_over": "Wins over"
   },
   "mod_info": {

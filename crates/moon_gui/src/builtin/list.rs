@@ -203,7 +203,8 @@ fn menu(ui: &mut Ui, columns: &[Col<'_>], view: &mut ListView) {
     }
     ui.separator();
     if ui.add(MenuItem::new(t(k::mods::RESET_COLUMNS))).clicked() {
-        *view = ListView::default();
+        // Columns only: a tree or flat display stays as chosen.
+        *view = ListView { flat: view.flat, ..ListView::default() };
         ui.close();
     }
 }

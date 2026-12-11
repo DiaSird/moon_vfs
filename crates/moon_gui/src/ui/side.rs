@@ -14,6 +14,8 @@ use crate::{
 impl App {
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui) {
         let p = Palette::get(&self.ctx);
+        // Picking a mod leaves the overwrite row.
+        self.overwrite_selected &= self.selection.is_empty();
         let Some(session) = &self.session else { return };
         let transfers = self.transfers();
         let available = ui.available_width();
@@ -201,6 +203,7 @@ impl App {
                     let mut ctx = PanelCtx {
                         session,
                         selection: self.selection.ids(),
+                    overwrite: self.overwrite_selected,
                         generation: self.rows.generation(),
                         requests: &mut requests,
                         lists: &mut self.settings.lists,

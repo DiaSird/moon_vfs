@@ -67,6 +67,8 @@ pub(crate) struct App {
     /// The grid's row order, rebuilt only when the list or the view changes.
     pub rows: crate::ui::grid::RowsCache,
     pub selection: Selection,
+    /// The overwrite row is selected; dropped as soon as a mod is (see `overwrite_shown`).
+    pub overwrite_selected: bool,
     pub drag: Option<Drag>,
     pub jobs: Jobs,
     pub status: Option<Status>,
@@ -156,6 +158,7 @@ impl App {
             registry,
             session: None,
             selection: Selection::default(),
+            overwrite_selected: false,
             drag: None,
             status: None,
             sorting: false,

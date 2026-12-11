@@ -21,6 +21,9 @@ pub struct ListView {
     /// `None`: the list's own default order.
     #[serde(default)]
     pub sort: Option<SortKey>,
+    /// A list that can also show its rows as a folder tree shows them flat instead.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub flat: bool,
 }
 
 /// Every list's view, by list id.

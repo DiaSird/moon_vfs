@@ -119,6 +119,8 @@ pub struct PanelCtx<'a> {
     pub session: &'a Session,
     /// Selected mods, in list order.
     pub selection: &'a [ModId],
+    /// The overwrite row is selected instead of mods (the selection is then empty).
+    pub overwrite: bool,
     /// Changes whenever the mod list or its files change: compare it to refresh caches.
     pub generation: u64,
     pub requests: &'a mut Vec<Request>,

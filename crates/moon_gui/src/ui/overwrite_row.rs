@@ -16,7 +16,8 @@ pub(crate) const ROW_H: f32 = 26.0;
 /// Mods listed in "Move content to mod" before it scrolls.
 const MENU_H: f32 = 360.0;
 
-pub(crate) fn overwrite_row(ui: &mut Ui, session: &Session, out: &mut Vec<Action>) {
+/// `selected`: the row is the selection, its files are in the Files tab.
+pub(crate) fn overwrite_row(ui: &mut Ui, session: &Session, selected: bool, out: &mut Vec<Action>) {
     let p = Palette::get(ui.ctx());
     let files = session.overwrite_files().len();
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
@@ -24,7 +25,11 @@ pub(crate) fn overwrite_row(ui: &mut Ui, session: &Session, out: &mut Vec<Action
     // to no mod, so a profile switch or a clean-up would lose them.
     let (fill, text) = if files > 0 { (p.danger.gamma_multiply(0.18), p.text) } else { (p.fill, p.text3) };
     let fill = if response.hovered() { fill.gamma_multiply(1.6) } else { fill };
-    ui.painter().rect_filled(rect.shrink2(vec2(2.0, 1.0)), 4.0, fill);
+    let shape = rect.shrink2(vec2(2.0, 1.0));
+    ui.painter().rect_filled(shape, 4.0, fill);
+    if selected {
+        ui.painter().rect_stroke(shape, 4.0, egui::Stroke::new(1.5, p.accent), egui::StrokeKind::Inside);
+    }
     let font = egui::TextStyle::Body.resolve(ui.style());
     ui.painter().text(rect.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, t(k::mods::OVERWRITE), font, text);
     let small = egui::TextStyle::Small.resolve(ui.style());
@@ -32,6 +37,10 @@ pub(crate) fn overwrite_row(ui: &mut Ui, session: &Session, out: &mut Vec<Action
     ui.painter().text(rect.right_center() - vec2(12.0, 0.0), Align2::RIGHT_CENTER, count, small, p.text3);
 
     let dir = session.instance.overwrite_dir();
+    // A click shows its files, as a click on a mod does; a double click opens the folder.
+    if response.clicked() || response.secondary_clicked() {
+        out.push(Action::SelectOverwrite);
+    }
     if response.double_clicked() {
         out.push(Action::Manage(Manage::OpenPath(dir.clone())));
     }

@@ -36,6 +36,8 @@ pub(crate) enum Action {
     ImportMo2Games,
     ExportMo2,
     SaveSettings,
+    /// Select the overwrite row: the Files tab lists what games and tools wrote there.
+    SelectOverwrite,
     /// Mod and profile management (see `manage`).
     Manage(super::Manage),
     /// Install an archive as a mod (after the install dialog): guessed or edited name, and what
@@ -85,6 +87,14 @@ impl App {
                 match super::shortcut::create(place, session.instance.name(), &exe.title, &icon) {
                     Ok(path) => self.info(format!("Created {}", path.display())),
                     Err(e) => self.error(format!("Shortcut: {e}")),
+                }
+            }
+            Action::SelectOverwrite => {
+                self.selection.clear();
+                self.overwrite_selected = true;
+                if self.settings.side_tab != "files" {
+                    "files".clone_into(&mut self.settings.side_tab);
+                    self.actions.push(Action::SaveSettings);
                 }
             }
             Action::PinExecutable(index, pin) => {
