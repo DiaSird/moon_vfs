@@ -103,14 +103,19 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
             }
 
             widgets::section_label(ui, t(k::common::OPTIONS));
-            let mut to_mod = !exe.output_mod.is_empty();
+            // Switched on before a mod is picked: remembered here, or the switch would read
+            // the still empty mod name and turn itself off again the next frame.
+            let pending = ui.scope_id().with(("output_mod_on", *selected));
+            let mut to_mod = !exe.output_mod.is_empty() || ui.data(|d| d.get_temp(pending).unwrap_or(false));
             ui.horizontal(|ui| {
                 if ui
                     .add(Switch::new(&mut to_mod, t(k::executables::CREATE_FILES_IN_MOD_INSTEAD_OF_OVERWRITE)))
                     .changed()
-                    && !to_mod
                 {
-                    exe.output_mod.clear();
+                    ui.data_mut(|d| d.insert_temp(pending, to_mod));
+                    if !to_mod {
+                        exe.output_mod.clear();
+                    }
                 }
                 if to_mod {
                     let shown = if exe.output_mod.is_empty() {
