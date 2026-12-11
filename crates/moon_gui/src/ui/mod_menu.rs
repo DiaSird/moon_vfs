@@ -33,6 +33,14 @@ fn act(ui: &mut Ui, out: &mut Vec<Action>, label: &str, action: Action) {
     }
 }
 
+/// An archive to install, picked in the downloads directory.
+fn pick_archive(session: &Session) -> Option<std::path::PathBuf> {
+    let downloads = session.instance.downloads_dir();
+    let dialog = rfd::FileDialog::new().add_filter(t(k::common::ARCHIVES), &["zip", "7z", "rar"]);
+    let dialog = if downloads.is_dir() { dialog.set_directory(downloads) } else { dialog };
+    dialog.pick_file()
+}
+
 fn prompt(title: &'static str, text: String, then: Then) -> Action {
     Action::Open(Dialog::Prompt { title, text, then })
 }
@@ -49,13 +57,11 @@ pub(crate) fn all_mods(ui: &mut Ui, session: &Session, near: Option<ModId>, out:
         .clicked()
     {
         ui.close();
-        let downloads = session.instance.downloads_dir();
-        let dialog = rfd::FileDialog::new().add_filter(t(k::common::ARCHIVES), &["zip", "7z", "rar"]);
-        let dialog = if downloads.is_dir() { dialog.set_directory(downloads) } else { dialog };
-        if let Some(file) = dialog.pick_file() {
-            out.push(Action::ModTool(
-                near.map_or(ModTool::Install(file.clone()), |id| ModTool::InstallAbove(file, id)),
-            ));
+        if let Some(file) = pick_archive(session) {
+            out.push(Action::ModTool(match near {
+                Some(id) => ModTool::InstallNear(file, id, Side::Before),
+                None => ModTool::Install(file),
+            }));
         }
     }
     let place = near.map(|id| (id, Side::Before));
@@ -127,6 +133,21 @@ pub(crate) fn row(ui: &mut Ui, session: &Session, selection: &Selection, id: Mod
             }
         }
         ModKind::Separator => {
+            // "Inside": right after the separator, the top of its group.
+            if ui.add(MenuItem::new(t(k::mods::INSTALL_MOD_INSIDE))).clicked() {
+                ui.close();
+                if let Some(file) = pick_archive(session) {
+                    out.push(Action::ModTool(ModTool::InstallNear(file, id, Side::After)));
+                }
+            }
+            let inside = Then::NewMod(Some((id, Side::After)));
+            act(
+                ui,
+                &mut out,
+                t(k::mods::CREATE_EMPTY_MOD_INSIDE),
+                prompt(t(k::dialog::NEW_MOD), String::new(), inside),
+            );
+            ui.separator();
             act(ui, &mut out, t(k::mods::COLLAPSE_ALL), Action::Manage(Manage::SetAllCollapsed(true)));
             act(ui, &mut out, t(k::mods::COLLAPSE_OTHERS), Action::ModTool(ModTool::CollapseOthers(id)));
             act(ui, &mut out, t(k::mods::EXPAND_ALL), Action::Manage(Manage::SetAllCollapsed(false)));

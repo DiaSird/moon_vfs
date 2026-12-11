@@ -48,9 +48,10 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 ### Mod list context menu
 - [x] Create empty mod / separator above
 - [x] Create empty mod below, separator below
-- [ ] Create empty mod inside (a separator)
+- [x] Create empty mod inside (a separator)
 - [x] Install mod above
-- [ ] Install mod below / inside
+- [x] Install mod inside (a separator)
+- [ ] Install mod below
 - [x] Rename, remove (mods and separators), select / reset color
 - [x] Enable / disable selected, enable / disable all (visible)
 - [ ] Enable / disable all matching mods (filter)

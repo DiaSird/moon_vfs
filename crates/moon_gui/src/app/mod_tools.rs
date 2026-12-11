@@ -12,8 +12,9 @@ use super::App;
 pub(crate) enum ModTool {
     /// Install an archive where installs go (the list options' "Install mod").
     Install(PathBuf),
-    /// Install an archive, placing the new mod before this one (MO2's "Install mod above").
-    InstallAbove(PathBuf, ModId),
+    /// Install an archive, placing the new mod next to this one (MO2's "Install mod above",
+    /// and "inside" a separator: right after it).
+    InstallNear(PathBuf, ModId, Side),
     /// Install the mod again from the archive it came from.
     Reinstall(ModId),
     /// Copy a mod to `<name>_backup<n>`, placed after it.
@@ -28,9 +29,9 @@ impl App {
         let Some(session) = &self.session else { return };
         match tool {
             ModTool::Install(archive) => self.ask_install(archive),
-            ModTool::InstallAbove(archive, id) => {
+            ModTool::InstallNear(archive, id, side) => {
                 self.ask_install(archive);
-                self.install_near = Some((id, Side::Before));
+                self.install_near = Some((id, side));
             }
             ModTool::Reinstall(id) => {
                 let Some(entry) = session.mods().get(id) else { return };
