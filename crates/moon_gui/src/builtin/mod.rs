@@ -6,6 +6,7 @@
 mod columns;
 mod data;
 mod downloads;
+mod list;
 mod mod_files;
 mod plugins;
 mod saves;

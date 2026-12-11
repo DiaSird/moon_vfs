@@ -74,6 +74,8 @@ pub enum Request {
     Reveal(std::path::PathBuf),
     /// Move files to the recycle bin (saves, downloads).
     Trash(Vec<std::path::PathBuf>),
+    /// Scan every mod's files again (files changed outside the app).
+    Rescan,
     /// Select a mod in the grid.
     Select(ModId),
     /// Hide files of a mod from the game (MO2's `.mohidden` rename); paths as the overlay
@@ -100,6 +102,8 @@ pub struct PanelCtx<'a> {
     /// Changes whenever the mod list or its files change: compare it to refresh caches.
     pub generation: u64,
     pub requests: &'a mut Vec<Request>,
+    /// The user's layout of each list (columns, sort), by list id; saved by the app.
+    pub lists: &'a mut moon_grid::ListViews,
 }
 
 /// A tab of the side panel.

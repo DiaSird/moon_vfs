@@ -7,13 +7,12 @@
 mod row;
 
 use egui::{Align, Layout, RichText, ScrollArea, Ui};
-use egui_glass::{
-    Button, Palette,
-    widgets::{Column, SortBy, Width, list_header},
-};
+use egui_glass::{Button, Palette, widgets::SortBy};
 use moon_core::Session;
 use moon_plugin::{Panel, PanelCtx, Request};
 use rustc_hash::FxHashSet;
+
+use super::list::{self, Col, Width};
 
 const ROW: f32 = 22.0;
 
@@ -55,8 +54,6 @@ pub(super) struct PluginsPanel {
     /// Selected plugins, by lowercase name (names survive reordering, indexes do not).
     selected: FxHashSet<String>,
     filter: String,
-    /// The view's order; the load order itself changes only by moving plugins.
-    sort: Option<SortBy>,
 }
 
 impl PluginsPanel {
@@ -179,23 +176,22 @@ impl Panel for PluginsPanel {
             return;
         }
         let mut shown = shown;
-        let sort = *self.sort.get_or_insert(SortBy::new(row::PRIORITY, false));
-        self.sort_rows(ctx.session, &mut shown, sort);
         let columns = [
-            Column::new("Name", Width::Fill),
-            Column::new("Mod", Width::Share(0.22)),
-            Column::new("Flags", Width::Fixed(34.0)),
-            Column::new("Priority", Width::Fixed(46.0)),
-            Column::new("Index", Width::Fixed(48.0)),
+            Col::new("name", "Name", Width::Fill),
+            Col::new("mod", "Mod", Width::Share(0.22)),
+            Col::new("flags", "Flags", Width::Fixed(34.0)),
+            Col::new("priority", "Priority", Width::Fixed(46.0)),
+            Col::new("index", "Index", Width::Fixed(48.0)),
         ];
-        let mut sort = sort;
-        let (cols, _) = list_header(ui, &columns, &mut sort);
-        self.sort = Some(sort);
+        let view = ctx.lists.entry("plugins".to_owned()).or_default();
+        let head = list::header(ui, &columns, view, SortBy::new(row::PRIORITY, false));
+        let sort = head.sort;
+        self.sort_rows(ctx.session, &mut shown, sort);
         let can_drag = sort == SortBy::new(row::PRIORITY, false);
         ui.spacing_mut().item_spacing.y = 0.0;
         ScrollArea::vertical().auto_shrink(false).show_rows(ui, ROW, shown.len(), |ui, range| {
             for &i in &shown[range] {
-                self.row(ui, ctx, i, &cols, can_drag);
+                self.row(ui, ctx, i, &head, can_drag);
             }
         });
     }

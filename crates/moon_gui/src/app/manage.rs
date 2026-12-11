@@ -237,6 +237,7 @@ impl App {
                 Ok(()) => self.info(format!("Moved {} file(s) to the recycle bin", paths.len())),
                 Err(e) => self.error(e.to_string()),
             },
+            moon_plugin::Request::Rescan => self.actions.push(super::Action::Rescan),
             moon_plugin::Request::Select(id) => self.selection.click(id, false, false, &[]),
             moon_plugin::Request::HideFiles(id, rels) => self.manage(Manage::HideFiles(id, rels)),
             moon_plugin::Request::UnhideFiles(id, rels) => self.manage(Manage::UnhideFiles(id, rels)),

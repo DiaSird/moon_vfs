@@ -52,6 +52,8 @@ pub(crate) struct GuiSettings {
     /// Multiplies the glass alpha (0 = clear, 1 = theme, 2 = twice as opaque).
     pub glass_opacity: f32,
     pub view: ViewState,
+    /// Columns and sort of the side panel lists, by list id.
+    pub lists: moon_grid::ListViews,
     pub last_instance: Option<String>,
     /// Id of the side panel tab shown last (ids survive tabs being added or reordered).
     pub side_tab: String,
@@ -76,6 +78,7 @@ impl Default for GuiSettings {
             ui_scale: UI_SCALES[1].1,
             language: "system".into(),
             view: ViewState::new(),
+            lists: moon_grid::ListViews::new(),
             last_instance: None,
             side_tab: String::new(),
             backend: BackendChoice::Auto,

@@ -6,12 +6,11 @@
 
 use std::path::{Path, PathBuf};
 
-use egui::{Align2, Rect, RichText, ScrollArea, Sense, TextStyle, Ui, pos2, vec2};
-use egui_glass::{
-    Button, MenuItem, Palette,
-    widgets::{Column, SortBy, Width, list_header},
-};
+use egui::{RichText, ScrollArea, Sense, Ui, vec2};
+use egui_glass::{Button, MenuItem, Palette, widgets::SortBy};
 use moon_i18n::t;
+
+use super::list::{self, Cells, Col, Width};
 use moon_plugin::{Panel, PanelCtx, Request};
 use rustc_hash::FxHashSet;
 
@@ -22,6 +21,8 @@ struct Download {
     path: PathBuf,
     name: String,
     size: u64,
+    /// Seconds since the Unix epoch of the last write (MO2's "File time").
+    modified: u64,
     installed: bool,
 }
 
@@ -31,13 +32,13 @@ pub(super) struct DownloadsPanel {
     key: Option<(PathBuf, u64)>,
     list: Vec<Download>,
     filter: String,
-    sort: SortBy,
 }
 
 /// Header columns.
 const NAME: usize = 0;
 const SIZE: usize = 1;
-const STATUS: usize = 2;
+const TIME: usize = 2;
+const STATUS: usize = 3;
 
 impl DownloadsPanel {
     fn refresh(&mut self, dir: &Path, ctx: &PanelCtx<'_>) {
@@ -59,8 +60,13 @@ impl DownloadsPanel {
             .filter(|p| moon_archive::is_archive(p))
             .map(|path| {
                 let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+                let meta = path.metadata().ok();
                 Download {
-                    size: path.metadata().map_or(0, |m| m.len()),
+                    size: meta.as_ref().map_or(0, std::fs::Metadata::len),
+                    modified: meta
+                        .and_then(|m| m.modified().ok())
+                        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                        .map_or(0, |d| d.as_secs()),
                     installed: installed.contains(&name.to_lowercase()),
                     name,
                     path,
@@ -115,17 +121,20 @@ impl Panel for DownloadsPanel {
         let mut shown: Vec<&Download> =
             self.list.iter().filter(|d| needle.is_empty() || d.name.to_lowercase().contains(&needle)).collect();
         let columns = [
-            Column::new("Name", Width::Fill),
-            Column::new("Size", Width::Fixed(64.0)),
-            Column::new("Status", Width::Fixed(78.0)),
+            Col::new("name", "Name", Width::Fill),
+            Col::new("size", "Size", Width::Fixed(64.0)),
+            Col::new("time", "File time", Width::Fixed(128.0)),
+            Col::new("status", "Status", Width::Fixed(78.0)),
         ];
-        let (cols, _) = list_header(ui, &columns, &mut self.sort);
-        match self.sort.column {
+        let view = ctx.lists.entry("downloads".to_owned()).or_default();
+        let head = list::header(ui, &columns, view, SortBy::new(NAME, false));
+        match head.sort.column {
             SIZE => shown.sort_by_key(|d| d.size),
+            TIME => shown.sort_by_key(|d| d.modified),
             STATUS => shown.sort_by_key(|d| d.installed),
             _ => {} // read sorted by name
         }
-        if self.sort.descending {
+        if head.sort.descending {
             shown.reverse();
         }
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -136,22 +145,24 @@ impl Panel for DownloadsPanel {
                 if response.hovered() {
                     ui.painter().rect_filled(rect, 4.0, p.fill2);
                 }
-                let cell = |c: usize| Rect::from_x_y_ranges(cols[c], rect.y_range());
                 let color = if d.installed { p.text3 } else { p.text };
-                let body = TextStyle::Body.resolve(ui.style());
-                let mut job = egui::text::LayoutJob::simple_singleline(d.name.clone(), body, color);
-                job.wrap = egui::text::TextWrapping::truncate_at_width(cell(NAME).width());
-                let galley = ui.painter().layout_job(job);
-                ui.painter().galley(pos2(cell(NAME).left(), rect.center().y - galley.size().y / 2.0), galley, color);
+                let mut cells = Cells::new();
+                cells.body(ui, head.cell(NAME, rect), &d.name, color);
                 let size = format!("{:.1} MB", d.size as f64 / 1_048_576.0);
-                let small = TextStyle::Small.resolve(ui.style());
-                ui.painter().text(cell(SIZE).right_center(), Align2::RIGHT_CENTER, size, small, p.text3);
+                cells.small(ui, head.cell(SIZE, rect), &size, p.text3, true);
+                cells.small(ui, head.cell(TIME, rect), &moon_core::utc_label(d.modified), p.text3, false);
                 let label = if d.installed { "Reinstall" } else { "Install" };
-                let button = if d.installed { Button::new(label).small().ghost() } else { Button::new(label).small() };
-                if ui.put(cell(STATUS).shrink2(vec2(0.0, 2.0)), button).clicked() || response.double_clicked() {
+                if let Some(cell) = head.cell(STATUS, rect) {
+                    let button =
+                        if d.installed { Button::new(label).small().ghost() } else { Button::new(label).small() };
+                    if ui.put(cell.shrink2(vec2(0.0, 2.0)), button).clicked() {
+                        ctx.requests.push(Request::Install(d.path.clone()));
+                    }
+                }
+                if response.double_clicked() {
                     ctx.requests.push(Request::Install(d.path.clone()));
                 }
-                let response = response.on_hover_text(&d.name);
+                let response = cells.tooltip(response, false, |_| {});
                 response.context_menu(|ui| {
                     let mut item = |ui: &mut Ui, label: &str, request: Request| {
                         if ui.add(MenuItem::new(label)).clicked() {

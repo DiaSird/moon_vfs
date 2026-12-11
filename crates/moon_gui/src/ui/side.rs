@@ -132,6 +132,8 @@ impl App {
                 let tab = shown.get(at).copied().unwrap_or(first);
                 ui.add_space(6.0);
                 let mut requests = Vec::new();
+                // Small map; compared after the panel to save a changed layout.
+                let lists_before = self.settings.lists.clone();
                 // A panel wider than the pane scrolls sideways; letting it widen the pane
                 // undid every resize the user made.
                 ScrollArea::horizontal().id_salt(("side_body", tab)).auto_shrink(false).show(ui, |ui| {
@@ -140,6 +142,7 @@ impl App {
                         selection: self.selection.ids(),
                         generation: self.rows.generation(),
                         requests: &mut requests,
+                        lists: &mut self.settings.lists,
                     };
                     // A hair narrower than the view: content exactly as wide as the view
                     // still showed the bar (fractional widths round up).
@@ -147,6 +150,9 @@ impl App {
                     panels[tab].ui(ui, &mut ctx);
                 });
                 self.pending_requests = requests;
+                if self.settings.lists != lists_before {
+                    self.actions.push(Action::SaveSettings);
+                }
             });
     }
 }

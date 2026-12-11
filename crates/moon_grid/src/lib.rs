@@ -14,12 +14,14 @@
 
 mod columns;
 mod drop;
+mod list_view;
 mod selection;
 mod view;
 
 pub use self::{
     columns::{ColumnLayout, ColumnState},
     drop::{DropTarget, can_drag, drop_side},
+    list_view::{ListView, ListViews, SortKey},
     selection::Selection,
     view::{GridMode, SortBy, SortValue, ViewState, visible_rows},
 };

@@ -7,14 +7,13 @@
 
 use std::{path::PathBuf, sync::Arc};
 
-use egui::{Align2, Rect, RichText, ScrollArea, Sense, TextStyle, Ui, pos2, vec2};
-use egui_glass::{
-    MenuItem, Palette,
-    widgets::{Column, SortBy, Width, list_header},
-};
+use egui::{RichText, ScrollArea, Sense, Ui, vec2};
+use egui_glass::{MenuItem, Palette, widgets::SortBy};
 use moon_core::{ModId, Session};
 use moon_i18n::t;
 use moon_plugin::{Panel, PanelCtx, Request};
+
+use super::list::{self, Cells, Col, Width};
 
 const ROW: f32 = 20.0;
 const PATH: usize = 0;
@@ -185,12 +184,14 @@ impl Panel for ModFilesPanel {
         Self::summary(ui, ctx.session, id, &p);
         egui_glass::widgets::search_field(ui, &mut self.filter, "Filter", ui.available_width());
         let columns = [
-            Column::new("Path", Width::Fill),
-            Column::new("State", Width::Fixed(76.0)),
-            Column::new("Other mods", Width::Share(0.3)),
+            Col::new("path", "Path", Width::Fill),
+            Col::new("state", "State", Width::Fixed(76.0)),
+            Col::new("others", "Other mods", Width::Share(0.3)),
         ];
-        let (cols, sorted) = list_header(ui, &columns, &mut self.sort);
-        if sorted {
+        let view = ctx.lists.entry("files".to_owned()).or_default();
+        let head = list::header(ui, &columns, view, SortBy::new(PATH, false));
+        if head.sort != self.sort {
+            self.sort = head.sort;
             self.sort_lines();
         }
         let needle = self.filter.trim().to_lowercase();
@@ -207,36 +208,17 @@ impl Panel for ModFilesPanel {
                 if response.hovered() {
                     ui.painter().rect_filled(rect, 4.0, p.fill2);
                 }
-                let cell = |c: usize| Rect::from_x_y_ranges(cols[c], rect.y_range());
                 let (color, state_color) = match line.state {
                     State::Loses => (p.text3, p.danger),
                     State::Wins => (p.text, p.ok),
                     State::Hidden | State::Inactive => (p.text3, p.text3),
                     State::Unique => (p.text, p.text3),
                 };
-                let paint = |ui: &Ui, c: usize, text: &str, style: TextStyle, color| {
-                    let mut job =
-                        egui::text::LayoutJob::simple_singleline(text.to_owned(), style.resolve(ui.style()), color);
-                    job.wrap = egui::text::TextWrapping::truncate_at_width(cell(c).width());
-                    let galley = ui.painter().layout_job(job);
-                    ui.painter().galley(pos2(cell(c).left(), rect.center().y - galley.size().y / 2.0), galley, color);
-                };
-                paint(ui, PATH, &line.path, TextStyle::Body, color);
-                let font = TextStyle::Small.resolve(ui.style());
-                ui.painter().text(
-                    cell(STATE).left_center(),
-                    Align2::LEFT_CENTER,
-                    line.state.label(),
-                    font,
-                    state_color,
-                );
-                paint(ui, OTHERS, &line.names, TextStyle::Small, p.text3);
-                let response = response.on_hover_ui(|ui| {
-                    ui.label(&*line.path);
-                    if !line.names.is_empty() {
-                        ui.label(RichText::new(&line.names).color(p.text3));
-                    }
-                });
+                let mut cells = Cells::new();
+                cells.body(ui, head.cell(PATH, rect), &line.path, color);
+                cells.small(ui, head.cell(STATE, rect), line.state.label(), state_color, false);
+                cells.small(ui, head.cell(OTHERS, rect), &line.names, p.text3, false);
+                let response = cells.tooltip(response, false, |_| {});
                 if response.double_clicked() {
                     let path = moon_overlay::path::join(&dir_of(ctx.session, Some(id)), &line.path);
                     ctx.requests.push(Request::OpenPath(path));

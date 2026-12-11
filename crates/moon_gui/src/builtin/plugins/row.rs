@@ -2,11 +2,12 @@
 //! index, painted in the header's columns; click selects, drag reorders, right click opens
 //! MO2's plugin menu.
 
-use egui::{Align2, Rangef, Rect, RichText, Sense, TextStyle, Ui, pos2, vec2};
+use egui::{Rect, RichText, Sense, Ui, pos2, vec2};
 use egui_glass::Palette;
 use moon_plugin::{PanelCtx, Request};
 
 use super::{PluginsPanel, ROW};
+use crate::builtin::list::{Cells, Header};
 
 /// The columns, as in MO2 plus the origin mod.
 pub(super) const NAME: usize = 0;
@@ -18,7 +19,7 @@ pub(super) const INDEX: usize = 4;
 impl PluginsPanel {
     /// One row of plugin `i`; `can_drag` is false while sorted by anything but priority
     /// (a drop position in a sorted view would not be a load order position).
-    pub(super) fn row(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>, i: usize, cols: &[Rangef], can_drag: bool) {
+    pub(super) fn row(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>, i: usize, head: &Header, can_drag: bool) {
         let p = Palette::get(ui.ctx());
         let plugin = &ctx.session.plugins().plugins()[i];
         let key = plugin.name.to_lowercase();
@@ -30,33 +31,24 @@ impl PluginsPanel {
         } else if response.hovered() {
             ui.painter().rect_filled(rect, 4.0, p.fill2);
         }
-        let cell = |c: usize| Rect::from_x_y_ranges(cols[c], rect.y_range());
         let mid = rect.center().y;
-
+        let mut cells = Cells::new();
         // Checkbox, then the name in the rest of the first column.
-        let name_cell = cell(NAME);
-        let check = Rect::from_center_size(pos2(name_cell.left() + 9.0, mid), vec2(18.0, 18.0));
-        let mut enabled = plugin.enabled;
-        if ui.put(check, egui::Checkbox::without_text(&mut enabled)).changed() && !plugin.primary {
-            self.push(ctx, Request::SetPluginsEnabled(vec![plugin.name.clone()], enabled));
+        if let Some(name_cell) = head.cell(NAME, rect) {
+            let check = Rect::from_center_size(pos2(name_cell.left() + 9.0, mid), vec2(18.0, 18.0));
+            let mut enabled = plugin.enabled;
+            if ui.put(check, egui::Checkbox::without_text(&mut enabled)).changed() && !plugin.primary {
+                self.push(ctx, Request::SetPluginsEnabled(vec![plugin.name.clone()], enabled));
+            }
+            let missing = &self.derived.missing[i];
+            let color = match () {
+                () if !missing.is_empty() => p.danger,
+                () if !plugin.enabled => p.text3,
+                () => p.text,
+            };
+            cells.body(ui, Some(name_cell.with_min_x(name_cell.left() + 24.0)), &plugin.name, color);
         }
-        let missing = &self.derived.missing[i];
-        let color = match () {
-            () if !missing.is_empty() => p.danger,
-            () if !plugin.enabled => p.text3,
-            () => p.text,
-        };
-        let body = TextStyle::Body.resolve(ui.style());
-        let small = TextStyle::Small.resolve(ui.style());
-        let text = |ui: &Ui, c: usize, s: &str, font: egui::FontId, color, left: f32| {
-            let r = cell(c);
-            let mut job = egui::text::LayoutJob::simple_singleline(s.to_owned(), font, color);
-            job.wrap = egui::text::TextWrapping::truncate_at_width((r.width() - left).max(0.0));
-            let galley = ui.painter().layout_job(job);
-            ui.painter().galley(pos2(r.left() + left, mid - galley.size().y / 2.0), galley, color);
-        };
-        text(ui, NAME, &plugin.name, body, color, 24.0);
-        text(ui, ORIGIN, &self.derived.origin[i], small.clone(), p.text2, 0.0);
+        cells.small(ui, head.cell(ORIGIN, rect), &self.derived.origin[i], p.text2, false);
         let ext = plugin.name.rsplit('.').next().unwrap_or_default().to_ascii_lowercase();
         let badge = match () {
             () if plugin.header.light || ext == "esl" => Some(("ESL", p.ok)),
@@ -64,23 +56,15 @@ impl PluginsPanel {
             () => None,
         };
         if let Some((label, c)) = badge {
-            text(ui, FLAGS, label, small.clone(), c, 0.0);
+            cells.small(ui, head.cell(FLAGS, rect), label, c, false);
         }
-        let priority = i.to_string();
-        ui.painter().text(cell(PRIORITY).right_center(), Align2::RIGHT_CENTER, priority, small.clone(), p.text2);
-        let index = &self.derived.index[i];
-        ui.painter().text(
-            cell(INDEX).right_center(),
-            Align2::RIGHT_CENTER,
-            index,
-            egui::FontId::monospace(11.5),
-            p.text,
-        );
-        let response = if missing.is_empty() {
-            response
-        } else {
-            response.on_hover_text(RichText::new(format!("Missing masters: {missing}")).color(p.danger))
-        };
+        cells.small(ui, head.cell(PRIORITY, rect), &i.to_string(), p.text2, true);
+        let mono = egui::FontId::monospace(11.5);
+        cells.text(ui, head.cell(INDEX, rect), &self.derived.index[i], mono, p.text, true);
+        let missing = &self.derived.missing[i];
+        let response = cells.tooltip(response, !missing.is_empty(), |ui| {
+            ui.label(RichText::new(format!("Missing masters: {missing}")).color(p.danger));
+        });
 
         if response.clicked() {
             let ctrl = ui.input(|i| i.modifiers.command);

@@ -10,19 +10,20 @@ use std::{
     time::SystemTime,
 };
 
-use egui::{Align2, FontId, Rangef, RichText, ScrollArea, Sense, TextureHandle, Ui, vec2};
-use egui_glass::{
-    Button, MenuItem, Palette,
-    widgets::{Column, SortBy, Width, list_header},
-};
+use egui::{RichText, ScrollArea, Sense, TextureHandle, Ui, vec2};
+use egui_glass::{Button, MenuItem, Palette, widgets::SortBy};
 use moon_i18n::t;
+
+use super::list::{self, Cells, Col, Header, Width};
 use moon_plugin::{Panel, PanelCtx, Request};
 
-const ROW: f32 = 34.0;
+const ROW: f32 = 22.0;
 /// Header columns.
 const CHARACTER: usize = 0;
-const LEVEL: usize = 1;
-const DATE: usize = 2;
+const LOCATION: usize = 1;
+const LEVEL: usize = 2;
+const DATE: usize = 3;
+const FILE: usize = 4;
 
 #[derive(Debug)]
 struct Save {
@@ -41,8 +42,6 @@ pub(super) struct SavesPanel {
     dir: Option<PathBuf>,
     saves: Vec<Save>,
     filter: String,
-    /// `None` until first shown: newest first.
-    sort: Option<SortBy>,
     /// The screenshot of the last hovered save.
     shot: Option<(PathBuf, Option<TextureHandle>)>,
 }
@@ -89,55 +88,33 @@ impl SavesPanel {
         self.shot.as_ref().and_then(|(_, t)| t.clone())
     }
 
-    fn row(&mut self, ui: &mut Ui, at: usize, ctx: &mut PanelCtx<'_>, cols: &[Rangef], p: &Palette) {
+    fn row(&mut self, ui: &mut Ui, at: usize, ctx: &mut PanelCtx<'_>, head: &Header, p: &Palette) {
         let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
         if response.hovered() {
             ui.painter().rect_filled(rect, 5.0, p.fill2);
         }
         let save = &self.saves[at];
-        let (title, sub) = match &save.header {
-            Some(h) => (h.player.clone(), format!("{} · {}", h.location, save.name)),
-            None => (save.name.clone(), String::new()),
-        };
-        let painter = ui.painter_at(rect.with_max_x(cols[CHARACTER].max));
-        let left = cols[CHARACTER].min;
-        painter.text(
-            egui::pos2(left, rect.top() + 10.0),
-            Align2::LEFT_CENTER,
-            title,
-            FontId::proportional(13.0),
-            p.text,
-        );
-        painter.text(
-            egui::pos2(left, rect.top() + 25.0),
-            Align2::LEFT_CENTER,
-            sub,
-            FontId::proportional(11.0),
-            p.text3,
-        );
-        let painter = ui.painter();
-        if let Some(h) = &save.header {
-            let at = egui::pos2(cols[LEVEL].max, rect.center().y);
-            painter.text(at, Align2::RIGHT_CENTER, h.level.to_string(), FontId::proportional(12.0), p.text2);
+        let mut cells = Cells::new();
+        match &save.header {
+            Some(h) => {
+                cells.body(ui, head.cell(CHARACTER, rect), &h.player, p.text);
+                cells.small(ui, head.cell(LOCATION, rect), &h.location, p.text2, false);
+                cells.small(ui, head.cell(LEVEL, rect), &h.level.to_string(), p.text2, true);
+            }
+            None => cells.body(ui, head.cell(CHARACTER, rect), &save.name, p.text),
         }
-        painter.text(
-            egui::pos2(cols[DATE].max, rect.center().y),
-            Align2::RIGHT_CENTER,
-            moon_core::utc_label(save.modified),
-            FontId::proportional(11.0),
-            p.text3,
-        );
+        cells.small(ui, head.cell(DATE, rect), &moon_core::utc_label(save.modified), p.text3, false);
+        cells.small(ui, head.cell(FILE, rect), &save.name, p.text3, false);
         let path = save.path.clone();
-        if response.hovered()
-            && save.header.is_some()
-            && let Some(texture) = self.screenshot(ui, &path)
-        {
-            response.clone().on_hover_ui_at_pointer(|ui| {
+        let has_shot = save.header.is_some();
+        let texture = if response.hovered() && has_shot { self.screenshot(ui, &path) } else { None };
+        let response = cells.tooltip(response, texture.is_some(), |ui| {
+            if let Some(texture) = &texture {
                 let size = texture.resolution_vec2();
                 let scale = (320.0 / size.x).min(1.0);
                 ui.image((texture.id(), size * scale));
-            });
-        }
+            }
+        });
         response.context_menu(|ui| {
             if ui.add(MenuItem::new(t("tree.reveal"))).clicked() {
                 ctx.requests.push(Request::Reveal(path.clone()));
@@ -203,14 +180,20 @@ impl Panel for SavesPanel {
                     })
             })
             .collect();
-        let mut sort = self.sort.unwrap_or(SortBy::new(DATE, true));
         let columns = [
-            Column::new(t("saves.character"), Width::Fill),
-            Column::new(t("saves.level"), Width::Fixed(40.0)),
-            Column::new(t("saves.date"), Width::Fixed(150.0)),
+            Col::new("character", t("saves.character"), Width::Fill),
+            Col::new("location", t("saves.location"), Width::Share(0.28)),
+            Col::new("level", t("saves.level"), Width::Fixed(32.0)),
+            Col::new("date", t("saves.date"), Width::Fixed(128.0)),
+            Col::new("file", t("saves.file"), Width::Share(0.2)),
         ];
-        let (cols, _) = list_header(ui, &columns, &mut sort);
-        self.sort = Some(sort);
+        let view = ctx.lists.entry("saves".to_owned()).or_default();
+        if view.columns.0.is_empty() {
+            // The file name is long and rarely needed: hidden until asked for.
+            view.columns.set_hidden("file", true);
+        }
+        let head = list::header(ui, &columns, view, SortBy::new(DATE, true));
+        let sort = head.sort;
         let saves = &self.saves;
         let player = |i: usize| {
             saves[i].header.as_ref().map_or_else(|| saves[i].name.to_lowercase(), |h| h.player.to_lowercase())
@@ -218,6 +201,10 @@ impl Panel for SavesPanel {
         match sort.column {
             CHARACTER => shown.sort_by_cached_key(|&i| player(i)),
             LEVEL => shown.sort_by_key(|&i| saves[i].header.as_ref().map_or(0, |h| h.level)),
+            LOCATION => shown.sort_by_cached_key(|&i| {
+                saves[i].header.as_ref().map(|h| h.location.to_lowercase()).unwrap_or_default()
+            }),
+            FILE => shown.sort_by_cached_key(|&i| saves[i].name.to_lowercase()),
             _ => shown.sort_by_key(|&i| saves[i].modified),
         }
         if sort.descending {
@@ -226,7 +213,7 @@ impl Panel for SavesPanel {
         ui.spacing_mut().item_spacing.y = 0.0;
         ScrollArea::vertical().auto_shrink(false).show_rows(ui, ROW, shown.len(), |ui, range| {
             for &at in &shown[range] {
-                self.row(ui, at, ctx, &cols, &p);
+                self.row(ui, at, ctx, &head, &p);
             }
         });
     }
