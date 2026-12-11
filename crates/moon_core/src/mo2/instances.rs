@@ -67,7 +67,8 @@ fn installations(text: &str) -> Vec<PathBuf> {
     let count = ini.get("handlers", "size").and_then(|n| n.parse::<usize>().ok()).unwrap_or(0);
     (1..=count)
         .filter_map(|i| ini.get("handlers", &format!("{i}\\executable")))
-        .filter_map(|exe| Path::new(exe.trim_matches('"')).parent().map(Path::to_path_buf))
+        // Windows paths, cut by hand: `Path::parent` knows no `\` off Windows (tests on CI).
+        .filter_map(|exe| exe.trim_matches('"').rsplit_once(['\\', '/']).map(|(dir, _)| PathBuf::from(dir)))
         .collect()
 }
 
