@@ -308,7 +308,10 @@ impl App {
         let app_id = Some(exe.steam_app_id.trim().to_owned())
             .filter(|id| !id.is_empty())
             .or_else(|| session.instance.game.steam_ids.first().map(u32::to_string));
-        let env = app_id.map(|id| vec![("SteamAppId".into(), id.into())]).unwrap_or_default();
+        // Both, as Steam itself sets them for a game it starts.
+        let env = app_id
+            .map(|id| vec![("SteamAppId".into(), id.clone().into()), ("SteamGameId".into(), id.into())])
+            .unwrap_or_default();
         let launch = Launch {
             title: exe.title.clone(),
             spec: LaunchSpec { program, args: split_args(&exe.arguments), cwd, env },

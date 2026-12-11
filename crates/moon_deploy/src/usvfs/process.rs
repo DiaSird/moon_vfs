@@ -55,6 +55,9 @@ fn environment_block(extra: &[(std::ffi::OsString, std::ffi::OsString)]) -> Vec<
     let mut vars: Vec<(std::ffi::OsString, std::ffi::OsString)> =
         std::env::vars_os().filter(|(k, _)| !extra.iter().any(|(e, _)| e.eq_ignore_ascii_case(k))).collect();
     vars.extend(extra.iter().cloned());
+    // CreateProcessW wants the block sorted by name, case-insensitively; a variable appended
+    // out of order may not be found by every reader (the Steam API looks up `SteamAppId`).
+    vars.sort_by_cached_key(|(k, _)| k.to_string_lossy().to_uppercase());
     let mut block = Vec::new();
     for (k, v) in &vars {
         block.extend(k.encode_wide());
