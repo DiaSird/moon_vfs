@@ -290,6 +290,7 @@ impl App {
             overlay: session.overlay().clone(),
             state_dir: session.instance.dir().to_path_buf(),
             load_order: session.load_order_files(),
+            file_times: session.file_time_order(),
         };
         self.info(format!("Starting {}…", launch.title));
         let launched = std::sync::Arc::new(crate::jobs::Launched::default());

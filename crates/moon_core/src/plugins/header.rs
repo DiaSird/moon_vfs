@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Written with reference to the UESP file format pages (https://en.uesp.net/wiki/Skyrim_Mod:Mod_File_Format)
-// and Mod Organizer 2's plugin list (src/pluginlist.cpp: master/light flags).
+// Written with reference to the UESP file format pages (https://en.uesp.net/wiki/Skyrim_Mod:Mod_File_Format,
+// https://en.uesp.net/wiki/Morrowind_Mod:Mod_File_Format) and Mod Organizer 2's plugin list
+// (src/pluginlist.cpp: master/light flags).
 
-//! The header record (`TES4`) of a Bethesda plugin: its flags and masters.
+//! The header record of a Bethesda plugin (`TES4`, Morrowind's `TES3`): flags and masters.
 //!
 //! Only the first record is read (a few hundred bytes), never the whole plugin: the plugins
 //! tab must list hundreds of plugins instantly.
@@ -24,7 +25,8 @@ pub struct Header {
 }
 
 impl Header {
-    /// Read the header of `path`. `record_len`: 20 for Oblivion, 24 for later games.
+    /// Read the header of `path`. `record_len`: 16 for Morrowind, 20 for Oblivion, 24 for
+    /// later games.
     /// The extension counts as the games count it: `.esm` is a master, `.esl` master and light.
     /// An unreadable file gives the flags of its extension and no masters.
     pub fn read(path: &Path, record_len: usize) -> Self {
@@ -42,12 +44,15 @@ impl Header {
 fn parse(path: &Path, record_len: usize) -> Option<Header> {
     let mut file = std::fs::File::open(path).ok()?;
     let mut head = [0u8; 24];
-    file.read_exact(&mut head[..record_len]).ok()?;
-    if &head[..4] != b"TES4" {
+    file.read_exact(head.get_mut(..record_len)?).ok()?;
+    // Morrowind: `TES3`, no master flag (the extension says it), and 8-byte subrecord headers
+    // with a 32-bit size where later games have 6 bytes and 16 bits.
+    let tes3 = &head[..4] == b"TES3";
+    if !tes3 && &head[..4] != b"TES4" {
         return None;
     }
     let size = u32::from_le_bytes(head[4..8].try_into().ok()?) as usize;
-    let flags = u32::from_le_bytes(head[8..12].try_into().ok()?);
+    let flags = if tes3 { 0 } else { u32::from_le_bytes(head[8..12].try_into().ok()?) };
     // The header record of a plugin is small; a huge size means a broken file.
     if size > 1 << 20 {
         return None;
@@ -57,16 +62,21 @@ fn parse(path: &Path, record_len: usize) -> Option<Header> {
 
     let mut masters = Vec::new();
     let mut at = 0;
-    while at + 6 <= data.len() {
+    let sub_head = if tes3 { 8 } else { 6 };
+    while at + sub_head <= data.len() {
         let kind = &data[at..at + 4];
-        let len = u16::from_le_bytes([data[at + 4], data[at + 5]]) as usize;
-        let body = data.get(at + 6..at + 6 + len)?;
+        let len = if tes3 {
+            u32::from_le_bytes(data[at + 4..at + 8].try_into().ok()?) as usize
+        } else {
+            usize::from(u16::from_le_bytes([data[at + 4], data[at + 5]]))
+        };
+        let body = data.get(at + sub_head..at + sub_head + len)?;
         if kind == b"MAST" {
             let end = body.iter().position(|&b| b == 0).unwrap_or(body.len());
             // Plugin names are Windows-1252; ASCII covers practically all of them.
             masters.push(body[..end].iter().map(|&b| char::from(b)).collect());
         }
-        at += 6 + len;
+        at += sub_head + len;
     }
     Some(Header { master: flags & FLAG_MASTER != 0, light: flags & FLAG_LIGHT != 0, masters })
 }
@@ -111,5 +121,24 @@ mod tests {
         let esm = dir.path().join("b.esm");
         std::fs::write(&esm, b"not a plugin").unwrap();
         assert!(Header::read(&esm, 24).master);
+    }
+
+    #[test]
+    fn reads_morrowind_masters() {
+        let mut data = Vec::new();
+        for (sig, body) in [(b"HEDR", vec![0u8; 300]), (b"MAST", b"Morrowind.esm\0".to_vec()), (b"DATA", vec![0; 8])] {
+            data.extend(sig);
+            data.extend((body.len() as u32).to_le_bytes());
+            data.extend(body);
+        }
+        let mut out = b"TES3".to_vec();
+        out.extend((data.len() as u32).to_le_bytes());
+        out.extend([0u8; 8]);
+        out.extend(data);
+        let dir = tempfile::tempdir().unwrap();
+        let esp = dir.path().join("m.esp");
+        std::fs::write(&esp, out).unwrap();
+        let h = Header::read(&esp, 16);
+        assert_eq!((h.master, h.masters.as_slice()), (false, ["Morrowind.esm".to_owned()].as_slice()));
     }
 }

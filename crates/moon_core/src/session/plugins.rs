@@ -13,7 +13,8 @@ use crate::{
     ModId, Session,
     error::Result,
     home::ns,
-    plugins::{Found, Header, PluginList, Stored, txt},
+    game::PluginListFile,
+    plugins::{Found, Header, PluginList, Stored, morrowind, txt},
 };
 
 const PLUGIN_EXTENSIONS: &[&str] = &[".esp", ".esm", ".esl"];
@@ -113,8 +114,8 @@ impl Session {
         let found: Vec<Found> = found
             .into_values()
             .map(|(name, origin, path)| {
-                let header = state.headers.entry(path).or_insert_with_key(|p| Header::read(p, record_len)).clone();
-                Found { name, origin, header }
+                let header = state.headers.entry(path.clone()).or_insert_with_key(|p| Header::read(p, record_len)).clone();
+                Found { name, origin, header, path }
             })
             .collect();
         state.list.reconcile(&state.order, found, &state.primary);
@@ -141,16 +142,40 @@ impl Session {
     }
 
     /// The load order files the game reads, with their contents: `plugins.txt` (and
-    /// `loadorder.txt`) in `%LOCALAPPDATA%/<game>`. Written before a launch.
-    pub fn load_order_files(&self) -> Vec<(PathBuf, String)> {
+    /// `loadorder.txt`) in `%LOCALAPPDATA%/<game>`, or Morrowind's `Morrowind.ini`. Written
+    /// before a launch.
+    pub fn load_order_files(&self) -> Vec<(PathBuf, Vec<u8>)> {
         let Some(rules) = &self.instance.game.plugins else { return Vec::new() };
-        let Some(local) = dirs::data_local_dir() else { return Vec::new() };
-        let dir = local.join(&rules.appdata);
         let plugins = self.plugin_state.list.plugins();
-        vec![
-            (dir.join("plugins.txt"), txt::plugins_txt(plugins, rules.star_format)),
-            (dir.join("loadorder.txt"), txt::loadorder_txt(plugins)),
-        ]
+        match rules.list {
+            PluginListFile::PluginsTxt => {
+                let Some(local) = dirs::data_local_dir() else { return Vec::new() };
+                let dir = local.join(&rules.appdata);
+                self.plugin_txt_files().into_iter().map(|(name, text)| (dir.join(name), text.into_bytes())).collect()
+            }
+            PluginListFile::MorrowindIni => {
+                let path = self.instance.config.game_dir.join("Morrowind.ini");
+                let ini = std::fs::read(&path).unwrap_or_default();
+                vec![(path, morrowind::game_files_ini(&ini, plugins))]
+            }
+        }
+    }
+
+    /// `plugins.txt` and `loadorder.txt` by name: what MO2 keeps in a profile, whichever file
+    /// the game reads.
+    pub fn plugin_txt_files(&self) -> [(&'static str, String); 2] {
+        let plugins = self.plugin_state.list.plugins();
+        let star = self.instance.game.plugins.as_ref().is_some_and(|r| r.star_format);
+        [("plugins.txt", txt::plugins_txt(plugins, star)), ("loadorder.txt", txt::loadorder_txt(plugins))]
+    }
+
+    /// The plugin files in load order when the game orders plugins by file time; empty for
+    /// the other games.
+    pub fn file_time_order(&self) -> Vec<PathBuf> {
+        if !self.instance.game.plugins.as_ref().is_some_and(|r| r.file_times) {
+            return Vec::new();
+        }
+        self.plugin_state.list.plugins().iter().map(|p| p.path.clone()).collect()
     }
 }
 
@@ -208,7 +233,8 @@ mod tests {
         assert_eq!(names(&s).len(), 1);
         s.edit(|m| m.set_enabled(&[id], true));
         assert_eq!(names(&s)[1], ("M.esp".to_owned(), true));
-        assert!(s.load_order_files()[0].1.contains("*M.esp"));
+        assert!(s.plugin_txt_files()[0].1.contains("*M.esp"));
+        assert!(s.file_time_order().is_empty());
     }
 
     #[test]

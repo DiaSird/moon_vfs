@@ -7,7 +7,7 @@
 //! it, and adding a row is one line. Steam app ids are public store ids; `mo2_names` are the
 //! names MO2 writes as `gameName`, so imported MO2 instances map to the right game.
 
-use super::{ExecutableDef, GameDef, PluginRules};
+use super::{ExecutableDef, GameDef, PluginListFile, PluginRules};
 
 /// `(id, name, steam app id, data dir, MO2 names, main executable)`
 type Row = (&'static str, &'static str, u32, &'static str, &'static [&'static str], &'static str);
@@ -125,6 +125,7 @@ fn plugin_rules(id: &str) -> Option<PluginRules> {
             24,
         ),
         "skyrim" => (&["Skyrim.esm", "Update.esm"], false, false, "Skyrim", None, 24),
+        "morrowind" => (&["Morrowind.esm"], false, false, "", None, 16),
         "oblivion" => (&["Oblivion.esm"], false, false, "Oblivion", None, 20),
         "fallout3" => (&["Fallout3.esm"], false, false, "Fallout3", None, 24),
         "falloutnv" => (&["FalloutNV.esm"], false, false, "FalloutNV", None, 24),
@@ -157,5 +158,7 @@ fn plugin_rules(id: &str) -> Option<PluginRules> {
         appdata: appdata.into(),
         ccc: ccc.map(Into::into),
         record_len,
+        list: if id == "morrowind" { PluginListFile::MorrowindIni } else { PluginListFile::PluginsTxt },
+        file_times: matches!(id, "morrowind" | "oblivion" | "fallout3" | "falloutnv" | "skyrim"),
     })
 }

@@ -166,10 +166,8 @@ pub fn export(instance: &Instance, dest: &Path) -> Result<PathBuf> {
         if instance.game.plugins.is_some() {
             // The plugin order needs the mods scanned: open a session for it.
             let session = crate::Session::open(instance.clone(), &name)?;
-            for (path, text) in session.load_order_files() {
-                if let Some(file) = path.file_name() {
-                    write_atomic(&profile.dir.join(file), &text)?;
-                }
+            for (file, text) in session.plugin_txt_files() {
+                write_atomic(&profile.dir.join(file), &text)?;
             }
         }
     }

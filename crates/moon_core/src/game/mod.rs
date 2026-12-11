@@ -99,9 +99,27 @@ pub struct PluginRules {
     /// primaries when present.
     #[serde(default)]
     pub ccc: Option<String>,
-    /// Size of a record header: 20 for Oblivion, 24 for later games.
+    /// Size of a record header: 16 for Morrowind, 20 for Oblivion, 24 for later games.
     #[serde(default = "default_record_len")]
     pub record_len: u8,
+    /// Where the game reads which plugins to load.
+    #[serde(default)]
+    pub list: PluginListFile,
+    /// The game loads plugins in the order of their file times (Morrowind to Skyrim LE):
+    /// those are set in load order before a launch, as MO2 does.
+    #[serde(default)]
+    pub file_times: bool,
+}
+
+/// The file a game reads its enabled plugins from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PluginListFile {
+    /// `plugins.txt` (and `loadorder.txt`) in `%LOCALAPPDATA%/<appdata>`.
+    #[default]
+    PluginsTxt,
+    /// The `[Game Files]` section of `Morrowind.ini` in the game folder.
+    MorrowindIni,
 }
 
 const fn is_zero(n: &u32) -> bool {

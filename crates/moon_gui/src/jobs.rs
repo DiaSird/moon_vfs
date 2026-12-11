@@ -80,8 +80,11 @@ pub(crate) struct Launch {
     pub overlay: Overlay,
     /// State directory for the link backend (the instance directory).
     pub state_dir: PathBuf,
-    /// `plugins.txt` / `loadorder.txt` to put in place while the game runs.
-    pub load_order: Vec<(PathBuf, String)>,
+    /// `plugins.txt` / `loadorder.txt` (or `Morrowind.ini`) to put in place while the game
+    /// runs.
+    pub load_order: Vec<(PathBuf, Vec<u8>)>,
+    /// Plugin files to give increasing times, for games that order plugins by them.
+    pub file_times: Vec<PathBuf>,
 }
 
 /// A program started by Run, shared with the job waiting for it: what is running, and the
@@ -116,7 +119,7 @@ impl Replaced {
     /// Write `files`, remembering what was there. The game reads its load order from the
     /// user's AppData, outside any virtualized directory, so the profile's order is written
     /// there and the user's own file comes back when the game exits (as MO2 does).
-    fn write(files: Vec<(PathBuf, String)>) -> Result<Self, String> {
+    fn write(files: Vec<(PathBuf, Vec<u8>)>) -> Result<Self, String> {
         let mut replaced = Self(Vec::with_capacity(files.len()));
         for (path, text) in files {
             replaced.0.push((path.clone(), std::fs::read(&path).ok()));
@@ -268,11 +271,12 @@ impl Jobs {
     pub(crate) fn launch(&mut self, settings: &GuiSettings, launch: Launch, launched: std::sync::Arc<Launched>) {
         let (choice, link_mode, dll) = (settings.backend, settings.link_mode, settings.usvfs_dll.clone());
         self.spawn("launch", move || {
-            let Launch { title, spec, plan, overlay, state_dir, load_order } = launch;
+            let Launch { title, spec, plan, overlay, state_dir, load_order, file_times } = launch;
             let mut backend_name = "";
             let result = (|| {
                 // Restored when this closure returns, also on errors.
                 let _load_order = Replaced::write(load_order)?;
+                moon_core::plugins::set_file_times(&file_times).map_err(|e| e.to_string())?;
                 let mut backend = make_backend(choice, link_mode, dll, &state_dir)?;
                 backend_name = backend.name();
                 // The link backend leaves the documents folder alone: say so, the game would

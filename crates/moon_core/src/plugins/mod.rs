@@ -9,13 +9,33 @@
 //! * new plugins are appended, disabled; plugins that are gone are dropped.
 
 mod header;
+pub mod morrowind;
 pub mod txt;
+
+use std::path::PathBuf;
 
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::{Deserialize, Serialize};
 
 pub use self::header::Header;
 use crate::ModId;
+
+/// Give `files` increasing modification times, in order: the load order of the games that
+/// sort plugins by file time (MO2 does the same before a launch). Times start in 2002, before
+/// any real plugin, a minute apart.
+///
+/// # Errors
+/// Fails when a file's time cannot be set.
+pub fn set_file_times(files: &[PathBuf]) -> std::io::Result<()> {
+    const START: u64 = 1_009_843_200; // 2002-01-01
+    for (i, path) in (0u64..).zip(files) {
+        let time = std::time::UNIX_EPOCH + std::time::Duration::from_secs(START + i * 60);
+        let file = std::fs::File::options().write(true).open(path);
+        file.and_then(|f| f.set_modified(time))
+            .map_err(|e| std::io::Error::new(e.kind(), format!("{}: {e}", path.display())))?;
+    }
+    Ok(())
+}
 
 /// One plugin of the load order.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,9 +47,15 @@ pub struct Plugin {
     pub header: Header,
     /// A primary plugin of the game: loaded first, cannot be disabled.
     pub primary: bool,
+    /// The file (games ordered by file time get theirs set before a launch).
+    pub path: PathBuf,
 }
 
 impl Plugin {
+    fn from_found(f: Found, enabled: bool, primary: bool) -> Self {
+        Self { name: f.name, enabled, origin: f.origin, header: f.header, primary, path: f.path }
+    }
+
     /// Loaded before regular plugins (ESM, ESL, or master flag).
     pub const fn is_master(&self) -> bool {
         self.header.master
@@ -42,6 +68,7 @@ pub struct Found {
     pub name: String,
     pub origin: Option<ModId>,
     pub header: Header,
+    pub path: PathBuf,
 }
 
 /// The stored form: names in load order and whether they are enabled.
@@ -70,18 +97,12 @@ impl PluginList {
         // Primaries first, in the game's order, when they exist.
         for name in primary {
             if let Some(f) = by_name.remove(&name.to_lowercase()) {
-                plugins.push(Plugin { name: f.name, enabled: true, origin: f.origin, header: f.header, primary: true });
+                plugins.push(Plugin::from_found(f, true, true));
             }
         }
         for (name, enabled) in &order.0 {
             if let Some(f) = by_name.remove(&name.to_lowercase()) {
-                plugins.push(Plugin {
-                    name: f.name,
-                    enabled: *enabled,
-                    origin: f.origin,
-                    header: f.header,
-                    primary: false,
-                });
+                plugins.push(Plugin::from_found(f, *enabled, false));
             }
         }
         // New plugins: in a stable order (masters first, then by name), disabled.
@@ -89,13 +110,7 @@ impl PluginList {
         new.sort_by(|a, b| {
             b.header.master.cmp(&a.header.master).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
         });
-        plugins.extend(new.into_iter().map(|f| Plugin {
-            name: f.name,
-            enabled: false,
-            origin: f.origin,
-            header: f.header,
-            primary: false,
-        }));
+        plugins.extend(new.into_iter().map(|f| Plugin::from_found(f, false, false)));
         // Masters before regular plugins; a stable sort keeps the user's order within each.
         plugins.sort_by_key(|p| (!p.primary, !p.is_master()));
         self.plugins = plugins;
@@ -182,7 +197,7 @@ mod tests {
     use super::*;
 
     fn found(name: &str, master: bool) -> Found {
-        Found { name: name.into(), origin: None, header: Header { master, ..Header::default() } }
+        Found { name: name.into(), origin: None, header: Header { master, ..Header::default() }, path: name.into() }
     }
 
     #[test]
@@ -218,6 +233,16 @@ mod tests {
     }
 
     #[test]
+    fn file_times_follow_the_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let files: Vec<PathBuf> = ["b.esp", "a.esm"].iter().map(|n| dir.path().join(n)).collect();
+        files.iter().for_each(|f| std::fs::write(f, "").unwrap());
+        set_file_times(&files).unwrap();
+        let time = |f: &PathBuf| std::fs::metadata(f).unwrap().modified().unwrap();
+        assert!(time(&files[0]) < time(&files[1]));
+    }
+
+    #[test]
     fn set_order_follows_the_sorter_but_keeps_masters_first() {
         let plugin = |name: &str, master| Plugin {
             name: name.to_owned(),
@@ -225,6 +250,7 @@ mod tests {
             origin: None,
             header: Header { master, ..Header::default() },
             primary: false,
+            path: PathBuf::new(),
         };
         let mut list =
             PluginList { plugins: vec![plugin("a.esm", true), plugin("b.esp", false), plugin("c.esp", false)] };
