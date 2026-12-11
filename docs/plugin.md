@@ -211,6 +211,61 @@ Every function above gets `ctx`, valid for that call only.
 Writes to the mod list or profile go through the same edit path as the GUI (undo, save,
 refresh), never to files behind its back.
 
+### Editor support: LuaLS type definitions
+
+The `ctx` API is described once, in Rust (a table of modules, functions, parameters, return
+types and doc strings in `moon_lua`). From it, `cargo xtask lua-types` writes a
+[LuaLS](https://luals.github.io/) (sumneko) definition file, and moon_vfs writes the same
+file into the plugins folder when it is missing or older than the running version:
+
+```text
+plugins/
+  .luarc.json          { "workspace.library": ["types"], "runtime.version": "Lua 5.4" }
+  types/moon.lua       ---@meta definitions of ctx, the manifest and the settings
+```
+
+```lua
+---@meta
+---@class moon.Mod
+---@field name string
+---@field enabled boolean
+---@field priority integer
+
+---@class moon.Mods
+local Mods = {}
+---@return moon.Mod[]
+function Mods.list() end
+```
+
+Opening the plugins folder in VS Code (or any editor with LuaLS) then completes `ctx.` and
+checks types. Since the bindings and the definitions come from the same table, they cannot
+drift; a test fails when a binding has no entry.
+
+### Translations
+
+A plugin may ship `locales/<lang>.json` (the format of moon_vfs's own locales: flat keys to
+text, `{name}` placeholders). `ctx.tr(key, args)` returns the text in the UI language, else
+English, else the key. Labels in the manifest and in `settings` that start with `@` are keys
+(`label = "@settings.prefix"`), so Settings › Plugins shows them translated. A plugin without
+locales just writes plain text. MO2 needs Qt `.qm` files per plugin for the same thing.
+
+### Unsafe APIs
+
+Some useful things cannot be sandboxed: setting a launched game's CPU affinity or priority,
+reading the registry, calling a DLL. They live in `ctx.unsafe` and need a permission named
+in the manifest:
+
+```lua
+permissions = { "process" }   -- ctx.unsafe.process: affinity, priority, of programs moon_vfs started
+```
+
+- Without the permission the module is absent, not an error at call time.
+- Turning on a plugin that asks for permissions shows them and asks once; Settings ›
+  Plugins shows them afterwards. A plugin update that asks for more asks again.
+- Each permission is narrow (`process` covers only processes moon_vfs started, not any pid).
+- Common needs become built-in instead: CPU affinity and priority per program belong in the
+  program editor, with no plugin at all. `ctx.unsafe` is for the rest.
+
 ## Settings
 
 Declared, typed, stored in the home's SQLite store under `plugin_settings/<plugin id>`.
@@ -274,5 +329,7 @@ has a button to open the plugins folder and one to reload them.
   is a later question.
 - Whether installers may run code after extraction (on real files) or only plan moves.
   Planned moves only for now: they can be shown and undone.
+- The permission list beyond `process` (registry, network, native libraries), and whether
+  network access should exist at all.
 - Whether to also read MO2's Python plugins. Not planned: it needs a Python runtime, and the
   data-only part (basic_games) is read already.
