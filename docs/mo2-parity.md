@@ -25,8 +25,8 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 
 ### Tool bar
 - [x] Change instance, refresh, executables, settings
-- [ ] Install mod button
-- [ ] Profiles button
+- [x] Install mod button, Nexus button, tools menu button (MO2 order)
+- [x] Profiles button
 - [x] Executables pinned to the tool bar (icon, click runs, right-click removes)
 
 ### Mod list pane (left)
@@ -154,7 +154,8 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [x] Create (game, paths, MO2 import)
 - [x] MO2 global instances (`%LOCALAPPDATA%/ModOrganizer`) listed for one-click import;
       games known only to MO2 plugins get a guessed definition to check
-- [ ] Instance manager: list, rename, game / base locations, delete, explore, open INI
+- [x] Instance manager: list, rename, game / base locations, delete (folders stay), explore,
+      switch; Steam games are listed as candidates, never created unasked
 
 ### Install
 - [x] Archive install with name guess, replace

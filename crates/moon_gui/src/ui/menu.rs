@@ -49,7 +49,7 @@ impl App {
         if let Some(session) = &self.session {
             let nexus = session.instance.game.nexus_domain.clone();
             let downloads = session.instance.downloads_dir();
-            self.item(ui, t(k::menu::file::CHANGE_INSTANCE), Action::CloseInstance);
+            self.item(ui, t(k::menu::file::CHANGE_INSTANCE), Action::InstanceManager);
             if ui.add(MenuItem::new(t(k::menu::file::INSTALL_MOD))).clicked() {
                 ui.close();
                 let dialog = rfd::FileDialog::new().add_filter(t(k::common::ARCHIVES), &["zip", "7z", "rar"]);
@@ -131,7 +131,7 @@ impl App {
     }
 
     /// The tools of every plugin that apply to the open instance.
-    fn tool_plugins_menu(&mut self, ui: &mut Ui) {
+    pub(super) fn tool_plugins_menu(&mut self, ui: &mut Ui) {
         let Some(session) = &self.session else { return };
         let tools: Vec<(&'static str, String)> = self
             .registry

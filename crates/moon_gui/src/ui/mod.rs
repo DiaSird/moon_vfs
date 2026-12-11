@@ -9,6 +9,7 @@ pub(crate) mod executables;
 pub(crate) mod fomod;
 pub(crate) mod grid;
 pub(crate) mod icons;
+pub(crate) mod instance_manager;
 pub(crate) mod log_window;
 mod menu;
 pub(crate) mod mod_info;
@@ -49,6 +50,7 @@ impl App {
                 }
             });
         });
+        self.instance_manager_window();
         self.new_game_window();
         self.settings_window();
         self.executables_window();

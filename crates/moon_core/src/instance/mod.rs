@@ -9,11 +9,12 @@ pub mod config;
 mod game_paths;
 mod profile;
 mod profile_settings;
+mod registry;
 
 use std::path::{Path, PathBuf};
 
 pub use self::{
-    auto::create_from_steam,
+    auto::{SteamCandidate, steam_candidates},
     config::{Executable, InstanceConfig},
     profile::Profile,
     profile_settings::ProfileSettings,

@@ -51,6 +51,7 @@ icons! {
     Link => "link",
     Lock => "lock",
     Menu => "menu",
+    Nexus => "nexus",
     Profiles => "profiles",
     Program => "program",
     Refresh => "refresh",
@@ -60,6 +61,7 @@ icons! {
     Search => "search",
     Settings => "settings",
     Sort => "sort",
+    Tools => "tools",
     Up => "up",
 }
 

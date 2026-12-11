@@ -15,6 +15,8 @@
 //! * **Sharing**: [`Store`] is a cheap handle (`Arc`); clones use one connection behind a mutex.
 //!   Each call is one short statement, so contention is not a concern for a desktop app.
 
+mod tree;
+
 use std::{path::Path, sync::Arc};
 
 use parking_lot::Mutex;

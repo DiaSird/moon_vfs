@@ -35,7 +35,11 @@ fn act(ui: &mut Ui, out: &mut Vec<Action>, label: &str, action: Action) {
 
 /// An archive to install, picked in the downloads directory.
 fn pick_archive(session: &Session) -> Option<std::path::PathBuf> {
-    let downloads = session.instance.downloads_dir();
+    pick_archive_in(&session.instance.downloads_dir())
+}
+
+/// An archive to install, the file dialog opening in `downloads` when it exists.
+pub(crate) fn pick_archive_in(downloads: &std::path::Path) -> Option<std::path::PathBuf> {
     let dialog = rfd::FileDialog::new().add_filter(t(k::common::ARCHIVES), &["zip", "7z", "rar"]);
     let dialog = if downloads.is_dir() { dialog.set_directory(downloads) } else { dialog };
     dialog.pick_file()

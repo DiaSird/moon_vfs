@@ -9,6 +9,7 @@ mod actions;
 mod collapsed;
 mod display;
 mod downloads;
+mod instances;
 mod loot;
 mod manage;
 mod mod_tools;
@@ -28,6 +29,7 @@ use moon_plugin::Registry;
 pub(crate) use self::{
     actions::Action,
     display::LOCALES_DIR,
+    instances::InstanceOp,
     manage::{Manage, SendTo},
     mod_tools::ModTool,
 };
@@ -85,6 +87,8 @@ pub(crate) struct App {
     /// The open tool plugin window, by tool id.
     pub tool: Option<&'static str>,
     pub new_game: Option<NewGame>,
+    /// The instance manager window, when open.
+    pub instance_manager: Option<crate::ui::instance_manager::InstanceManager>,
     pub show_settings: bool,
     /// The mod information window, when open.
     pub mod_info: Option<crate::ui::mod_info::ModInfo>,
@@ -154,6 +158,7 @@ impl App {
             tool: None,
             running: None,
             new_game: None,
+            instance_manager: None,
             show_settings: false,
             executables: None,
             mod_info: None,

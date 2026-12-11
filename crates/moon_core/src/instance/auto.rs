@@ -1,29 +1,55 @@
-//! Creating instances automatically from the games Steam has installed.
+//! Instances suggested from the games Steam has installed.
 //!
-//! A new user should get a working instance per game without typing a path. Only games that
-//! have no instance yet are created, so running detection again is safe.
+//! Detection only *suggests*: the user picks the games to make instances of. Creating one per
+//! installed game unasked filled the list with games the user never mods.
 
-use crate::{AppHome, GameRegistry, Instance, InstanceConfig, error::Result};
+use std::path::PathBuf;
 
-/// Create an instance for every Steam game without one and return the new instances.
+use crate::{AppHome, GameDef, GameRegistry, Instance, InstanceConfig, error::Result};
+
+/// A known game Steam has installed that has no instance yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SteamCandidate {
+    pub game: GameDef,
+    /// The game's directory.
+    pub path: PathBuf,
+}
+
+/// The known games Steam has installed that have no instance yet.
 ///
 /// `steam` is passed in (not located here) so callers can show "Steam not found" themselves and
 /// tests can use a fake library.
 ///
 /// # Errors
-/// Fails when listing the home or creating an instance fails.
-pub fn create_from_steam(home: &AppHome, games: &GameRegistry, steam: &moon_steam::Steam) -> Result<Vec<Instance>> {
+/// Fails when the home's instances cannot be listed.
+pub fn steam_candidates(
+    home: &AppHome,
+    games: &GameRegistry,
+    steam: &moon_steam::Steam,
+) -> Result<Vec<SteamCandidate>> {
     let existing: Vec<Instance> =
         home.instance_names()?.iter().filter_map(|name| Instance::open(home, games, name).ok()).collect();
-
-    let mut created = Vec::new();
+    let mut found: Vec<SteamCandidate> = Vec::new();
     for (game, app) in games.detect_steam(steam) {
-        if existing.iter().chain(&created).any(|i: &Instance| i.game.id == game.id) {
-            continue;
+        let taken = existing.iter().any(|i| i.game.id == game.id) || found.iter().any(|c| c.game.id == game.id);
+        if !taken {
+            found.push(SteamCandidate { game: game.clone(), path: app.path });
         }
-        let name = unique_name(home, &sanitize(&game.name));
-        let mut config = InstanceConfig::new(&game.id, app.path);
-        config.executables = game
+    }
+    found.sort_by_cached_key(|c| c.game.name.to_lowercase());
+    Ok(found)
+}
+
+impl SteamCandidate {
+    /// Make the instance, named after the game, with the game's programs.
+    ///
+    /// # Errors
+    /// Fails when the instance cannot be created.
+    pub fn create(&self, home: &AppHome, games: &GameRegistry) -> Result<Instance> {
+        let name = unique_name(home, &sanitize(&self.game.name));
+        let mut config = InstanceConfig::new(&self.game.id, self.path.clone());
+        config.executables = self
+            .game
             .executables
             .iter()
             .map(|e| crate::instance::Executable {
@@ -32,9 +58,8 @@ pub fn create_from_steam(home: &AppHome, games: &GameRegistry, steam: &moon_stea
                 ..Default::default()
             })
             .collect();
-        created.push(Instance::create(home, games, &name, config)?);
+        Instance::create(home, games, &name, config)
     }
-    Ok(created)
 }
 
 /// A directory-safe instance name (game names contain `'` or `:`).
@@ -57,15 +82,11 @@ mod tests {
 
     use crate::{AppHome, GameRegistry};
 
-    fn setup() -> (tempfile::TempDir, AppHome, GameRegistry) {
+    #[test]
+    fn detection_suggests_and_creates_only_when_asked() {
         let tmp = tempfile::tempdir().unwrap();
         let home = AppHome::open(tmp.path().join(".moon_vfs")).unwrap();
-        (tmp, home, GameRegistry::default())
-    }
-
-    #[test]
-    fn steam_detection_creates_one_instance_per_game() {
-        let (tmp, home, games) = setup();
+        let games = GameRegistry::default();
         let steam_root = tmp.path().join("steam");
         let apps = steam_root.join("steamapps");
         fs::create_dir_all(apps.join("common/Fallout 4")).unwrap();
@@ -73,11 +94,12 @@ mod tests {
             .unwrap();
         let steam = moon_steam::Steam::from_root(steam_root);
 
-        let created = crate::instance::create_from_steam(&home, &games, &steam).unwrap();
-        assert_eq!(created.len(), 1);
-        assert_eq!(created[0].name(), "Fallout 4");
-        assert!(created[0].config.executables[0].binary.starts_with("%GAME_DIR%"));
-        // Second run: already there.
-        assert!(crate::instance::create_from_steam(&home, &games, &steam).unwrap().is_empty());
+        let found = super::steam_candidates(&home, &games, &steam).unwrap();
+        assert_eq!(found.len(), 1);
+        assert!(home.instance_names().unwrap().is_empty(), "nothing is created by detection");
+        let created = found[0].create(&home, &games).unwrap();
+        assert_eq!(created.name(), "Fallout 4");
+        assert!(created.config.executables[0].binary.starts_with("%GAME_DIR%"));
+        assert!(super::steam_candidates(&home, &games, &steam).unwrap().is_empty());
     }
 }

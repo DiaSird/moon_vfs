@@ -1,0 +1,226 @@
+//! MO2's instance manager: every instance with its folders, rename, delete, switch, and the
+//! ways to make a new one (a game, an MO2 instance, Steam games found on the disk).
+//!
+//! Steam detection only lists candidates; an instance is made when the user picks one.
+
+use std::path::{Path, PathBuf};
+
+use egui::{Grid, RichText, ScrollArea, Ui};
+use egui_glass::{Button, MenuItem, Palette, widgets};
+use moon_core::{Instance, instance::SteamCandidate};
+use moon_i18n::{k, t, tf};
+
+use crate::{
+    app::{Action, App, InstanceOp},
+    ui::{exe_icons, new_game::NewGame},
+};
+
+const LIST_WIDTH: f32 = 230.0;
+/// Width of the path column of the details.
+const PATH_WIDTH: f32 = 300.0;
+
+/// What the window shows of the selected instance; read when the selection changes.
+#[derive(Debug, Clone)]
+struct Details {
+    name: String,
+    location: PathBuf,
+    base: PathBuf,
+    game: String,
+    game_dir: PathBuf,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct InstanceManager {
+    selected: Option<String>,
+    details: Option<Details>,
+    filter: String,
+    /// The name field, edited before Rename.
+    rename: String,
+    /// Steam games without an instance, after "Detect Steam games".
+    pub(crate) candidates: Option<Vec<SteamCandidate>>,
+    confirm_delete: bool,
+}
+
+impl InstanceManager {
+    /// Opened on an instance (the open one, so its details show first).
+    pub(crate) fn new(selected: Option<String>) -> Self {
+        Self { selected, ..Self::default() }
+    }
+
+    /// Select an instance (after a rename or a create).
+    pub(crate) fn select(&mut self, name: Option<String>) {
+        self.selected = name;
+        self.details = None;
+        self.confirm_delete = false;
+    }
+}
+
+impl App {
+    pub(crate) fn instance_manager_window(&mut self) {
+        let Some(mut manager) = self.instance_manager.take() else { return };
+        let mut open = true;
+        // Switching closes the window from inside it: a flag apart from the title bar's.
+        let mut keep = true;
+        let ctx = self.ctx.clone();
+        egui_glass::GlassWindow::new("instance_manager", t(k::instances::MANAGER))
+            .size(760.0, 0.0)
+            .tall()
+            .scroll()
+            .show(&ctx, &mut open, |ui| self.manager_body(ui, &mut manager, &mut keep));
+        if open && keep {
+            self.instance_manager = Some(manager);
+        }
+    }
+
+    fn manager_body(&mut self, ui: &mut Ui, m: &mut InstanceManager, open: &mut bool) {
+        let p = Palette::get(ui.ctx());
+        ui.horizontal(|ui| {
+            let new = ui.add(Button::new(t(k::instances::NEW_INSTANCE)).primary());
+            egui::Popup::menu(&new).show(|ui| self.new_instance_menu(ui));
+            if ui.add(Button::new(t(k::common::DETECT_STEAM_GAMES))).clicked() {
+                self.actions.push(Action::DetectSteam);
+            }
+        });
+        if let Some(candidates) = &m.candidates {
+            self.candidates_card(ui, candidates, &p);
+        }
+        ui.add_space(6.0);
+        if m.details.as_ref().map(|d| &d.name) != m.selected.as_ref() {
+            m.details = m.selected.as_deref().and_then(|name| self.details(name));
+            m.rename = m.details.as_ref().map(|d| d.name.clone()).unwrap_or_default();
+        }
+        ui.horizontal_top(|ui| {
+            ui.vertical(|ui| {
+                ui.set_width(LIST_WIDTH);
+                widgets::search_field(ui, &mut m.filter, t(k::common::FILTER), LIST_WIDTH);
+                let needle = m.filter.to_lowercase();
+                ScrollArea::vertical().id_salt("instances").max_height(300.0).show(ui, |ui| {
+                    for name in self.instances.clone() {
+                        if !needle.is_empty() && !name.to_lowercase().contains(&needle) {
+                            continue;
+                        }
+                        let icon = self.instance_icon(ui.ctx(), &name);
+                        let active = m.selected.as_ref() == Some(&name);
+                        if widgets::nav_item_icon(ui, active, icon, &name, "", None).clicked() {
+                            m.select(Some(name));
+                        }
+                    }
+                });
+            });
+            ui.separator();
+            ui.vertical(|ui| match m.details.clone() {
+                Some(d) => self.details_ui(ui, m, &d, open),
+                None => {
+                    ui.label(RichText::new(t(k::instances::PICK_ONE)).color(p.text3));
+                }
+            });
+        });
+    }
+
+    fn new_instance_menu(&mut self, ui: &mut Ui) {
+        if ui.add(MenuItem::new(t(k::instances::ADD_GAME))).clicked() {
+            self.new_game = Some(NewGame::start());
+            ui.close();
+        }
+        if ui.add(MenuItem::new(t(k::toolbar::IMPORT_MO2_INSTANCE))).clicked() {
+            self.actions.push(Action::ImportMo2);
+            ui.close();
+        }
+        ui.separator();
+        if ui.add(MenuItem::new(t(k::instances::IMPORT_MO2_GAME_PLUGINS))).clicked() {
+            self.actions.push(Action::ImportMo2Games);
+            ui.close();
+        }
+    }
+
+    /// Steam games without an instance: each made into one on a click, none unasked.
+    fn candidates_card(&mut self, ui: &mut Ui, candidates: &[SteamCandidate], p: &Palette) {
+        ui.add_space(6.0);
+        widgets::card(ui, |ui| {
+            widgets::section_label(ui, t(k::instances::STEAM_CANDIDATES));
+            if candidates.is_empty() {
+                ui.label(RichText::new(t(k::status::NO_NEW_STEAM_GAME)).color(p.text3));
+            }
+            ScrollArea::vertical().id_salt("steam_candidates").max_height(150.0).show(ui, |ui| {
+                for c in candidates {
+                    ui.horizontal(|ui| {
+                        let texture = c.game.program(&c.path).and_then(|exe| self.exe_icons.get(ui.ctx(), &exe));
+                        if let Some(image) = exe_icons::image(texture.as_ref(), 16.0) {
+                            ui.add(image);
+                        }
+                        ui.label(&c.game.name);
+                        ui.label(RichText::new(c.path.display().to_string()).small().color(p.text3));
+                        if ui.add(Button::new(t(k::instances::CREATE)).small()).clicked() {
+                            self.actions.push(Action::Instances(InstanceOp::Create(Box::new(c.clone()))));
+                        }
+                    });
+                }
+            });
+        });
+    }
+
+    fn details(&self, name: &str) -> Option<Details> {
+        let instance = Instance::open(&self.home, &self.games, name).ok()?;
+        Some(Details {
+            name: name.to_owned(),
+            location: instance.dir().to_path_buf(),
+            base: instance.config.base_dir.clone().unwrap_or_else(|| instance.dir().to_path_buf()),
+            game: instance.game.name.clone(),
+            game_dir: instance.config.game_dir.clone(),
+        })
+    }
+
+    fn details_ui(&mut self, ui: &mut Ui, m: &mut InstanceManager, d: &Details, open: &mut bool) {
+        let p = Palette::get(ui.ctx());
+        Grid::new("instance_details").num_columns(3).spacing([8.0, 6.0]).show(ui, |ui| {
+            ui.label(t(k::common::NAME));
+            ui.add(egui::TextEdit::singleline(&mut m.rename).desired_width(PATH_WIDTH));
+            let changed = m.rename.trim() != d.name && !m.rename.trim().is_empty();
+            if ui.add_enabled(changed, Button::new(t(k::instances::RENAME)).small()).clicked() {
+                let op = InstanceOp::Rename(d.name.clone(), m.rename.trim().to_owned());
+                self.actions.push(Action::Instances(op));
+            }
+            ui.end_row();
+            self.path_row(ui, t(k::instances::LOCATION), &d.location);
+            self.path_row(ui, t(k::instances::BASE_FOLDER), &d.base);
+            ui.label(t(k::instances::GAME));
+            ui.label(&d.game);
+            ui.end_row();
+            self.path_row(ui, t(k::instances::GAME_LOCATION), &d.game_dir);
+        });
+        ui.add_space(8.0);
+        if m.confirm_delete {
+            ui.label(RichText::new(tf(k::instances::DELETE_Q, &[("name", &d.name)])).color(p.warn));
+            ui.horizontal(|ui| {
+                if ui.add(Button::new(t(k::instances::DELETE)).danger()).clicked() {
+                    self.actions.push(Action::Instances(InstanceOp::Remove(d.name.clone())));
+                    m.select(None);
+                }
+                if ui.add(Button::new(t(k::common::CANCEL)).ghost()).clicked() {
+                    m.confirm_delete = false;
+                }
+            });
+        } else if ui.add(Button::new(t(k::instances::DELETE_ELLIPSIS)).ghost()).clicked() {
+            m.confirm_delete = true;
+        }
+        ui.add_space(12.0);
+        let current = self.session.as_ref().is_some_and(|s| s.instance.name() == d.name);
+        if ui.add_enabled(!current, Button::new(t(k::instances::SWITCH)).primary()).clicked() {
+            self.actions.push(Action::OpenInstance(d.name.clone()));
+            *open = false;
+        }
+    }
+
+    fn path_row(&mut self, ui: &mut Ui, label: &str, path: &Path) {
+        ui.label(label);
+        // Cut to the column, whole on hover: long paths pushed the buttons out of the window.
+        let text = path.display().to_string();
+        let label = egui::Label::new(RichText::new(&text).small()).truncate();
+        ui.add_sized([PATH_WIDTH, 18.0], label).on_hover_text(&text);
+        let exists = path.is_dir();
+        if ui.add_enabled(exists, Button::new(t(k::common::OPEN_FOLDER)).small().ghost()).clicked() {
+            self.actions.push(Action::Manage(crate::app::Manage::OpenPath(path.to_path_buf())));
+        }
+        ui.end_row();
+    }
+}

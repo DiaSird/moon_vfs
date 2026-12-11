@@ -40,6 +40,8 @@ pub mod ns {
     pub const PLUGINS: &str = "plugins";
     /// Front-end name (`gui`, ...) -> its settings.
     pub const SETTINGS: &str = "settings";
+    /// `backup/<instance>/<profile>/<kind>`: backups of mod lists and load orders.
+    pub const BACKUP: &str = "backup";
 
     /// Profile name -> mod list, one namespace per instance.
     pub fn profiles(instance: &str) -> String {

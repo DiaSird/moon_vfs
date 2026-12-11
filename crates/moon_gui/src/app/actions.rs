@@ -25,7 +25,12 @@ pub(crate) enum Action {
     Drop(Vec<ModId>, DropTarget),
     /// Run an executable of the instance by its index.
     Run(usize),
+    /// List the Steam games without an instance in the instance manager.
     DetectSteam,
+    /// Open the instance manager.
+    InstanceManager,
+    /// Create, rename or remove an instance.
+    Instances(super::InstanceOp),
     ImportMo2,
     /// Read game definitions from MO2's game plugins.
     ImportMo2Games,
@@ -146,6 +151,8 @@ impl App {
             }
             Action::Run(index) => self.run(index),
             Action::DetectSteam => self.detect_steam(),
+            Action::InstanceManager => self.open_instance_manager(),
+            Action::Instances(op) => self.instance_op(op),
             Action::ImportMo2 => self.import_mo2(),
             Action::ImportMo2Games => self.import_mo2_games(),
             Action::ExportMo2 => self.export_mo2(),
@@ -325,22 +332,6 @@ impl App {
         let launched = std::sync::Arc::new(crate::jobs::Launched::default());
         self.running = Some((launch.title.clone(), launched.clone()));
         self.jobs.launch(&self.settings, launch, launched);
-    }
-
-    fn detect_steam(&mut self) {
-        let Some(steam) = moon_steam::Steam::locate() else {
-            self.error(t(k::status::STEAM_NOT_FOUND));
-            return;
-        };
-        match moon_core::instance::create_from_steam(&self.home, &self.games, &steam) {
-            Ok(created) if created.is_empty() => self.info(t(k::status::NO_NEW_STEAM_GAME)),
-            Ok(created) => {
-                let names: Vec<&str> = created.iter().map(Instance::name).collect();
-                self.info(format!("Created: {}", names.join(", ")));
-                self.instances = self.home.instance_names().unwrap_or_default();
-            }
-            Err(e) => self.error(e.to_string()),
-        }
     }
 
     fn import_mo2_games(&mut self) {

@@ -120,7 +120,7 @@ impl App {
 impl App {
     /// The icon of an instance's game program. The program is read from the store once and
     /// kept: the list is drawn every frame.
-    fn instance_icon(&mut self, ctx: &egui::Context, name: &str) -> Option<egui::Image<'static>> {
+    pub(crate) fn instance_icon(&mut self, ctx: &egui::Context, name: &str) -> Option<egui::Image<'static>> {
         let program =
             cached(ctx, Id::unique(("welcome_program", name)), || Instance::program_of(&self.home, &self.games, name));
         let texture = self.exe_icons.get(ctx, &program?);
