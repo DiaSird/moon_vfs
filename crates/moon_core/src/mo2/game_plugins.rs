@@ -131,12 +131,14 @@ pub fn parse_ini(text: &str) -> Option<GameDef> {
         "GameDocumentsDirectory",
         "GameSavesDirectory",
         "GameSaveExtension",
+        "GameNexusName",
+        "GameNexusId",
     ];
     let attrs: Attrs = keys
         .iter()
         .filter_map(|&key| {
             let raw = ini.get("DEFAULT", key)?;
-            let value = if key == "GameSteamId" { Value::Ints(ints(&raw)) } else { Value::Str(raw) };
+            let value = if matches!(key, "GameSteamId" | "GameNexusId") { Value::Ints(ints(&raw)) } else { Value::Str(raw) };
             Some((key.to_owned(), value))
         })
         .collect();
@@ -207,6 +209,11 @@ fn to_game(attrs: &Attrs) -> Option<GameDef> {
         documents_dir: path("GameDocumentsDirectory"),
         saves_dir: path("GameSavesDirectory"),
         save_ext: text("GameSaveExtension").unwrap_or_default().to_owned(),
+        nexus_domain: text("GameNexusName").unwrap_or_default().to_owned(),
+        nexus_id: match get("GameNexusId") {
+            Some(Value::Ints(ids)) => ids.first().copied().unwrap_or_default(),
+            _ => 0,
+        },
         ..GameDef::default()
     })
 }
@@ -247,6 +254,8 @@ class MyGame(BasicGame):
         "My Game/Saves"
     )
     GameSaveExtension = "sav"
+    GameNexusName = "mygame"
+    GameNexusId = 1234
 "#;
         let games = parse_python(py);
         assert_eq!(games.len(), 1);
@@ -258,6 +267,7 @@ class MyGame(BasicGame):
         assert_eq!(g.mo2_names, ["My Game", "MyGame"]);
         assert_eq!(g.saves_dir, "%USERPROFILE%/AppData/LocalLow/My Game/Saves");
         assert_eq!(g.save_ext, "sav");
+        assert_eq!((g.nexus_domain.as_str(), g.nexus_id), ("mygame", 1234));
     }
 
     #[test]

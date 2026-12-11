@@ -19,6 +19,8 @@ name = "Baldur's Gate 3"
 steam_ids = [1086940]
 data_dir = ""
 mo2_names = ["Baldur's Gate 3", "baldursgate3"]
+nexus_domain = "baldursgate3"
+nexus_id = 3474
 documents_dir = "%USERPROFILE%/AppData/Local/Larian Studios/Baldur's Gate 3"
 saves_dir = "%GAME_DOCUMENTS%/PlayerProfiles/Public/Savegames/Story"
 save_ext = "lsv"
@@ -37,6 +39,7 @@ name = "Batman: Arkham City"
 steam_ids = [200260]
 data_dir = "BmGame"
 mo2_names = ["Batman: Arkham City", "batmanarkhamcity"]
+nexus_id = 372
 documents_dir = "%DOCUMENTS%/WB Games/Batman Arkham City GOTY/BmGame/Config"
 save_ext = "sgd"
 
@@ -68,6 +71,7 @@ name = "Borderlands"
 steam_ids = [8980]
 data_dir = "."
 mo2_names = ["Borderlands"]
+nexus_domain = "Borderlands GOTY"
 documents_dir = "%DOCUMENTS%/My Games/Borderlands/"
 saves_dir = "%GAME_DOCUMENTS%/savedata"
 save_ext = "sav"
@@ -95,6 +99,7 @@ name = "Black & White 2"
 steam_ids = []
 data_dir = ""
 mo2_names = ["Black & White 2", "BW2"]
+nexus_domain = "blackandwhite2"
 documents_dir = "%DOCUMENTS%/Black & White 2"
 saves_dir = "%GAME_DOCUMENTS%/Profiles"
 
@@ -108,6 +113,7 @@ name = "Control"
 steam_ids = [870780]
 data_dir = ""
 mo2_names = ["Control"]
+nexus_id = 2936
 
 [[game.executables]]
 title = "Control"
@@ -152,6 +158,8 @@ name = "Darkest Dungeon"
 steam_ids = [262060]
 data_dir = ""
 mo2_names = ["Darkest Dungeon", "darkestdungeon"]
+nexus_domain = "darkestdungeon"
+nexus_id = 804
 documents_dir = "%DOCUMENTS%/Darkest"
 saves_dir = "%GAME_DOCUMENTS%"
 
@@ -165,6 +173,8 @@ name = "Dark Messiah of Might & Magic"
 steam_ids = [2100]
 data_dir = "mm"
 mo2_names = ["Dark Messiah of Might & Magic", "darkmessiahofmightandmagic"]
+nexus_domain = "darkmessiahofmightandmagic"
+nexus_id = 628
 documents_dir = "%GAME_PATH%/mm"
 saves_dir = "%GAME_PATH%/mm/SAVE"
 save_ext = "sav"
@@ -179,6 +189,8 @@ name = "Dark Souls"
 steam_ids = [211420]
 data_dir = "DATA"
 mo2_names = ["Dark Souls", "darksouls"]
+nexus_domain = "darksouls"
+nexus_id = 162
 documents_dir = "%DOCUMENTS%/NBGI/DarkSouls"
 saves_dir = "%DOCUMENTS%/NBGI/DarkSouls"
 save_ext = "sl2"
@@ -193,6 +205,8 @@ name = "Dark Souls II: Scholar of the First Sin"
 steam_ids = [335300]
 data_dir = "Game"
 mo2_names = ["Dark Souls II: Scholar of the First Sin", "darksouls2sotfs"]
+nexus_domain = "darksouls2"
+nexus_id = 482
 documents_dir = "%USERPROFILE%/AppData/Roaming/DarkSoulsII"
 saves_dir = "%USERPROFILE%/AppData/Roaming/DarkSoulsII"
 save_ext = "sl2"
@@ -207,6 +221,7 @@ name = "Dispatch"
 steam_ids = [2592160]
 data_dir = "Dispatch/Content"
 mo2_names = ["Dispatch"]
+nexus_domain = "dispatch"
 
 [[game.executables]]
 title = "Dispatch"
@@ -218,6 +233,8 @@ name = "Divinity: Original Sin (Classic)"
 steam_ids = [230230]
 data_dir = "Data"
 mo2_names = ["Divinity: Original Sin (Classic)", "divinityoriginalsin"]
+nexus_domain = "divinityoriginalsin"
+nexus_id = 573
 documents_dir = "%USERPROFILE%/Documents/Larian Studios/Divinity Original Sin"
 saves_dir = "%USERPROFILE%/Documents/Larian Studios/Divinity Original Sin/PlayerProfiles"
 save_ext = "lsv"
@@ -232,6 +249,8 @@ name = "Divinity: Original Sin (Enhanced Edition)"
 steam_ids = [373420]
 data_dir = "Data"
 mo2_names = ["Divinity: Original Sin (Enhanced Edition)", "divinityoriginalsinenhancededition"]
+nexus_domain = "divinityoriginalsinenhancededition"
+nexus_id = 1995
 documents_dir = "%USERPROFILE%/Documents/Larian Studios/Divinity Original Sin Enhanced Edition"
 saves_dir = "%USERPROFILE%/Documents/Larian Studios/Divinity Original Sin Enhanced Edition/PlayerProfiles"
 save_ext = "lsv"
@@ -283,6 +302,8 @@ name = "Dungeon Siege I"
 steam_ids = [39190]
 data_dir = ""
 mo2_names = ["Dungeon Siege I", "dungeonsiege1"]
+nexus_domain = "dungeonsiege1"
+nexus_id = 541
 documents_dir = "%DOCUMENTS%/Dungeon Siege"
 saves_dir = "%GAME_DOCUMENTS%/Save"
 save_ext = "dssave"
@@ -297,6 +318,8 @@ name = "Dungeon Siege II"
 steam_ids = [39200]
 data_dir = ""
 mo2_names = ["Dungeon Siege II", "dungeonsiegeii"]
+nexus_domain = "dungeonsiegeii"
+nexus_id = 2078
 documents_dir = "%DOCUMENTS%/My Games/Dungeon Siege 2"
 saves_dir = "%GAME_DOCUMENTS%/Save"
 save_ext = "ds2party"
@@ -322,6 +345,7 @@ name = "FANTASY LIFE i"
 steam_ids = [2993780]
 data_dir = "Game/Content"
 mo2_names = ["FANTASY LIFE i", "fantasylifei"]
+nexus_domain = "fantasylifeithegirlwhostealstime"
 
 [[game.executables]]
 title = "FANTASY LIFE i"
@@ -333,6 +357,7 @@ name = "GTA III - Definitive Edition"
 steam_ids = []
 data_dir = "Gameface/Content/Paks/~mods"
 mo2_names = ["GTA III - Definitive Edition", "grandtheftautothetrilogy"]
+nexus_domain = "grandtheftautothetrilogy"
 documents_dir = "%USERPROFILE%/Documents/Rockstar Games/GTA III Definitive Edition/Config/WindowsNoEditor"
 saves_dir = "%GAME_DOCUMENTS%/../../SaveGames"
 save_ext = "sav"
@@ -347,6 +372,7 @@ name = "Hollow Knight: Silksong"
 steam_ids = [1030300]
 data_dir = ""
 mo2_names = ["Hollow Knight: Silksong", "hollowknightsilksong"]
+nexus_domain = "hollowknightsilksong"
 saves_dir = "%USERPROFILE%/AppData/LocalLow/Team Cherry/Hollow Knight Silksong"
 
 [[game.executables]]
@@ -359,6 +385,7 @@ name = "Kerbal Space Program"
 steam_ids = [220200, 283740, 982970]
 data_dir = "GameData"
 mo2_names = ["Kerbal Space Program", "kerbalspaceprogram"]
+nexus_domain = "kerbalspaceprogram"
 saves_dir = "%GAME_PATH%/saves"
 save_ext = "sfs"
 
@@ -372,6 +399,8 @@ name = "Kingdom Come: Deliverance"
 steam_ids = [379430]
 data_dir = "mods"
 mo2_names = ["Kingdom Come: Deliverance", "kingdomcomedeliverance"]
+nexus_domain = "kingdomcomedeliverance"
+nexus_id = 2298
 documents_dir = "%GAME_PATH%"
 saves_dir = "%USERPROFILE%/Saved Games/kingdomcome/saves"
 save_ext = "whs"
@@ -386,6 +415,8 @@ name = "Kingdom Come: Deliverance II"
 steam_ids = [1771300]
 data_dir = "Mods"
 mo2_names = ["Kingdom Come: Deliverance II", "kingdomcomedeliverance2"]
+nexus_domain = "kingdomcomedeliverance2"
+nexus_id = 7286
 documents_dir = "%GAME_PATH%"
 saves_dir = "%USERPROFILE%/Saved Games/kingdomcome2/saves"
 save_ext = "whs"
@@ -417,6 +448,8 @@ name = "Yu-Gi-Oh! Master Duel"
 steam_ids = [1449850]
 data_dir = ""
 mo2_names = ["Yu-Gi-Oh! Master Duel", "masterduel"]
+nexus_domain = "yugiohmasterduel"
+nexus_id = 4272
 
 [[game.executables]]
 title = "Yu-Gi-Oh! Master Duel"
@@ -428,6 +461,7 @@ name = "METAL GEAR SOLID 2: Sons of Liberty - Master Collection Version"
 steam_ids = [2131640]
 data_dir = ""
 mo2_names = ["METAL GEAR SOLID 2: Sons of Liberty - Master Collection Version", "metalgearsolid2mc"]
+nexus_domain = "metalgearsolid2mc"
 
 [[game.executables]]
 title = "METAL GEAR SOLID 2: Sons of Liberty - Master Collection Version"
@@ -443,6 +477,7 @@ name = "METAL GEAR SOLID 3: Snake Eater - Master Collection Version"
 steam_ids = [2131650]
 data_dir = ""
 mo2_names = ["METAL GEAR SOLID 3: Snake Eater - Master Collection Version", "metalgearsolid3mc"]
+nexus_domain = "metalgearsolid3mc"
 
 [[game.executables]]
 title = "METAL GEAR SOLID 3: Snake Eater - Master Collection Version"
@@ -469,6 +504,7 @@ name = "Monster Hunter: Rise"
 steam_ids = [1446780]
 data_dir = ""
 mo2_names = ["Monster Hunter: Rise", "monsterhunterrise"]
+nexus_id = 4095
 save_ext = "bin"
 
 [[game.executables]]
@@ -481,6 +517,8 @@ name = "Monster Hunter: World"
 steam_ids = [582010]
 data_dir = ""
 mo2_names = ["Monster Hunter: World", "monsterhunterworld"]
+nexus_domain = "monsterhunterworld"
+nexus_id = 2531
 save_ext = "dat"
 
 [[game.executables]]
@@ -497,6 +535,7 @@ name = "Mount & Blade II: Bannerlord"
 steam_ids = [261550]
 data_dir = "Modules"
 mo2_names = ["Mount & Blade II: Bannerlord", "mountandblade2bannerlord"]
+nexus_id = 3174
 documents_dir = "%DOCUMENTS%/Mount and Blade II Bannerlord/Configs"
 saves_dir = "%DOCUMENTS%/Mount and Blade II Bannerlord/Game Saves"
 
@@ -521,6 +560,8 @@ name = "Need for Speed: High Stakes"
 steam_ids = []
 data_dir = ""
 mo2_names = ["Need for Speed: High Stakes", "nfshs"]
+nexus_domain = "needforspeedhighstakes"
+nexus_id = 6032
 
 [[game.executables]]
 title = "Need for Speed: High Stakes"
@@ -532,6 +573,7 @@ name = "NieR:Automata"
 steam_ids = [524220]
 data_dir = ""
 mo2_names = ["NieR:Automata", "nierautomata"]
+nexus_domain = "nierautomata"
 
 [[game.executables]]
 title = "NieR:Automata"
@@ -543,6 +585,8 @@ name = "No Man's Sky"
 steam_ids = [275850]
 data_dir = "GAMEDATA/MODS"
 mo2_names = ["No Man's Sky", "nomanssky"]
+nexus_domain = "nomanssky"
+nexus_id = 1634
 saves_dir = "%USERPROFILE%/AppData/Roaming/HelloGames/NMS"
 save_ext = "hg"
 
@@ -556,6 +600,7 @@ name = "Oblivion Remastered"
 steam_ids = [2623190]
 data_dir = "OblivionRemastered/Content/Dev/ObvData/Data"
 mo2_names = ["Oblivion Remastered", "oblivionremastered"]
+nexus_id = 7587
 documents_dir = "%GAME_PATH%/OblivionRemastered/Content/Dev/ObvData"
 save_ext = "sav"
 
@@ -580,6 +625,7 @@ name = "Ready or Not"
 steam_ids = [1144200]
 data_dir = "ReadyOrNot/Content/Paks"
 mo2_names = ["Ready or Not", "readyornot"]
+nexus_domain = "readyornot"
 documents_dir = "%USERPROFILE%/AppData/Local/ReadyOrNot"
 saves_dir = "%USERPROFILE%/AppData/Local/ReadyOrNot/Saved/SaveGames"
 save_ext = "sav"
@@ -598,6 +644,8 @@ name = "Schedule I"
 steam_ids = [3164500]
 data_dir = ""
 mo2_names = ["Schedule I", "scheduleI"]
+nexus_domain = "schedule1"
+nexus_id = 7381
 saves_dir = "%USERPROFILE%/AppData/LocalLow/TVGS/Schedule I/Saves"
 
 [[game.executables]]
@@ -622,6 +670,7 @@ name = "Silent Hill 2 Remake"
 steam_ids = []
 data_dir = ""
 mo2_names = ["Silent Hill 2 Remake", "silenthill2"]
+nexus_domain = "silenthill2"
 
 [[game.executables]]
 title = "Silent Hill 2 Remake"
@@ -637,6 +686,8 @@ name = "Slay the Spire 2"
 steam_ids = [2868840]
 data_dir = "mods"
 mo2_names = ["Slay the Spire 2", "slaythespire2"]
+nexus_domain = "slaythespire2"
+nexus_id = 8916
 documents_dir = "%USERPROFILE%/AppData/Roaming/SlayTheSpire2"
 
 [[game.executables]]
@@ -649,6 +700,8 @@ name = "STALKER Anomaly"
 steam_ids = []
 data_dir = ""
 mo2_names = ["STALKER Anomaly", "stalkeranomaly"]
+nexus_domain = "stalkeranomaly"
+nexus_id = 3743
 documents_dir = "%GAME_PATH%/appdata"
 saves_dir = "%GAME_DOCUMENTS%/savedgames"
 save_ext = "scop"
@@ -663,6 +716,8 @@ name = "Stardew Valley"
 steam_ids = [413150]
 data_dir = "mods"
 mo2_names = ["Stardew Valley", "stardewvalley"]
+nexus_domain = "stardewvalley"
+nexus_id = 1303
 documents_dir = "%DOCUMENTS%/StardewValley"
 saves_dir = "%GAME_DOCUMENTS%/Saves"
 
@@ -676,6 +731,7 @@ name = "Starsector"
 steam_ids = []
 data_dir = "mods"
 mo2_names = ["Starsector"]
+nexus_domain = "starsector"
 saves_dir = "%GAME_PATH%/saves"
 
 [[game.executables]]
@@ -688,6 +744,8 @@ name = "STAR WARS™ Empire at War: Forces of Corruption"
 steam_ids = [32470]
 data_dir = "corruption/Data"
 mo2_names = ["STAR WARS™ Empire at War: Forces of Corruption", "starwarsempireatwar"]
+nexus_domain = "starwarsempireatwar"
+nexus_id = 453
 
 [[game.executables]]
 title = "STAR WARS™ Empire at War: Forces of Corruption"
@@ -699,6 +757,7 @@ name = "Subnautica: Below Zero"
 steam_ids = [848450]
 data_dir = ""
 mo2_names = ["Subnautica: Below Zero", "subnauticabelowzero"]
+nexus_domain = "subnauticabelowzero"
 
 [[game.executables]]
 title = "Subnautica: Below Zero"
@@ -710,6 +769,8 @@ name = "Test Drive Unlimited"
 steam_ids = []
 data_dir = ""
 mo2_names = ["Test Drive Unlimited", "tdu"]
+nexus_domain = "testdriveunlimited"
+nexus_id = 4615
 
 [[game.executables]]
 title = "Test Drive Unlimited"
@@ -721,6 +782,8 @@ name = "Test Drive Unlimited 2"
 steam_ids = [9930]
 data_dir = ""
 mo2_names = ["Test Drive Unlimited 2", "tdu2"]
+nexus_domain = "testdriveunlimited2"
+nexus_id = 2353
 
 [[game.executables]]
 title = "Test Drive Unlimited 2"
@@ -732,6 +795,8 @@ name = "The Binding of Isaac: Rebirth"
 steam_ids = [250900]
 data_dir = "%DOCUMENTS%/My Games/Binding of Isaac Afterbirth+ Mods"
 mo2_names = ["The Binding of Isaac: Rebirth", "thebindingofisaacrebirth"]
+nexus_domain = "thebindingofisaacrebirth"
+nexus_id = 1293
 documents_dir = "%DOCUMENTS%/My Games/Binding of Isaac Afterbirth+"
 
 [[game.executables]]
@@ -799,6 +864,8 @@ name = "Trackmania United Forever"
 steam_ids = [7200]
 data_dir = "GameData"
 mo2_names = ["Trackmania United Forever", "tmuf"]
+nexus_domain = "trackmaniaunited"
+nexus_id = 1500
 
 [[game.executables]]
 title = "Trackmania United Forever"
@@ -810,6 +877,7 @@ name = "Valheim"
 steam_ids = [892970, 896660, 1223920]
 data_dir = ""
 mo2_names = ["Valheim"]
+nexus_id = 3667
 saves_dir = "%USERPROFILE%/AppData/LocalLow/IronGate/Valheim"
 
 [[game.executables]]
@@ -822,6 +890,8 @@ name = "Vampire - The Masquerade: Bloodlines"
 steam_ids = [2600]
 data_dir = "vampire"
 mo2_names = ["Vampire - The Masquerade: Bloodlines", "vampirebloodlines"]
+nexus_domain = "vampirebloodlines"
+nexus_id = 437
 documents_dir = "%GAME_PATH%/vampire/cfg"
 saves_dir = "%GAME_PATH%/vampire/SAVE"
 save_ext = "sav"
@@ -852,6 +922,8 @@ name = "The Witcher: Enhanced Edition"
 steam_ids = [20900]
 data_dir = "Data"
 mo2_names = ["The Witcher: Enhanced Edition", "witcher"]
+nexus_domain = "witcher"
+nexus_id = 150
 documents_dir = "%DOCUMENTS%/The Witcher"
 saves_dir = "%GAME_DOCUMENTS%/saves"
 save_ext = "TheWitcherSave"
@@ -884,6 +956,7 @@ name = "The Witcher 3: Wild Hunt"
 steam_ids = [499450, 292030]
 data_dir = "Mods"
 mo2_names = ["The Witcher 3: Wild Hunt", "witcher3"]
+nexus_id = 952
 documents_dir = "%DOCUMENTS%/The Witcher 3"
 saves_dir = "%GAME_DOCUMENTS%/gamesaves"
 save_ext = "sav"
@@ -898,6 +971,7 @@ name = "X4: Foundations"
 steam_ids = [392160]
 data_dir = "extensions"
 mo2_names = ["X4: Foundations", "x4foundations"]
+nexus_id = 2659
 documents_dir = "%DOCUMENTS%/Egosoft/X4"
 
 [[game.executables]]

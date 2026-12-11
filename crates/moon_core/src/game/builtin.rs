@@ -41,8 +41,27 @@ pub(super) fn games() -> Vec<GameDef> {
             documents_dir: my_games(id).map_or_else(String::new, |d| format!("%DOCUMENTS%/My Games/{d}")),
             saves_dir: saves_dir(id).into(),
             save_ext: if id.starts_with("fallout") { "fos" } else { "ess" }.into(),
+            nexus_domain: nexus(id).0.into(),
+            nexus_id: nexus(id).1,
         })
         .collect()
+}
+
+/// The game's Nexus Mods site and id. The VR editions share their flat game's site, as in
+/// MO2's game plugins.
+fn nexus(id: &str) -> (&'static str, u32) {
+    match id {
+        "skyrimse" | "skyrimvr" => ("skyrimspecialedition", 1704),
+        "skyrim" => ("skyrim", 110),
+        "enderalse" => ("enderalspecialedition", 3685),
+        "oblivion" => ("oblivion", 101),
+        "morrowind" => ("morrowind", 100),
+        "fallout3" => ("fallout3", 120),
+        "falloutnv" => ("newvegas", 130),
+        "fallout4" | "fallout4vr" => ("fallout4", 1151),
+        "starfield" => ("starfield", 4187),
+        _ => ("", 0),
+    }
 }
 
 /// The folder below `Documents/My Games` of a Bethesda game.

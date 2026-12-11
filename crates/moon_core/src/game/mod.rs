@@ -18,6 +18,8 @@
 //! steam_ids = [123456]
 //! data_dir = "Data"          # "" = the game's root; may start with %DOCUMENTS%
 //! mo2_names = ["My Game"]    # MO2's `gameName`, used when importing MO2 instances
+//! nexus_domain = "mygame"    # nexusmods.com/<domain>/mods/...
+//! nexus_id = 1234
 //! executables = [{ title = "My Game", binary = "MyGame.exe" }]
 //! ```
 
@@ -53,6 +55,14 @@ pub struct GameDef {
     /// MO2's names for the game (`gameName` in `ModOrganizer.ini`).
     #[serde(default)]
     pub mo2_names: Vec<String>,
+    /// The game's site name on Nexus Mods (`skyrimspecialedition` in
+    /// `nexusmods.com/skyrimspecialedition/mods/1`); empty: unknown. API calls and `nxm://`
+    /// links name games by it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub nexus_domain: String,
+    /// The game's numeric id on Nexus Mods; 0: unknown.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub nexus_id: u32,
     #[serde(default)]
     pub executables: Vec<ExecutableDef>,
     /// How the game loads plugins (Bethesda games); `None`: no plugins tab.
@@ -92,6 +102,10 @@ pub struct PluginRules {
     /// Size of a record header: 20 for Oblivion, 24 for later games.
     #[serde(default = "default_record_len")]
     pub record_len: u8,
+}
+
+const fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 const fn default_record_len() -> u8 {
