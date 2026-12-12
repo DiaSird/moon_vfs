@@ -1,5 +1,5 @@
-//! The tree model of the Data tab: folders as nodes built once per overlay, the visible rows
-//! walked from the open folders only.
+//! The tree model of the Data tab: folders as nodes built once per overlay (see `build`),
+//! the visible rows walked from the open folders only.
 //!
 //! An instance of 50k+ files must stay responsive: the tree is built in one pass over the
 //! overlay (a hash lookup per folder level, no path sorting), each folder sorts only its own
@@ -8,8 +8,10 @@
 
 use std::sync::Arc;
 
-use moon_core::Session;
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
+
+/// The layer of a file of the game's own data folder (real data view): below every mod.
+pub(super) const GAME: u32 = u32::MAX;
 
 /// One virtual file.
 #[derive(Debug)]
@@ -19,9 +21,11 @@ pub(super) struct Item {
     /// Display path, `/` separated.
     pub(super) rel: Arc<str>,
     pub(super) winner: u32,
-    /// Layers that also have the file and lose it.
+    /// Layers that also have the file and lose it ([`GAME`] last: the game's own copy).
     pub(super) hidden: Box<[u32]>,
-    parent: u32,
+    /// The game's data folder has this file too (real data view).
+    pub(super) in_game: bool,
+    pub(super) parent: u32,
 }
 
 impl Item {
@@ -44,7 +48,7 @@ pub(super) struct Node {
     pub(super) conflicts: u32,
     /// The winner of a file below: the mod whose copy of the folder is shown on "open".
     pub(super) sample: u32,
-    parent: u32,
+    pub(super) parent: u32,
     pub(super) dirs: Vec<u32>,
     pub(super) files: Vec<u32>,
 }
@@ -65,103 +69,15 @@ pub(super) struct Tree {
     pub(super) nodes: Vec<Node>,
     pub(super) items: Vec<Item>,
     /// Item index by folded key, for patching winners in place.
-    by_key: FxHashMap<Arc<str>, u32>,
+    pub(super) by_key: FxHashMap<Arc<str>, u32>,
+    /// Items only the game's data folder has (real data view).
+    pub(super) game_only: usize,
 }
 
 impl Tree {
-    /// Build the tree of the session's overlay; `open` lists the open folders' keys.
-    pub(super) fn build(session: &Session, open: &FxHashSet<Box<str>>) -> Self {
-        let overlay = session.overlay();
-        let mut tree = Self {
-            nodes: vec![Node {
-                name: "".into(),
-                key: "".into(),
-                rel: "".into(),
-                depth: 0,
-                open: true,
-                conflicts: 0,
-                sample: 0,
-                parent: 0,
-                dirs: Vec::new(),
-                files: Vec::new(),
-            }],
-            items: Vec::with_capacity(overlay.len()),
-            by_key: FxHashMap::with_capacity_and_hasher(overlay.len(), Default::default()),
-        };
-        // Folder by folded path; the keys borrow the overlay, which outlives this build.
-        let mut dirs: FxHashMap<&str, u32> = FxHashMap::default();
-        for (key, slot) in overlay.iter() {
-            let mut parent = 0u32;
-            // Walk the folded key and the display path together: same separators.
-            let mut end = 0;
-            let mut rel_end = 0;
-            let (mut kparts, mut rparts) = (key.split('/'), slot.rel.split('/'));
-            let comps = key.matches('/').count();
-            for _ in 0..comps {
-                let (k, r) = (kparts.next().unwrap_or_default(), rparts.next().unwrap_or_default());
-                end += k.len() + usize::from(end != 0);
-                rel_end += r.len() + usize::from(rel_end != 0);
-                let folder = &key[..end];
-                parent = match dirs.get(folder) {
-                    Some(&node) => node,
-                    None => {
-                        let node = tree.nodes.len() as u32;
-                        tree.nodes.push(Node {
-                            name: r.into(),
-                            key: folder.into(),
-                            rel: slot.rel[..rel_end].into(),
-                            depth: tree.nodes[parent as usize].depth + 1,
-                            open: open.contains(folder),
-                            conflicts: 0,
-                            sample: slot.winner,
-                            parent,
-                            dirs: Vec::new(),
-                            files: Vec::new(),
-                        });
-                        tree.nodes[parent as usize].dirs.push(node);
-                        dirs.insert(folder, node);
-                        node
-                    }
-                };
-            }
-            let item = tree.items.len() as u32;
-            tree.nodes[parent as usize].files.push(item);
-            tree.by_key.insert(Arc::clone(key), item);
-            tree.items.push(Item {
-                key: Arc::clone(key),
-                rel: Arc::clone(&slot.rel),
-                winner: slot.winner,
-                hidden: slot.hidden.iter().copied().collect(),
-                parent,
-            });
-        }
-        tree.sort();
-        tree.count_conflicts();
-        tree
-    }
-
-    /// Patch winners and losers when the overlay has the same files as the tree. Returns
-    /// false (and changes nothing) when the file set differs: the caller rebuilds.
-    pub(super) fn patch(&mut self, session: &Session) -> bool {
-        let overlay = session.overlay();
-        if overlay.len() != self.items.len() || overlay.iter().any(|(key, _)| !self.by_key.contains_key(key)) {
-            return false;
-        }
-        for (key, slot) in overlay.iter() {
-            let item = &mut self.items[self.by_key[key] as usize];
-            item.winner = slot.winner;
-            item.rel = Arc::clone(&slot.rel);
-            if item.hidden[..] != slot.hidden[..] {
-                item.hidden = slot.hidden.iter().copied().collect();
-            }
-        }
-        self.count_conflicts();
-        true
-    }
-
     /// Order each folder's children by name ignoring case (folders and files apart: folders
     /// are listed first, as file browsers do).
-    fn sort(&mut self) {
+    pub(super) fn sort(&mut self) {
         self.order(false, |_| String::new());
     }
 
@@ -183,7 +99,7 @@ impl Tree {
         }
     }
 
-    fn count_conflicts(&mut self) {
+    pub(super) fn count_conflicts(&mut self) {
         for node in &mut self.nodes {
             node.conflicts = 0;
         }
@@ -205,6 +121,8 @@ impl Tree {
 
 #[cfg(test)]
 mod tests {
+    use rustc_hash::FxHashSet;
+
     use super::*;
 
     fn names(tree: &Tree, rows: &[Row]) -> Vec<String> {
@@ -247,6 +165,7 @@ mod tests {
             rel: rel.into(),
             winner: 1,
             hidden: hidden.into(),
+            in_game: false,
             parent,
         };
         tree.items = vec![item("Meshes/a.nif", 1, &[0]), item("b.esp", 0, &[])];

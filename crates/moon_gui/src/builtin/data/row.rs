@@ -6,7 +6,7 @@ use egui::{Align2, Rangef, Rect, RichText, Sense, TextStyle, Ui, pos2, vec2};
 use egui_glass::Palette;
 use moon_i18n::{k, t, tf};
 
-use super::{DataPanel, Fold, INDENT, NAME, ORIGIN, ROW, elided, layer_name, menu_item, source_of, tree_menu};
+use super::{DataPanel, Fold, GAME, INDENT, NAME, ORIGIN, ROW, elided, layer_name, menu_item, source_of, tree_menu};
 
 impl DataPanel {
     pub(super) fn dir_row(
@@ -64,6 +64,13 @@ impl DataPanel {
             if menu_item(ui, t(k::tree::REVEAL)) {
                 ctx.requests.push(Request::Reveal(path));
             }
+            // The same folder in the game's data folder, when it is there too.
+            if self.real {
+                let real = source_of(ctx.session, GAME, &n.rel);
+                if n.sample != GAME && real.is_dir() && menu_item(ui, t(k::tree::REVEAL_GAME)) {
+                    ctx.requests.push(Request::Reveal(real));
+                }
+            }
         });
     }
 
@@ -120,6 +127,10 @@ impl DataPanel {
             }
             if menu_item(ui, t(k::tree::REVEAL)) {
                 ctx.requests.push(Request::Reveal(path.clone()));
+            }
+            // A game file a mod replaces: the game's own copy.
+            if it.in_game && it.winner != GAME && menu_item(ui, t(k::tree::REVEAL_GAME)) {
+                ctx.requests.push(Request::Reveal(source_of(session, GAME, &it.rel)));
             }
             // No "select the origin": a click does that.
             if let Some(origin) = origin

@@ -1,11 +1,15 @@
 //! The Data tab: the game's data directory as the game will see it (MO2's data tab). Every
-//! virtual file with the mod it comes from, as a folder tree.
+//! virtual file with the mod it comes from, as a folder tree. The real data view lays the
+//! mods over the game's own data folder, as a mount shows it to the game: files only the
+//! game has, and the game files the mods replace.
 //!
 //! Large instances have tens of thousands of files, so nothing is laid out per frame beyond
 //! the visible rows: the tree is built (or patched) when the session changes, the visible
 //! rows when a folder opens or the filter changes, and rows are painted directly instead of
 //! through nested layouts.
 
+mod build;
+mod game;
 mod row;
 mod rows;
 mod tree;
@@ -22,7 +26,7 @@ use moon_core::Session;
 use moon_i18n::{k, t, tf};
 use rustc_hash::FxHashSet;
 
-use self::tree::{Row, Tree};
+use self::tree::{GAME, Row, Tree};
 use super::list::{self, Col, Width};
 
 const ROW: f32 = 22.0;
@@ -44,6 +48,9 @@ pub(super) struct DataPanel {
     open: FxHashSet<Box<str>>,
     filter: String,
     only_conflicts: bool,
+    /// The real data view: the game's data folder under the mods.
+    real: bool,
+    game: game::GameData,
     sort: SortBy,
     /// The rows must be rebuilt (folder toggled, filter changed).
     dirty: bool,
@@ -83,22 +90,30 @@ fn elided(ui: &Ui, text: &str, font: FontId, color: egui::Color32, width: f32) -
     ui.painter().layout_job(job)
 }
 
-/// The real file behind a virtual path: in the mod of `layer` or the overwrite directory.
+/// The real file behind a virtual path: in the mod of `layer`, the overwrite directory, or
+/// the game's data folder.
 fn source_of(session: &Session, layer: u32, rel: &str) -> PathBuf {
-    let dir = match session.mod_of_layer(layer).and_then(|id| session.mods().get(id)) {
-        Some(entry) => session.mod_dir(&entry.dir_name()),
-        None => session.instance.overwrite_dir(),
+    let dir = if layer == GAME {
+        session.instance.target_dir()
+    } else {
+        match session.mod_of_layer(layer).and_then(|id| session.mods().get(id)) {
+            Some(entry) => session.mod_dir(&entry.dir_name()),
+            None => session.instance.overwrite_dir(),
+        }
     };
     moon_overlay::path::join(&dir, rel)
 }
 
 fn layer_name(session: &Session, layer: u32) -> &str {
+    if layer == GAME {
+        return t(k::tree::GAME_DATA);
+    }
     session.mod_of_layer(layer).and_then(|m| session.mods().get(m)).map_or("Overwrite", |e| e.name.as_str())
 }
 
 impl DataPanel {
     /// Returns whether Refresh was pressed.
-    fn toolbar(&mut self, ui: &mut Ui, session: &Session, fold: &mut Option<Fold>) -> bool {
+    fn toolbar(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>, fold: &mut Option<Fold>) -> bool {
         let mut refresh = false;
         // Wraps in a narrow pane instead of pushing it wider.
         ui.horizontal_wrapped(|ui| {
@@ -114,9 +129,27 @@ impl DataPanel {
                 *fold = Some(Fold::All(false));
             }
             self.dirty |= ui.add(Switch::new(&mut self.only_conflicts, t(k::tree::ONLY_CONFLICTS))).changed();
+            if ui
+                .add(Switch::new(&mut self.real, t(k::tree::REAL_DATA)))
+                .on_hover_text(t(k::tree::REAL_DATA_HINT))
+                .changed()
+            {
+                // The other view: built again, not patched.
+                self.key = None;
+            }
+            if self.real {
+                let dir = ctx.session.instance.target_dir();
+                let open = ui.add(Button::new(t(k::tree::OPEN_GAME_DATA)).small().ghost());
+                if open.on_hover_text(dir.display().to_string()).clicked() {
+                    ctx.requests.push(Request::OpenPath(dir));
+                }
+                if self.game.scanning() {
+                    ui.add(egui::Spinner::new().size(12.0));
+                }
+            }
         });
         // The clear button empties the text without a `changed` response: compare lengths.
-        let n = session.overlay().len().to_string();
+        let n = self.tree.items.len().to_string();
         let hint = format!("{} ({})", t(k::tree::FILTER), tf(k::tree::FILES, &[("n", &n)]));
         let before = self.filter.len();
         let edited =
@@ -157,10 +190,18 @@ impl Panel for DataPanel {
 
     fn ui(&mut self, ui: &mut Ui, ctx: &mut PanelCtx<'_>) {
         let p = Palette::get(ui.ctx());
+        if self.real {
+            if self.game.poll(&ctx.session.instance.target_dir()) {
+                self.key = None;
+            } else if self.game.scanning() {
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+            }
+        }
         if self.key != Some(ctx.generation) {
             // A toggle or a move keeps the file set: patch the winners instead of rebuilding.
             if self.key.is_none() || !self.tree.patch(ctx.session) {
-                self.tree = Tree::build(ctx.session, &self.open);
+                let game = if self.real { self.game.files() } else { None };
+                self.tree = Tree::build(ctx.session, &self.open, game);
             }
             self.key = Some(ctx.generation);
             if self.sort != SortBy::default() {
@@ -169,9 +210,11 @@ impl Panel for DataPanel {
             self.dirty = true;
         }
         let mut fold = None;
-        if self.toolbar(ui, ctx.session, &mut fold) {
-            // Files changed on disk outside the app: every mod is scanned again.
+        if self.toolbar(ui, ctx, &mut fold) {
+            // Files changed on disk outside the app: every mod is scanned again, and the game's
+            // data folder.
             ctx.requests.push(Request::Rescan);
+            self.game.forget();
         }
         let columns = [
             Col::new("name", t(k::common::COL_NAME), Width::Fill),
