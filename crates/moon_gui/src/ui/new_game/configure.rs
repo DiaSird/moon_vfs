@@ -10,6 +10,8 @@ use moon_core::{
 };
 use moon_i18n::{k, t};
 
+use crate::ui::game_form::GameForm;
+
 #[derive(Debug)]
 pub(super) struct Configure {
     original: GameDef,
@@ -22,6 +24,8 @@ pub(super) struct Configure {
     subdirs: Vec<String>,
     /// Programs found in the game directory and whether to add them.
     programs: Vec<(String, bool)>,
+    /// Saves and documents folders, libraries to force load.
+    more: GameForm,
     /// The MO2 instance being imported, if any: carried to the paths step.
     pub(super) mo2: Option<Mo2Source>,
 }
@@ -45,8 +49,18 @@ impl Configure {
                 programs.push((exe.binary.clone(), true));
             }
         }
-        let mut this =
-            Self { name: def.name.clone(), original: def, known, game_dir, data, subdirs: Vec::new(), programs, mo2 };
+        let more = GameForm::new(&def);
+        let mut this = Self {
+            name: def.name.clone(),
+            original: def,
+            known,
+            game_dir,
+            data,
+            subdirs: Vec::new(),
+            programs,
+            more,
+            mo2,
+        };
         this.reload_subdirs();
         this
     }
@@ -74,7 +88,10 @@ impl Configure {
                 ExecutableDef { title, binary: binary.clone() }
             })
             .collect();
-        GameDef { name: self.name.clone(), data_dir: self.data.join("/"), executables, ..self.original.clone() }
+        let mut def =
+            GameDef { name: self.name.clone(), data_dir: self.data.join("/"), executables, ..self.original.clone() };
+        self.more.apply(&mut def);
+        def
     }
 
     /// Whether "Next" may be pressed.
@@ -128,6 +145,16 @@ impl Configure {
         ScrollArea::vertical().id_salt("programs").max_height(120.0).show(ui, |ui| {
             for (program, on) in &mut self.programs {
                 ui.add(Switch::new(on, program.as_str()));
+            }
+        });
+
+        // Most games need none of it: folded, and kept by the game's definition when known.
+        let base = self.definition();
+        egui::CollapsingHeader::new(t(k::game_form::MORE)).id_salt("more").show(ui, |ui| {
+            if let Some(dir) = self.more.ui(ui, &base, &self.game_dir)
+                && let Err(e) = open::that_detached(&dir)
+            {
+                ui.label(RichText::new(format!("{}: {e}", dir.display())).color(p.danger));
             }
         });
     }

@@ -21,6 +21,9 @@
 //! nexus_domain = "mygame"    # nexusmods.com/<domain>/mods/...
 //! nexus_id = 1234
 //! executables = [{ title = "My Game", binary = "MyGame.exe" }]
+//! saves_dir = "%LOCALAPPDATA%/MyGame/Saved/SaveGames/*"   # `*` `?`: the folder written last
+//! # DLLs the game imports before the VFS is hooked, loaded from their (virtual) place:
+//! force_load = [{ process = "*-Win64-Shipping.exe", libraries = ["MyGame/Binaries/Win64/dinput8.dll"] }]
 //! ```
 
 pub mod author;
@@ -37,6 +40,19 @@ use crate::error::{Result, read_toml};
 pub struct ExecutableDef {
     pub title: String,
     pub binary: String,
+}
+
+/// Libraries loaded into a program as soon as the VFS hooks it (MO2's "force load
+/// libraries"): proxy DLLs the game imports, which the Windows loader reads before any hook
+/// could show them. Proxies in the import table are found without this; it is for the rest.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ForceLoad {
+    /// File name of the program (`*` and `?` match: `*-Win64-Shipping.exe`).
+    pub process: String,
+    /// Libraries relative to the game folder (a mod's file is fine: it is read through the
+    /// VFS), or absolute paths.
+    #[serde(default)]
+    pub libraries: Vec<String>,
 }
 
 /// Everything the manager needs to know about a game.
@@ -83,6 +99,9 @@ pub struct GameDef {
     /// `YakuzaParless.mlo` Parless reads is written for each run (see `parless`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub parless: bool,
+    /// Libraries to load into the game's programs once hooked; see [`ForceLoad`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub force_load: Vec<ForceLoad>,
 }
 
 /// The plugin rules of a Bethesda game.
@@ -183,6 +202,7 @@ impl From<&moon_game_db::Game> for GameDef {
             saves_dir: g.saves_dir.into(),
             save_ext: g.save_ext.into(),
             parless: false,
+            force_load: Vec::new(),
         }
     }
 }
@@ -331,5 +351,28 @@ mod tests {
         assert_eq!(reg.get("skyrimse").unwrap().name, "Custom");
         assert!(reg.get("new").is_some());
         assert_eq!(reg.by_mo2_name("Fallout 4").unwrap().id, "fallout4");
+    }
+
+    #[test]
+    fn a_hand_written_game_names_its_saves_and_force_loads() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("games.toml");
+        std::fs::write(
+            &file,
+            r#"[[game]]
+id = "g"
+name = "G"
+saves_dir = "%GAME_PATH%/Saved/*"
+force_load = [{ process = "*-Win64-Shipping.exe", libraries = ["G/Binaries/Win64/dinput8.dll"] }]
+"#,
+        )
+        .unwrap();
+        let game = GameRegistry::from_file(&file).unwrap().get("g").unwrap().clone();
+        assert_eq!(game.force_load[0].process, "*-Win64-Shipping.exe");
+        assert_eq!(game.force_load[0].libraries, ["G/Binaries/Win64/dinput8.dll"]);
+        // The pattern picks the folder on disk.
+        let saves = dir.path().join("Saved/76561198000000000");
+        std::fs::create_dir_all(&saves).unwrap();
+        assert_eq!(game.saves_dir_in(dir.path()), Some(saves));
     }
 }

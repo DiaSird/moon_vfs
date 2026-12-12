@@ -118,6 +118,8 @@ pub(crate) struct App {
     pub settings_tab: usize,
     /// The Paths tab's edits; `None` until the tab shows (read from the open instance then).
     pub paths_form: Option<crate::ui::paths_form::PathsForm>,
+    /// The settings' Game tab while it is edited.
+    pub game_form: Option<crate::ui::game_form::GameForm>,
     /// The Paths tab was opened because the instance has no data folders yet.
     pub paths_first_run: bool,
     pub exe_icons: crate::ui::exe_icons::ExeIcons,
@@ -194,6 +196,7 @@ impl App {
             mod_info: None,
             settings_tab: 0,
             paths_form: None,
+            game_form: None,
             paths_first_run: false,
             exe_icons: crate::ui::exe_icons::ExeIcons::default(),
             pending_requests: Vec::new(),

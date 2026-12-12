@@ -81,6 +81,7 @@
     "export_data": "Export data (JSON)…",
     "export_translation": "Export translation file",
     "export_translation_hint": "Writes <home>/locales/custom.json (English) and switches to it: edits show while the program runs. Rename it to <code>.json to share it.",
+    "game_tab": "Game",
     "glass_opacity": "Glass opacity",
     "hard_links": "Hard links",
     "import_data": "Import data (JSON)…",
@@ -682,5 +683,22 @@
     "status": "Status:",
     "title": "Edit theme",
     "title_button": "Edit theme…"
+  },
+  "game_form": {
+    "add": "Add a program",
+    "documents": "Documents folder (INIs)",
+    "editing": "Definition of {name} (stored as your own; shared by its instances)",
+    "folders": "FOLDERS",
+    "force_load": "LIBRARIES TO LOAD ONCE HOOKED",
+    "force_load_hint": "Proxy DLLs a program imports are read before the VFS can show them. Those in the import table are found by themselves (an Unreal game's Shipping executable too); list the others here. Program: file name, * and ? match. Libraries: one per line, relative to the game folder (a mod's file is fine) or absolute.",
+    "missing": "→ {path} (not found)",
+    "more": "Saves, documents, libraries to load…",
+    "none": "None",
+    "placeholders": "%GAME_PATH% %GAME_DOCUMENTS% %DOCUMENTS% %USERPROFILE% %LOCALAPPDATA% %APPDATA% %STEAM% — * and ? match folders (the one written last is used).",
+    "remove": "Remove",
+    "save_ext": "Save file extension",
+    "saved": "Saved the definition of {name}",
+    "saves": "Saves folder (empty: the Steam Cloud folder)",
+    "unresolved": "Uses a folder unknown on this computer"
   }
 }

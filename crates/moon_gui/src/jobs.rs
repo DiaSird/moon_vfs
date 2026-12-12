@@ -17,6 +17,7 @@ use moon_core::{Instance, Session};
 use moon_deploy::{Backend, LaunchSpec, link::LinkBackend};
 use moon_overlay::{MountPlan, Overlay};
 
+mod early;
 mod install;
 
 pub(crate) use install::{FomodReady, InstallLayout, PlaceAsk};
@@ -124,6 +125,10 @@ pub(crate) struct Launch {
     pub tuning: (Option<u64>, Option<moon_deploy::Priority>),
     /// The Lua plugins (`before_run`, `after_run`) and their snapshot; `None` when none is on.
     pub lua: Option<(moon_lua::Host, moon_lua::Snapshot)>,
+    /// The game definition's libraries to load once hooked, and the game folder they are
+    /// relative to.
+    pub force_load: Vec<moon_core::game::ForceLoad>,
+    pub game_dir: PathBuf,
 }
 
 /// A program started by Run, shared with the job waiting for it: what is running, and the
@@ -316,7 +321,19 @@ impl Jobs {
     pub(crate) fn launch(&mut self, settings: &GuiSettings, launch: Launch, launched: std::sync::Arc<Launched>) {
         let (choice, link_mode, dll) = (settings.backend, settings.link_mode, settings.usvfs_dll.clone());
         self.spawn("launch", move || {
-            let Launch { title, mut spec, plan, overlay, state_dir, load_order, file_times, tuning, lua } = launch;
+            let Launch {
+                title,
+                mut spec,
+                plan,
+                overlay,
+                state_dir,
+                load_order,
+                file_times,
+                tuning,
+                lua,
+                force_load,
+                game_dir,
+            } = launch;
             let mut backend_name = "";
             let mut tune_error = None;
             let mut exit = None;
@@ -340,28 +357,17 @@ impl Jobs {
                 // over ones of a crashed run go first).
                 let mut early = LinkBackend::new(state_dir.join("early"), link_mode);
                 early.unmount().map_err(|e| e.to_string())?;
-                let proxies = if backend.name() == "link" {
+                let files = if backend.name() == "link" {
                     Vec::new()
                 } else {
-                    moon_deploy::early::proxies(&plan, &overlay, &spec.program)
+                    early::load(backend.as_mut(), (&plan, &overlay), &spec.program, &force_load, &game_dir)
                 };
-                // Native separators and the file's own spelling of the program name: usvfs
-                // matches both as given.
-                let paths: Vec<_> = proxies
-                    .iter()
-                    .map(|f| plan.target.join(f.rel.replace('/', std::path::MAIN_SEPARATOR_STR)))
-                    .collect();
-                let real = std::fs::canonicalize(&spec.program).unwrap_or_else(|_| spec.program.clone());
-                let process = real.file_name().unwrap_or_default();
-                if !proxies.is_empty() && !backend.force_load(process, &paths) {
-                    let files = moon_deploy::early::early_files(&plan, &overlay, &spec.program);
-                    if !files.is_empty()
-                        && let Err(e) = early.mount_files(&plan.target, &files)
-                    {
-                        let _ = early.unmount();
-                        let _ = backend.unmount();
-                        return Err(e.to_string());
-                    }
+                if !files.is_empty()
+                    && let Err(e) = early.mount_files(&plan.target, &files)
+                {
+                    let _ = early.unmount();
+                    let _ = backend.unmount();
+                    return Err(e.to_string());
                 }
                 // Each program of the run once, for the plugins' `started`.
                 let mut seen = std::collections::BTreeSet::new();

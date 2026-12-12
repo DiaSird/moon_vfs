@@ -52,6 +52,7 @@ pub(super) fn games() -> Vec<GameDef> {
             nexus_domain: nexus(id).0.into(),
             nexus_id: nexus(id).1,
             parless: false,
+            force_load: Vec::new(),
         })
         .chain(PARLESS_GAMES.iter().map(|&(id, name, app, exe)| parless_game(id, name, app, exe)))
         .collect()

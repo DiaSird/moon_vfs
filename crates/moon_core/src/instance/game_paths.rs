@@ -8,6 +8,7 @@
 use std::path::{Component, Path, PathBuf};
 
 use super::Instance;
+use crate::GameDef;
 
 /// Expand `template`: `%GAME_PATH%`, `%GAME_DOCUMENTS%`, `%DOCUMENTS%`, `%USERPROFILE%`,
 /// `%LOCALAPPDATA%`, `%APPDATA%`, `%STEAM%` (the Steam client's folder). `None` when it uses a folder that is unknown here, or is
@@ -44,22 +45,40 @@ pub(crate) fn expand(template: &str, game: &Path, game_documents: Option<&Path>)
     Some(out)
 }
 
+impl GameDef {
+    /// The game's documents folder (Bethesda: `Documents/My Games/<game>`), for the game
+    /// installed in `game_dir`.
+    pub fn documents_dir_in(&self, game_dir: &Path) -> Option<PathBuf> {
+        expand(&self.documents_dir, game_dir, None)
+    }
+
+    /// The saves template in use: the definition's, else the Steam Cloud folder of a Steam
+    /// game.
+    pub fn saves_template(&self) -> String {
+        match (self.saves_dir.trim(), self.steam_ids.first()) {
+            ("", Some(id)) => format!("%STEAM%/userdata/*/{id}/remote"),
+            (template, _) => template.to_owned(),
+        }
+    }
+
+    /// Where the game installed in `game_dir` writes its saves. Patterns pick the folder
+    /// written last (the Steam account played last, on a shared computer).
+    pub fn saves_dir_in(&self, game_dir: &Path) -> Option<PathBuf> {
+        let docs = self.documents_dir_in(game_dir);
+        resolve(expand(&self.saves_template(), game_dir, docs.as_deref())?)
+    }
+}
+
 impl Instance {
     /// The game's documents folder (Bethesda: `Documents/My Games/<game>`).
     pub fn game_documents_dir(&self) -> Option<PathBuf> {
-        expand(&self.game.documents_dir, &self.config.game_dir, None)
+        self.game.documents_dir_in(&self.config.game_dir)
     }
 
     /// Where the game writes its saves. A Steam game without a saves folder in its definition
-    /// gets its Steam Cloud folder, when there is one. Patterns pick the folder written last
-    /// (the Steam account played last, on a shared computer).
+    /// gets its Steam Cloud folder, when there is one.
     pub fn saves_dir(&self) -> Option<PathBuf> {
-        let docs = self.game_documents_dir();
-        let template = match (self.game.saves_dir.trim(), self.game.steam_ids.first()) {
-            ("", Some(id)) => format!("%STEAM%/userdata/*/{id}/remote"),
-            (template, _) => template.to_owned(),
-        };
-        resolve(expand(&template, &self.config.game_dir, docs.as_deref())?)
+        self.game.saves_dir_in(&self.config.game_dir)
     }
 
     /// Whether the game has a saves folder to show, without looking for it.
@@ -96,7 +115,7 @@ fn resolve(path: PathBuf) -> Option<PathBuf> {
 }
 
 /// `name` matches `pattern` (`*` any run, `?` one character), ignoring case.
-fn wildcard(pattern: &str, name: &str) -> bool {
+pub fn wildcard(pattern: &str, name: &str) -> bool {
     let (p, n): (Vec<char>, Vec<char>) =
         (pattern.to_lowercase().chars().collect(), name.to_lowercase().chars().collect());
     // Classic two-pointer match with backtracking to the last `*`.

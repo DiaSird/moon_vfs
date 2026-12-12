@@ -80,6 +80,7 @@
     "export_data": "データを書き出す (JSON)…",
     "export_translation": "翻訳ファイルを出力",
     "export_translation_hint": "<home>/locales/custom.json (英語) を出力して切り替え。編集は実行中に反映。共有時は <code>.json に改名。",
+    "game_tab": "ゲーム",
     "glass_opacity": "ガラスの不透明度",
     "hard_links": "ハードリンク",
     "import_data": "データを読み込む (JSON)…",
@@ -681,5 +682,22 @@
     "status": "状態:",
     "title": "テーマ編集",
     "title_button": "テーマ編集…"
+  },
+  "game_form": {
+    "add": "プログラムを追加",
+    "documents": "ドキュメントフォルダ (INI)",
+    "editing": "{name} の定義 (自分の定義として保存。このゲームのインスタンス共通)",
+    "folders": "フォルダ",
+    "force_load": "フック直後に読み込むライブラリ",
+    "force_load_hint": "プログラムが import するプロキシ DLL は VFS より先に読まれる。import 表にあるもの (Unreal の Shipping exe 含む) は自動検出。それ以外をここに書く。プログラム: ファイル名 (* と ? 可)。ライブラリ: 1 行に 1 つ、ゲームフォルダからの相対 (mod のファイルで可) か絶対パス。",
+    "missing": "→ {path} (見つからない)",
+    "more": "セーブ・ドキュメント・先読みライブラリ…",
+    "none": "なし",
+    "placeholders": "%GAME_PATH% %GAME_DOCUMENTS% %DOCUMENTS% %USERPROFILE% %LOCALAPPDATA% %APPDATA% %STEAM% — * と ? でフォルダに一致 (最後に書き込まれたものを使う)。",
+    "remove": "削除",
+    "save_ext": "セーブファイルの拡張子",
+    "saved": "{name} の定義を保存した",
+    "saves": "セーブフォルダ (空なら Steam Cloud のフォルダ)",
+    "unresolved": "このコンピューターにない場所を使っている"
   }
 }

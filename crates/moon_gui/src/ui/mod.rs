@@ -7,6 +7,7 @@ pub(crate) mod dialogs;
 pub(crate) mod exe_icons;
 pub(crate) mod executables;
 pub(crate) mod fomod;
+pub(crate) mod game_form;
 pub(crate) mod grid;
 pub(crate) mod icons;
 pub(crate) mod instance_manager;

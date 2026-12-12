@@ -53,6 +53,8 @@ pub(crate) enum Action {
     Open(crate::ui::dialogs::Dialog),
     /// Store the open instance's edited configuration (instance settings window).
     SaveInstance(Box<moon_core::InstanceConfig>),
+    /// Store an edited game definition (the settings' Game tab) as the user's own.
+    SaveGame(Box<moon_core::GameDef>),
     /// Open the information window of a mod.
     ModInfo(ModId),
     /// Open the executables window with a program selected.
@@ -87,6 +89,7 @@ impl App {
                 }
             }
             Action::SaveInstance(config) => self.save_instance(*config),
+            Action::SaveGame(def) => self.save_game(*def),
             Action::Backups(kind) => self.open_backups(kind),
             Action::Shortcut(index, place) => {
                 let Some(session) = &self.session else { return };
@@ -367,6 +370,23 @@ impl App {
         }
     }
 
+    /// Store an edited game definition; the open instance uses it at once (saves folder,
+    /// force loads of the next run).
+    fn save_game(&mut self, def: moon_core::GameDef) {
+        if let Err(e) = self.games.save_user_game(&self.home, def.clone()) {
+            self.error(e.to_string());
+            return;
+        }
+        let name = def.name.clone();
+        if let Some(session) = &mut self.session
+            && session.instance.game.id == def.id
+        {
+            session.instance.game = def;
+        }
+        self.game_form = None;
+        self.info(tf(k::game_form::SAVED, &[("name", &name)]));
+    }
+
     /// Store the instance configuration; reopen the instance when its paths changed.
     fn save_instance(&mut self, config: moon_core::InstanceConfig) {
         let Some(session) = &mut self.session else { return };
@@ -506,6 +526,8 @@ impl App {
             file_times: session.file_time_order(),
             tuning: (exe.cpu_affinity, exe.priority.map(priority)),
             lua: self.lua_call(),
+            force_load: session.instance.game.force_load.clone(),
+            game_dir: session.instance.config.game_dir.clone(),
         };
         self.info(format!("Starting {}…", launch.title));
         let launched = std::sync::Arc::new(crate::jobs::Launched::default());

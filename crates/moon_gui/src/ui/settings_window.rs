@@ -16,15 +16,17 @@ pub(crate) mod tab {
     pub(crate) const GENERAL: usize = 0;
     pub(crate) const THEME: usize = 1;
     pub(crate) const PATHS: usize = 2;
-    pub(crate) const NEXUS: usize = 3;
-    pub(crate) const WORKAROUNDS: usize = 4;
-    pub(crate) const PLUGINS: usize = 5;
+    pub(crate) const GAME: usize = 3;
+    pub(crate) const NEXUS: usize = 4;
+    pub(crate) const WORKAROUNDS: usize = 5;
+    pub(crate) const PLUGINS: usize = 6;
     use moon_i18n::{Key, k};
 
-    pub(super) const TITLES: [Key; 6] = [
+    pub(super) const TITLES: [Key; 7] = [
         k::common::GENERAL,
         k::settings::THEME,
         k::settings::PATHS_TAB,
+        k::settings::GAME_TAB,
         k::settings::NEXUS_TAB,
         k::settings::WORKAROUNDS,
         k::plugins::TAB,
@@ -37,6 +39,7 @@ impl App {
         self.settings_tab = tab;
         // Read again from the instance: it may have changed since the window was last open.
         self.paths_form = None;
+        self.game_form = None;
         self.nexus.handler = None; // MO2 or Vortex may have taken the links since
     }
 
@@ -69,6 +72,7 @@ impl App {
                     }
                     tab::THEME => edit_theme = look(ui, &mut self.settings, &self.theme_names),
                     tab::PATHS => apply_paths = self.paths_tab(ui),
+                    tab::GAME => self.game_tab(ui),
                     tab::NEXUS => self.nexus_tab(ui),
                     tab::WORKAROUNDS => launch(ui, &mut self.settings),
                     tab::PLUGINS => self.lua_tab(ui),
@@ -95,6 +99,7 @@ impl App {
             self.show_settings = false;
             self.theme_names.clear();
             self.paths_form = None;
+            self.game_form = None;
             self.paths_first_run = false;
         }
     }

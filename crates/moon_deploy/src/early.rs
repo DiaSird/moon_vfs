@@ -16,10 +16,48 @@
 //! mods below the program's folder (other mods' files there are read later and stay
 //! virtual). Games that load their DLLs later (`LoadLibrary`, as packed executables do) need
 //! neither.
+//!
+//! The program started is not always the one that imports the proxy: an Unreal Engine game's
+//! `<Game>.exe` is a bootstrap that starts `<Game>/Binaries/Win64/<Game>-Win64-Shipping.exe`
+//! (hooked, as its child), and only that one names `dinput8.dll`(ASI loader). [`programs`]
+//! lists both.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use moon_overlay::{MountPlan, Overlay, PlannedFile};
+
+/// `program` and the programs it starts that load proxies too: the Unreal Engine game behind
+/// a bootstrap `<Game>.exe` (`<Game>/Binaries/<platform>/<Game>-<platform>-Shipping.exe`, or
+/// any such executable one folder down when the names differ).
+pub fn programs(program: &Path) -> Vec<PathBuf> {
+    const PLATFORMS: [&str; 2] = ["Win64", "WinGDK"];
+    let mut out = vec![program.to_path_buf()];
+    let (Some(dir), Some(stem)) = (program.parent(), program.file_stem().and_then(|s| s.to_str())) else {
+        return out;
+    };
+    let named = PLATFORMS
+        .iter()
+        .map(|p| dir.join(stem).join("Binaries").join(p).join(format!("{stem}-{p}-Shipping.exe")))
+        .filter(|path| path.is_file());
+    out.extend(named);
+    if out.len() == 1 {
+        // `<Game>.exe` and its project folder may be named differently: one level down only,
+        // a bootstrap sits right above its project.
+        let projects =
+            std::fs::read_dir(dir).into_iter().flatten().filter_map(|e| e.ok()).filter(|e| e.path().is_dir());
+        for project in projects {
+            for platform in PLATFORMS {
+                let bin = project.path().join("Binaries").join(platform);
+                let suffix = format!("-{platform}-Shipping.exe").to_ascii_lowercase();
+                let found = std::fs::read_dir(&bin).into_iter().flatten().filter_map(|e| e.ok()).map(|e| e.path());
+                out.extend(found.filter(|p| {
+                    p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.to_ascii_lowercase().ends_with(&suffix))
+                }));
+            }
+        }
+    }
+    out
+}
 
 /// The proxies of `program` in `plan`: files at the program's folder that its import table
 /// names. Empty when the program is outside the target.
@@ -148,6 +186,27 @@ mod tests {
     fn write(path: &Path) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, b"x").unwrap();
+    }
+
+    #[test]
+    fn an_unreal_bootstrap_brings_its_shipping_executable() {
+        let tmp = tempfile::tempdir().unwrap();
+        // Same names: `Game.exe` over `Game/Binaries/Win64/Game-Win64-Shipping.exe`.
+        let same = tmp.path().join("same");
+        let shipping = same.join("Game/Binaries/Win64/Game-Win64-Shipping.exe");
+        write(&shipping);
+        write(&same.join("Game.exe"));
+        assert_eq!(programs(&same.join("Game.exe")), [same.join("Game.exe"), shipping]);
+        // The project folder named otherwise than the bootstrap: found one folder down.
+        let other = tmp.path().join("other");
+        let shipping = other.join("Project/Binaries/Win64/Short-Win64-Shipping.exe");
+        write(&shipping);
+        write(&other.join("Short.exe"));
+        assert_eq!(programs(&other.join("Short.exe")), [other.join("Short.exe"), shipping]);
+        // A game that is not a bootstrap has none.
+        let plain = tmp.path().join("plain");
+        write(&plain.join("Game.exe"));
+        assert_eq!(programs(&plain.join("Game.exe")), [plain.join("Game.exe")]);
     }
 
     #[test]
