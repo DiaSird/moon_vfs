@@ -4,8 +4,8 @@
 //!   files into `target/dist/moon_vfs-<version>[-dev]-<os>-<arch>.zip`. Without `--release` it
 //!   is a development build (profile `release-no-lto`, `-dev` in the name): what untagged
 //!   commits get.
-//! - `release <version>`: set the workspace version, test, commit, tag `<version>`, then `dist`.
-//!   Nothing is pushed: the commands to publish are printed.
+//! - `release <version>`: set the workspace version, commit, tag `v<version>` and push both;
+//!   CI tests the commit, the Release workflow builds and publishes the tag.
 //! - `lua-types`: write the LuaLS definitions of the plugin API into `examples/plugins`.
 //! - `test-plugin <dir>`: run a Lua plugin's `tests/*.lua` (as `moon_vfs --test-plugin`).
 
@@ -29,8 +29,8 @@ Tasks:
                              --release: the release build (LTO), for tags; without it a
                              development build (profile release-no-lto, `-dev` in the name).
                              The usvfs files come from the pinned vfs release, or from <dir>.
-  release <version>          Set the workspace version (e.g. 0.1.0), run the tests, commit,
-                             tag v<version>, then run dist. Nothing is pushed.
+  release <version>          Set the workspace version (e.g. 0.1.0), commit, tag v<version>
+                             and push them; CI tests, the Release workflow builds and publishes.
   lua-types                  Write the plugin API's LuaLS definitions into examples/plugins.
   test-plugin <dir>          Run a Lua plugin's tests/*.lua.";
 

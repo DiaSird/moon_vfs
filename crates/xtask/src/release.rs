@@ -1,11 +1,11 @@
-//! `cargo xtask release <version>`: version, tests, commit, tag, package. The tag is the
-//! version with a `v` (`v0.1.0`), as most GitHub projects tag: `git tag -l 'v*'` lists the
-//! releases apart from any other tag.
+//! `cargo xtask release <version>`: version, commit, tag, push. The tag is the version with
+//! a `v` (`v0.1.0`), as most GitHub projects tag: `git tag -l 'v*'` lists the releases apart
+//! from any other tag.
 //!
-//! Pushing and publishing stay manual: they are seen by everyone and hard to take back, so the
-//! task stops at a local tag and a zip and prints the commands.
+//! No tests or builds here: CI tests the pushed commit and the Release workflow builds the
+//! tag for every platform and publishes it, so doing them locally too would only wait twice.
 
-use crate::{Result, output, root, run as cmd, target_dir};
+use crate::{Result, output, root, run as cmd};
 
 pub(crate) fn run(version: &str) -> Result<()> {
     // `v0.1.0` given for `0.1.0`: the tag's spelling, accepted as the version.
@@ -30,21 +30,15 @@ pub(crate) fn run(version: &str) -> Result<()> {
         // The lock file records the members' versions too.
         cmd("cargo", &["update", "--workspace"])?;
     }
-    // cmd("cargo", &["test", "--workspace", "--locked", "-q"])?;
     if bumped {
         cmd("git", &["add", "Cargo.toml", "Cargo.lock"])?;
         cmd("git", &["commit", "-q", "-m", &format!("Release {version}")])?;
     }
     cmd("git", &["tag", "-a", &tag, "-m", &format!("Moon VFS {version}")])?;
-    crate::dist::run(&crate::dist::Options { release: true, usvfs_dir: None })?;
-
-    let dist = target_dir().join("dist");
-    println!("\nTagged {tag}. To publish (the Release workflow builds every platform):");
-    println!("  git push origin HEAD {tag}");
-    println!(
-        "  or by hand: gh release create {tag} --title {tag} --generate-notes \"{}\"",
-        dist.join("*.zip").display()
-    );
+    // The commit and the tag in one push: the workflow starts on the tag and builds the
+    // commit it points to, which must be on the remote too.
+    cmd("git", &["push", "origin", "HEAD", &tag])?;
+    println!("\nPushed {tag}: CI tests it, the Release workflow builds and publishes it.");
     Ok(())
 }
 
