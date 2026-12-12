@@ -280,6 +280,7 @@ impl App {
                     self.actions.push(Action::OpenSettings(crate::ui::settings_window::tab::PATHS));
                 }
                 self.session = Some(*session);
+                self.refresh_follows();
                 self.restore_collapsed();
                 self.lua_opened();
                 self.downloads.opening = None;

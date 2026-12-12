@@ -93,7 +93,7 @@ impl App {
         let mut outcome = Outcome::Stay;
         // Lists get a fixed height; prompts and confirmations fit their text.
         let (width, height) = match &dialog {
-            Dialog::Profiles { .. } => (600.0, 380.0),
+            Dialog::Profiles { .. } => (600.0, 480.0),
             Dialog::Backups { .. } => (440.0, 360.0),
             Dialog::Color { .. } => (COLOR_WIDTH, 0.0),
             _ => (440.0, 0.0),
@@ -104,8 +104,15 @@ impl App {
                 Dialog::Confirm { message, .. } => confirm(ui, message),
                 Dialog::Profiles { selected, options } => {
                     let session = self.session.as_ref();
-                    let (out, changed) =
-                        super::profiles_dialog::ui(ui, &self.profiles, selected, options, session, &mut self.actions);
+                    let (out, changed) = super::profiles_dialog::ui(
+                        ui,
+                        &self.profiles,
+                        selected,
+                        options,
+                        session,
+                        &self.follows,
+                        &mut self.actions,
+                    );
                     if let Some((name, settings)) = changed {
                         self.actions.push(Action::Manage(Manage::SetProfileSettings(name, Box::new(settings))));
                     }

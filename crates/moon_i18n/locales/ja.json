@@ -487,6 +487,8 @@
     "sorted_with_loot": "LOOT でソート: {n} 個のプラグインを移動 (元の順序はバックアップにある)",
     "sorting_with_loot": "LOOT でプラグインをソート中…",
     "steam_not_found": "Steam が見つからない。",
+    "sync_followers": "{n} 件が順序同期中",
+    "synced_to": "{name}に順序同期",
     "unhid_files": "{n} ファイルの隠しを解除"
   },
   "common": {

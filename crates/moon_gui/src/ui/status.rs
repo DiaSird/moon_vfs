@@ -98,6 +98,7 @@ impl App {
                                 .size(11.5)
                                 .color(p.text3),
                             );
+                            sync_status(ui, &p, &self.follows, &session.profile.name);
                         }
                         if let Some(client) = &self.nexus.client {
                             api_counter(ui, &p, client.rate_limit());
@@ -105,6 +106,23 @@ impl App {
                     });
                 });
             });
+    }
+}
+
+/// Whom the open profile follows (`<profile>に順序同期`, green) and how many follow it
+/// (accent): out of the list's way, still always in sight.
+fn sync_status(ui: &mut egui::Ui, p: &Palette, follows: &crate::app::follows::Follows, open: &str) {
+    let followers: Vec<&str> = follows.followers_of(open).collect();
+    if !followers.is_empty() {
+        ui.separator();
+        let n = followers.len().to_string();
+        ui.label(RichText::new(tf(k::status::SYNC_FOLLOWERS, &[("n", &n)])).size(11.5).color(p.accent))
+            .on_hover_text(followers.join(", "));
+    }
+    if let Some(source) = follows.source_of(open) {
+        ui.separator();
+        ui.label(RichText::new(tf(k::status::SYNCED_TO, &[("name", source)])).size(11.5).color(p.ok))
+            .on_hover_text(t(k::profiles::SYNC_ORDER_HINT));
     }
 }
 

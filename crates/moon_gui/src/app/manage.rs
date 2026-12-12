@@ -103,6 +103,15 @@ impl App {
             }
             _ => {}
         }
+        let profiles_changed = matches!(
+            request,
+            Manage::SetProfileSettings(..)
+                | Manage::AllFollow(_)
+                | Manage::CreateProfile(_)
+                | Manage::CopyProfile(..)
+                | Manage::RenameProfile(..)
+                | Manage::RemoveProfile(_)
+        );
         let result = match request {
             Manage::OpenPath(_) | Manage::Reveal(_) | Manage::ImportStore(_) => Ok(String::new()),
             Manage::SetProfileSettings(name, edited) => self.with_session(|s| {
@@ -263,6 +272,9 @@ impl App {
                 }
             }
         };
+        if profiles_changed {
+            self.refresh_follows();
+        }
         self.rows.invalidate();
         match result {
             Ok(message) if !message.is_empty() => self.info(message),

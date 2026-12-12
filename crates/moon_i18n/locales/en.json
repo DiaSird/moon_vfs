@@ -488,6 +488,8 @@
     "sorted_with_loot": "Sorted with LOOT: {n} plugins moved (the old order is in the backups)",
     "sorting_with_loot": "Sorting plugins with LOOT…",
     "steam_not_found": "Steam was not found.",
+    "sync_followers": "{n} follow this order",
+    "synced_to": "Order synced to {name}",
     "unhid_files": "Unhid {n} file(s)"
   },
   "common": {

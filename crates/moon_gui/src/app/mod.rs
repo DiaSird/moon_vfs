@@ -9,6 +9,7 @@ mod actions;
 mod collapsed;
 mod display;
 mod downloads;
+pub(crate) mod follows;
 mod instances;
 mod loot;
 pub(crate) mod lua;
@@ -67,6 +68,9 @@ pub(crate) struct App {
     pub instances: Vec<String>,
     /// Profiles of the open instance (read when it opens).
     pub profiles: Vec<String>,
+    /// Who follows whose mod order (see `follows`): read when the instance opens and after
+    /// a profile change, not every frame.
+    pub follows: follows::Follows,
     /// The grid's row order, rebuilt only when the list or the view changes.
     pub rows: crate::ui::grid::RowsCache,
     pub selection: Selection,
@@ -158,6 +162,7 @@ impl App {
             ctx,
             instances: home.instance_names().unwrap_or_default(),
             profiles: Vec::new(),
+            follows: follows::Follows::default(),
             rows: crate::ui::grid::RowsCache::default(),
             home,
             games,

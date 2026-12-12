@@ -8,6 +8,8 @@ use moon_i18n::{k, t, tf};
 
 /// One width for the action buttons, so they line up.
 const WIDE: egui::Vec2 = egui::vec2(110.0, 0.0);
+/// The profile list never gets shorter than this, whatever the dialog's height.
+const LIST_MIN_H: f32 = 300.0;
 
 use super::dialogs::{Dialog, Outcome, Then};
 use crate::app::{Action, Manage};
@@ -20,6 +22,7 @@ pub(super) fn ui(
     selected: &mut Option<String>,
     options: &mut Option<(String, ProfileSettings)>,
     session: Option<&Session>,
+    follows: &crate::app::follows::Follows,
     actions: &mut Vec<Action>,
 ) -> (Outcome, Option<(String, ProfileSettings)>) {
     let mut changed = None;
@@ -33,10 +36,17 @@ pub(super) fn ui(
         ui.vertical(|ui| {
             ui.set_width(240.0);
             widgets::section_label(ui, t(k::profiles::PROFILES));
-            egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+            // The whole height of the dialog: a short list hid most profiles behind a scroll.
+            let height = ui.available_height().max(LIST_MIN_H);
+            egui::ScrollArea::vertical().auto_shrink([false, false]).max_height(height).show(ui, |ui| {
                 for name in names {
                     let on = selected.as_deref() == Some(name.as_str());
-                    if widgets::nav_item(ui, on, name, "", None).clicked() {
+                    // Whom it follows under the name, how many follow it on the right.
+                    let sub =
+                        follows.source_of(name).map(|s| tf(k::status::SYNCED_TO, &[("name", s)])).unwrap_or_default();
+                    let n = follows.followers_of(name).count();
+                    let badge = (n > 0).then(|| format!("← {n}"));
+                    if widgets::nav_item(ui, on, name, &sub, badge.as_deref()).clicked() {
                         *selected = Some(name.clone());
                     }
                 }
