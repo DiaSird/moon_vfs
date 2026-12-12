@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 pub use self::{
     auto::{SteamCandidate, steam_candidates},
     config::{Executable, InstanceConfig, ProcessPriority},
-    game_paths::wildcard,
+    game_paths::{PATH_VARIABLES, wildcard},
     profile::Profile,
     profile_settings::ProfileSettings,
 };

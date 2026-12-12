@@ -153,6 +153,7 @@ pub fn luals() -> String {
             let _ = writeln!(out, "function {table}{sep}{}({}) end", f.name, names.join(", "));
         }
     }
+    out.push_str(&crate::paths::luals());
     out
 }
 

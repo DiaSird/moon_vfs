@@ -25,7 +25,7 @@ return {
       nexus_domain = "stellarblade",
       executables = { { title = "Stellar Blade", binary = "SB.exe" } },
       -- One folder per Steam user; `7656*` skips the `Backup` folder beside them.
-      saves_dir = "%LOCALAPPDATA%/SB/Saved/SaveGames/7656*",
+      saves_dir = moon.path.LOCALAPPDATA .. "/SB/Saved/SaveGames/7656*",
       save_ext = "sav",
     },
     {
@@ -35,7 +35,8 @@ return {
       data_dir = "",
       nexus_domain = "liesofp",
       executables = { { title = "Lies of P", binary = "LOP.exe" } },
-      saves_dir = "%LOCALAPPDATA%/LiesofP/Saved/SaveGames/7656*",
+      -- In the game folder, one folder per Steam account (its 32-bit id, `406621538`).
+      saves_dir = moon.path.GAME_PATH .. "/LiesofP/Saved/SaveGames/*",
       save_ext = "sav",
       -- A library to load as soon as the VFS hooks the game, were it not imported:
       -- force_load = { { process = "LOP-Win64-Shipping.exe", libraries = { "LiesofP/Binaries/Win64/dinput8.dll" } } },

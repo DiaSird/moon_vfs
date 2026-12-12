@@ -16,13 +16,12 @@ pub(super) const ALL: &[Class] = &[
         "moon.GameDef",
         "A game the plugin adds (`game_db`). The user's own definitions (`games.toml`, the game \
          editor) replace a plugin's game with the same id; a plugin's replaces a built-in one.\n\n\
-         Paths may use `%GAME_PATH%`, `%GAME_DOCUMENTS%`, `%DOCUMENTS%`, `%USERPROFILE%`, \
-         `%LOCALAPPDATA%`, `%APPDATA%`, `%STEAM%`; in `saves_dir`, `*` and `?` match the folder \
-         written last.\n\n\
+         `documents_dir` and `saves_dir` start with a `moon.path` constant (`%LOCALAPPDATA%`, ...); \
+         in `saves_dir`, `*` and `?` match the folder written last.\n\n\
          # Example\n```lua\ngame_db = {\n  {\n    id = \"mygame\",\n    name = \"My Game\",\n    \
          steam_ids = { 123456 },\n    data_dir = \"MyGame/Content/Paks/~mods\",\n    \
          executables = { { title = \"My Game\", binary = \"MyGame.exe\" } },\n    \
-         saves_dir = \"%LOCALAPPDATA%/MyGame/Saved/SaveGames/*\",\n  },\n},\n```",
+         saves_dir = moon.path.LOCALAPPDATA .. \"/MyGame/Saved/SaveGames/*\",\n  },\n},\n```",
         &[
             p("id", "string", "Short, stable: instances store it (`skyrimse`)."),
             p("name", "string", "Display name."),
@@ -32,8 +31,8 @@ pub(super) const ALL: &[Class] = &[
             p("nexus_domain", "string?", "`nexusmods.com/<domain>/mods`. Default: the id."),
             p("nexus_id", "integer?", "The game's numeric id on Nexus Mods."),
             p("executables", "moon.Executable[]?", "Programs to run; the one named like the game is the game."),
-            p("documents_dir", "string?", "The game's folder of INIs and saves (a path template)."),
-            p("saves_dir", "string?", "Where saves are (a path template; may use `%GAME_DOCUMENTS%`)."),
+            p("documents_dir", "string?", "The game's folder of INIs and saves: `moon.path.DOCUMENTS .. \"/My Games/MyGame\"`."),
+            p("saves_dir", "string?", "Where saves are: `moon.path.GAME_DOCUMENTS .. \"/Saves\"`; `*` `?` match the folder written last."),
             p("save_ext", "string?", "File extension of a save, without the dot. Default: any file."),
             p("force_load", "moon.ForceLoad[]?", "Libraries loaded into a program as soon as the VFS hooks it."),
             p("plugins", "table?", "How a Bethesda game loads plugins: `plugins` of the TOML game format."),

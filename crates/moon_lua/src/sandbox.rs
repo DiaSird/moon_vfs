@@ -29,6 +29,7 @@ pub(crate) fn new_state(dir: &Path) -> mlua::Result<Lua> {
     }
     globals.get::<Table>("string")?.raw_set("dump", mlua::Value::Nil)?;
     globals.raw_set("require", require(&lua, dir.to_path_buf())?)?;
+    crate::paths::install(&lua)?;
 
     lua.set_app_data(Deadline(Cell::new(None)));
     let mut triggers = HookTriggers::new();

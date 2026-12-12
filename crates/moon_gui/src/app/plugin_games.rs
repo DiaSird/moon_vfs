@@ -75,5 +75,13 @@ mod tests {
         assert_eq!(games.len(), 2);
         assert_eq!(games[0].steam_ids, [3489700]);
         assert_eq!(games[1].executables[0].binary, "LOP.exe");
+        assert_eq!(games[1].saves_dir, "%GAME_PATH%/LiesofP/Saved/SaveGames/*");
+    }
+
+    /// `moon.path` offers what moon_core expands.
+    #[test]
+    fn plugin_path_constants_are_the_path_variables() {
+        let names: Vec<String> = moon_lua::PATHS.iter().map(|(name, _)| format!("%{name}%")).collect();
+        assert_eq!(names, moon_core::instance::PATH_VARIABLES);
     }
 }

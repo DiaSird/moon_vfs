@@ -10,28 +10,40 @@ use std::path::{Component, Path, PathBuf};
 use super::Instance;
 use crate::GameDef;
 
-/// Expand `template`: `%GAME_PATH%`, `%GAME_DOCUMENTS%`, `%DOCUMENTS%`, `%USERPROFILE%`,
-/// `%LOCALAPPDATA%`, `%APPDATA%`, `%STEAM%` (the Steam client's folder). `None` when it uses a folder that is unknown here, or is
+/// The variables a path template may start with, in the order [`expand`] tries them. Plugin
+/// types and the game editor offer them; a test keeps the plugin types in step.
+pub const PATH_VARIABLES: [&str; 7] =
+    ["%GAME_PATH%", "%GAME_DOCUMENTS%", "%DOCUMENTS%", "%USERPROFILE%", "%LOCALAPPDATA%", "%APPDATA%", "%STEAM%"];
+
+/// Expand `template`, which may start with one of [`PATH_VARIABLES`]: the game folder, the
+/// game's documents folder, Documents, the user's folder, `AppData/Local`, `AppData/Roaming`,
+/// the Steam client's folder. `None` when it uses a folder that is unknown here, or is
 /// empty. `..` is resolved, as MO2's templates use it (`%GAME_DOCUMENTS%/../../SaveGames`).
 pub(crate) fn expand(template: &str, game: &Path, game_documents: Option<&Path>) -> Option<PathBuf> {
     if template.trim().is_empty() {
         return None;
     }
     let template = template.replace('\\', "/");
-    let vars: [(&str, Option<PathBuf>); 7] = [
-        ("%GAME_PATH%", Some(game.to_path_buf())),
-        ("%GAME_DOCUMENTS%", game_documents.map(Path::to_path_buf)),
-        ("%DOCUMENTS%", dirs::document_dir()),
-        ("%USERPROFILE%", dirs::home_dir()),
-        ("%LOCALAPPDATA%", dirs::data_local_dir()),
-        ("%APPDATA%", dirs::data_dir()),
-        ("%STEAM%", moon_steam::steam_roots().into_iter().next()),
-    ];
-    let (base, rest) = match vars.iter().find(|(var, _)| template.starts_with(var)) {
-        Some((var, dir)) => (dir.clone()?, &template[var.len()..]),
-        None if template.contains('%') => return None,
-        None => (PathBuf::new(), template.as_str()),
+    let Some(at) = PATH_VARIABLES.iter().position(|var| template.starts_with(var)) else {
+        if template.contains('%') {
+            return None;
+        }
+        return Some(below(PathBuf::new(), &template));
     };
+    let base = match at {
+        0 => Some(game.to_path_buf()),
+        1 => game_documents.map(Path::to_path_buf),
+        2 => dirs::document_dir(),
+        3 => dirs::home_dir(),
+        4 => dirs::data_local_dir(),
+        5 => dirs::data_dir(),
+        _ => moon_steam::steam_roots().into_iter().next(),
+    }?;
+    Some(below(base, &template[PATH_VARIABLES[at].len()..]))
+}
+
+/// `rest` below `base`, with `..` resolved.
+fn below(base: PathBuf, rest: &str) -> PathBuf {
     let mut out = base;
     for part in Path::new(rest.trim_start_matches('/')).components() {
         match part {
@@ -42,7 +54,7 @@ pub(crate) fn expand(template: &str, game: &Path, game_documents: Option<&Path>)
             _ => {}
         }
     }
-    Some(out)
+    out
 }
 
 impl GameDef {

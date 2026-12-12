@@ -200,10 +200,14 @@ game_db = {
     steam_ids = { 123456 },
     data_dir = "MyGame/Content/Paks/~mods",
     executables = { { title = "My Game", binary = "MyGame.exe" } },
-    saves_dir = "%LOCALAPPDATA%/MyGame/Saved/SaveGames/*",
+    saves_dir = moon.path.LOCALAPPDATA .. "/MyGame/Saved/SaveGames/*",
   },
 },
 ```
+
+Paths start with a `moon.path` constant (`GAME_PATH`, `GAME_DOCUMENTS`, `DOCUMENTS`,
+`USERPROFILE`, `LOCALAPPDATA`, `APPDATA`, `STEAM`): the `%NAME%` of the TOML format, with
+completion.
 
 Read while the plugin is on, again whenever the plugins reload. A plugin's game replaces a
 built-in one with the same id; the user's own `<home>/games.toml` and the games edited in

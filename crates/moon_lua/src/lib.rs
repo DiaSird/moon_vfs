@@ -13,6 +13,7 @@ mod host;
 mod json;
 mod locale;
 mod manifest;
+mod paths;
 mod privileged;
 mod sandbox;
 pub mod snapshot;
@@ -34,6 +35,7 @@ pub use self::{
     host::Event,
     locale::Locales,
     manifest::{Field, FieldKind, Info, Value, Values},
+    paths::PATHS,
     privileged::{PERMISSIONS, PRIORITIES},
     snapshot::{Run, Snapshot},
 };

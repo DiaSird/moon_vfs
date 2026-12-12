@@ -602,7 +602,7 @@ function Test.run(spec) end
 
 ---A game the plugin adds (`game_db`). The user's own definitions (`games.toml`, the game editor) replace a plugin's game with the same id; a plugin's replaces a built-in one.
 ---
----Paths may use `%GAME_PATH%`, `%GAME_DOCUMENTS%`, `%DOCUMENTS%`, `%USERPROFILE%`, `%LOCALAPPDATA%`, `%APPDATA%`, `%STEAM%`; in `saves_dir`, `*` and `?` match the folder written last.
+---`documents_dir` and `saves_dir` start with a `moon.path` constant (`%LOCALAPPDATA%`, ...); in `saves_dir`, `*` and `?` match the folder written last.
 ---
 ---# Example
 ---```lua
@@ -613,7 +613,7 @@ function Test.run(spec) end
 ---    steam_ids = { 123456 },
 ---    data_dir = "MyGame/Content/Paks/~mods",
 ---    executables = { { title = "My Game", binary = "MyGame.exe" } },
----    saves_dir = "%LOCALAPPDATA%/MyGame/Saved/SaveGames/*",
+---    saves_dir = moon.path.LOCALAPPDATA .. "/MyGame/Saved/SaveGames/*",
 ---  },
 ---},
 ---```
@@ -626,8 +626,8 @@ function Test.run(spec) end
 ---@field nexus_domain string? `nexusmods.com/<domain>/mods`. Default: the id.
 ---@field nexus_id integer? The game's numeric id on Nexus Mods.
 ---@field executables moon.Executable[]? Programs to run; the one named like the game is the game.
----@field documents_dir string? The game's folder of INIs and saves (a path template).
----@field saves_dir string? Where saves are (a path template; may use `%GAME_DOCUMENTS%`).
+---@field documents_dir string? The game's folder of INIs and saves: `moon.path.DOCUMENTS .. "/My Games/MyGame"`.
+---@field saves_dir string? Where saves are: `moon.path.GAME_DOCUMENTS .. "/Saves"`; `*` `?` match the folder written last.
 ---@field save_ext string? File extension of a save, without the dot. Default: any file.
 ---@field force_load moon.ForceLoad[]? Libraries loaded into a program as soon as the VFS hooks it.
 ---@field plugins table? How a Bethesda game loads plugins: `plugins` of the TOML game format.
@@ -642,3 +642,20 @@ function Test.run(spec) end
 ---@class moon.ForceLoad
 ---@field process string The program's file name; `*` and `?` match (`*-Win64-Shipping.exe`).
 ---@field libraries string[] Relative to the game folder (a mod's file is fine), or absolute.
+
+---The variables a game path (`documents_dir`, `saves_dir`) may start with:
+---`moon.path.LOCALAPPDATA .. "/MyGame/Saved/SaveGames/*"`.
+---@class moon.Paths
+---@field GAME_PATH "%GAME_PATH%" The game's folder, where it is installed.
+---@field GAME_DOCUMENTS "%GAME_DOCUMENTS%" The game's `documents_dir` (in `saves_dir`).
+---@field DOCUMENTS "%DOCUMENTS%" The user's Documents folder.
+---@field USERPROFILE "%USERPROFILE%" The user's folder (`C:/Users/<name>`).
+---@field LOCALAPPDATA "%LOCALAPPDATA%" `AppData/Local`; most Unreal games save in `<Project>/Saved` there.
+---@field APPDATA "%APPDATA%" `AppData/Roaming`.
+---@field STEAM "%STEAM%" The Steam client's folder.
+
+---moon_vfs's constants, in every plugin.
+moon = {
+  ---@type moon.Paths
+  path = {},
+}
