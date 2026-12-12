@@ -8,8 +8,10 @@ use moon_i18n::{k, t, tf};
 
 /// One width for the action buttons, so they line up.
 const WIDE: egui::Vec2 = egui::vec2(110.0, 0.0);
-/// The profile list never gets shorter than this, whatever the dialog's height.
-const LIST_MIN_H: f32 = 300.0;
+/// The profile list never gets shorter than this, however small the dialog is dragged.
+const LIST_MIN_H: f32 = 160.0;
+/// The section label above the list.
+const LABEL_H: f32 = 24.0;
 
 use super::dialogs::{Dialog, Outcome, Then};
 use crate::app::{Action, Manage};
@@ -32,13 +34,15 @@ pub(super) fn ui(
     }
     let p = Palette::get(ui.ctx());
     let mut outcome = Outcome::Stay;
+    // The whole height of the dialog, measured before the row: inside `horizontal` only one
+    // line's height is available, and a scroll area takes no more than that unless told.
+    let list_h = (ui.available_height() - LABEL_H).max(LIST_MIN_H);
     ui.horizontal(|ui| {
         ui.vertical(|ui| {
             ui.set_width(240.0);
             widgets::section_label(ui, t(k::profiles::PROFILES));
-            // The whole height of the dialog: a short list hid most profiles behind a scroll.
-            let height = ui.available_height().max(LIST_MIN_H);
-            egui::ScrollArea::vertical().auto_shrink([false, false]).max_height(height).show(ui, |ui| {
+            let list = egui::ScrollArea::vertical().auto_shrink([false, false]);
+            list.min_scrolled_height(list_h).max_height(list_h).show(ui, |ui| {
                 for name in names {
                     let on = selected.as_deref() == Some(name.as_str());
                     // Whom it follows under the name, how many follow it on the right.
