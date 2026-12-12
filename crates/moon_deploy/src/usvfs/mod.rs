@@ -32,6 +32,20 @@ use crate::{
 /// Default DLL name, looked up next to the manager executable.
 pub const DLL_NAME: &str = "usvfs_x64.dll";
 
+/// Programs never hooked: MO2's default `executable_blacklist`.
+const EXECUTABLE_BLACKLIST: &[&str] = &[
+    "Chrome.exe",
+    "Firefox.exe",
+    "TSVNCache.exe",
+    "TGitCache.exe",
+    "Steam.exe",
+    "GameOverlayUI.exe",
+    "Discord.exe",
+    "GalaxyClient.exe",
+    "Spotify.exe",
+    "Brave.exe",
+];
+
 #[derive(Debug)]
 pub struct UsvfsBackend {
     api: Api,
@@ -120,6 +134,18 @@ impl Backend for UsvfsBackend {
         if let Some(clear) = self.api.clear_library_force_loads {
             // SAFETY: as above.
             unsafe { clear() };
+        }
+        // MO2's default blacklist: programs a game starts or that inject into it (Steam's
+        // overlay is started by the game with its process id) must not be hooked; hooking
+        // them is what MO2 avoids, and games crash at start when they are.
+        if let (Some(clear), Some(add)) = (self.api.clear_executable_blacklist, self.api.blacklist_executable) {
+            // SAFETY: no arguments; valid after usvfsCreateVFS.
+            unsafe { clear() };
+            for name in EXECUTABLE_BLACKLIST {
+                let name = wide(std::ffi::OsStr::new(name));
+                // SAFETY: NUL-terminated and live for the call; usvfs copies it.
+                unsafe { add(name.as_ptr()) };
+            }
         }
         // usvfs lists the source to link it and fails on a missing one (error 3): a mod in the
         // list whose folder is gone gives nothing, as in MO2, and does not stop the launch.

@@ -52,6 +52,10 @@ pub(super) struct Api {
     pub force_load_library: Option<unsafe extern "system" fn(*const u16, *const u16)>,
     /// `usvfsClearLibraryForceLoads`; optional, with the call above.
     pub clear_library_force_loads: Option<unsafe extern "system" fn()>,
+    /// `usvfsClearExecutableBlacklist`; optional, with the call below.
+    pub clear_executable_blacklist: Option<unsafe extern "system" fn()>,
+    /// `usvfsBlacklistExecutable(name)`: a program of that name is started without hooks.
+    pub blacklist_executable: Option<unsafe extern "system" fn(*const u16)>,
     /// `usvfsGetVFSProcessList(count in/out, ids)`; optional.
     pub get_vfs_process_list: Option<unsafe extern "system" fn(*mut usize, *mut u32) -> BOOL>,
     #[allow(clippy::type_complexity)]
@@ -109,6 +113,10 @@ impl Api {
             force_load_library: unsafe { lib.get(b"usvfsForceLoadLibrary") }.ok().map(|s| *s),
             // SAFETY: as above.
             clear_library_force_loads: unsafe { lib.get(b"usvfsClearLibraryForceLoads") }.ok().map(|s| *s),
+            // SAFETY: the types match the declarations in `usvfs.h`.
+            clear_executable_blacklist: unsafe { lib.get(b"usvfsClearExecutableBlacklist") }.ok().map(|s| *s),
+            // SAFETY: as above.
+            blacklist_executable: unsafe { lib.get(b"usvfsBlacklistExecutable") }.ok().map(|s| *s),
             path: path.to_path_buf(),
             _lib: std::mem::ManuallyDrop::new(lib),
         })
