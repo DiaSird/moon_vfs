@@ -60,7 +60,7 @@ impl Instance {
         let mut instance = Self::with(home, name, config, game);
         // No directory is created here: the data usually goes to another drive, chosen later.
         // Each directory is created when something is first written to it (install, launch).
-        if instance.adopt_mo2_profiles()?.is_empty() && !instance.adopt_srmm()? {
+        if instance.adopt_mo2_profiles()?.is_empty() {
             let profile = instance.config.selected_profile.clone();
             instance.create_profile(&profile, ModList::new())?;
         }
@@ -185,8 +185,7 @@ impl Instance {
     /// Fails when the mods directory cannot be listed.
     pub fn installed_mods(&self) -> Result<Vec<String>> {
         let mut names = list_dirs(&self.mods_dir())?;
-        // The overlay of a Parless game is shown in its mods folder, often this folder.
-        names.retain(|n| !n.starts_with(crate::install::TMP_PREFIX) && n != crate::parless::MOD_DIR);
+        names.retain(|n| !n.starts_with(crate::install::TMP_PREFIX));
         Ok(names)
     }
 
@@ -214,29 +213,6 @@ impl Instance {
             first.clone_into(&mut self.config.selected_profile);
         }
         Ok(found)
-    }
-
-    /// For a Parless game set up with Shin Ryu Mod Manager: use its mods folder in place (when
-    /// the mods folder is still the default) and its `ModList.txt` as the selected profile.
-    /// Nothing is moved or copied. Returns whether a profile was made.
-    ///
-    /// # Errors
-    /// Fails when the profile cannot be stored.
-    fn adopt_srmm(&mut self) -> Result<bool> {
-        let Some(program_dir) = self.parless_dir() else { return Ok(false) };
-        let srmm_mods = program_dir.join("mods");
-        if !srmm_mods.is_dir() {
-            return Ok(false);
-        }
-        if self.config.mods_dir == InstanceConfig::new("", "").mods_dir {
-            self.config.mods_dir = format!("{}/{}", config::GAME_DIR, crate::parless::MODS_DIR);
-        }
-        let Ok(text) = std::fs::read_to_string(program_dir.join(crate::parless::MOD_LIST_FILE)) else {
-            return Ok(false);
-        };
-        let profile = self.config.selected_profile.clone();
-        self.create_profile(&profile, crate::parless::read_mod_list(&text))?;
-        Ok(true)
     }
 
     /// Profile names, sorted case-insensitively.

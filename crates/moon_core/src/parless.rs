@@ -3,7 +3,6 @@
 // Written with reference to Shin Ryu Mod Manager (MIT, https://github.com/SRMM-Studio/ShinRyuModManager):
 // - ShinRyuModManager/ModLoadOrder/MLO.cs (the `YakuzaParless.mlo` format)
 // - ShinRyuModManager/ModLoadOrder/Generator.cs, Mods/Mod.cs (what goes in it)
-// - ShinRyuModManager/ModLoadOrder/Mods/Serialization/ModListSerializer.V1.cs (`ModList.txt`)
 // - Utils/Constants.cs, Utils/GamePath.cs (file names, folders)
 
 //! The Yakuza / Like a Dragon games, modded through Parless.
@@ -20,8 +19,6 @@
 
 use std::path::Path;
 
-use crate::{ModKind, ModList};
-
 /// The program's folder below the game folder (Dragon Engine games).
 pub const PROGRAM_DIR: &str = "runtime/media";
 /// Parless's mods folder below the game folder.
@@ -36,8 +33,6 @@ pub const INI_FILE: &str = "YakuzaParless.ini";
 pub const ASI_FILE: &str = "YakuzaParless.asi";
 /// The ASI loaders Shin Ryu Mod Manager ships, one of which loads Parless.
 const LOADERS: &[&str] = &["winmm.dll", "version.dll", "dinput8.dll"];
-/// Shin Ryu Mod Manager's mod list, in the program's folder.
-pub const MOD_LIST_FILE: &str = "ModList.txt";
 
 /// `YakuzaParless.mlo` with every file of `files` (paths relative to the mod folder, `/`
 /// separated) taken from the one mod [`MOD_DIR`].
@@ -128,23 +123,6 @@ pub fn missing(program_dir: &Path) -> Option<String> {
     (!LOADERS.iter().any(|l| program_dir.join(l).is_file())).then(|| LOADERS.join(" / "))
 }
 
-/// Shin Ryu Mod Manager's `ModList.txt`: `<name` enabled, `>name` disabled, separated by `|`,
-/// the last one winning a file (its generator lets each file go to the last mod that has it).
-pub fn read_mod_list(text: &str) -> ModList {
-    let mut list = ModList::new();
-    for item in text.trim_start_matches('\u{feff}').split('|').map(str::trim) {
-        let (enabled, name) = match item.split_at(item.chars().next().map_or(0, char::len_utf8)) {
-            ("<", name) => (true, name),
-            (">", name) => (false, name),
-            _ => continue,
-        };
-        if !name.is_empty() && list.find(name).is_none() {
-            list.push(name, enabled, ModKind::Regular);
-        }
-    }
-    list
-}
-
 /// Folders of a mod that Parless reads from a repacked PAR archive, which is not done here:
 /// the Dragon Engine games read `talk_*` subtitles by archive (`talk_*/<digit>…` and
 /// `talk_*/cmn`), as Shin Ryu Mod Manager's `Mod.AddFiles` repacks them.
@@ -200,34 +178,30 @@ mod tests {
     }
 
     #[test]
-    fn reads_srmm_mod_lists_last_mod_winning() {
-        let list = read_mod_list(">Off|<Low|<High|<Low");
-        let rows: Vec<_> = list.entries().iter().map(|e| (e.name.as_str(), e.enabled)).collect();
-        assert_eq!(rows, [("Off", false), ("Low", true), ("High", true)]);
-    }
-
-    #[test]
-    fn an_srmm_setup_is_used_in_place_and_its_run_lists_the_overlay() {
+    fn a_run_lists_the_overlay_of_the_instance_mods() {
         let tmp = tempfile::tempdir().unwrap();
         let home = crate::AppHome::open(tmp.path().join(".moon_vfs")).unwrap();
         let games = crate::GameRegistry::default();
         let game = tmp.path().join("LikeADragonPirates");
         let media = game.join(PROGRAM_DIR);
-        for (m, file) in [("Low", "db/a.bin"), ("High", "db/A.bin"), ("Off", "x/y.bin")] {
-            std::fs::create_dir_all(media.join("mods").join(m).join(file).parent().unwrap()).unwrap();
-            std::fs::write(media.join("mods").join(m).join(file), m).unwrap();
-        }
-        std::fs::write(media.join(MOD_LIST_FILE), ">Off|<Low|<High").unwrap();
+        // The game's own mods folder is left alone: the instance keeps its mods in its base.
+        std::fs::create_dir_all(media.join("mods/SrmmMod")).unwrap();
 
         let config = crate::InstanceConfig::new("likeadragonpirates", &game);
         let instance = crate::Instance::create(&home, &games, "P", config).unwrap();
-        assert_eq!(instance.mods_dir(), media.join("mods"));
+        assert_eq!(instance.mods_dir(), instance.dir().join("mods"));
         assert_eq!(instance.target_dir(), media.join("mods").join(MOD_DIR));
         assert_eq!(instance.parless_dir(), Some(media.clone()));
+        for (m, file) in [("Low", "db/a.bin"), ("High", "db/A.bin")] {
+            std::fs::create_dir_all(instance.mods_dir().join(m).join(file).parent().unwrap()).unwrap();
+            std::fs::write(instance.mods_dir().join(m).join(file), m).unwrap();
+        }
+        let mut list = crate::ModList::new();
+        list.push("Low", true, crate::ModKind::Regular);
+        list.push("High", true, crate::ModKind::Regular);
+        instance.create_profile("Default", list).unwrap();
 
         let session = crate::Session::open(instance, "Default").unwrap();
-        let enabled: Vec<_> = session.mods().entries().iter().map(|e| (e.name.as_str(), e.enabled)).collect();
-        assert_eq!(enabled, [("Off", false), ("Low", true), ("High", true)]);
         let files = session.load_order_files();
         assert_eq!(files[0].0, media.join(MLO_FILE));
         // One file: `db/a.bin`, from High (the overlay decides), listed once.
