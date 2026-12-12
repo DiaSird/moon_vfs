@@ -74,7 +74,10 @@ impl App {
             Action::ImportMo2Profiles => {
                 let Some(session) = &self.session else { return };
                 match session.instance.import_mo2_profiles() {
-                    Ok(names) if names.is_empty() => self.info(t(k::status::NO_MO2_PROFILE).to_owned()),
+                    Ok(names) if names.is_empty() => {
+                        let dir = session.instance.profiles_dir().display().to_string();
+                        self.info(tf(k::status::NO_MO2_PROFILE, &[("dir", &dir)]));
+                    }
                     Ok(names) => {
                         let name = session.instance.name().to_owned();
                         self.info(tf(k::status::IMPORTED_PROFILES, &[("names", &names.join(", "))]));
@@ -369,13 +372,30 @@ impl App {
         let mut same_paths = session.instance.config.clone();
         same_paths.executables.clone_from(&config.executables);
         let reopen = same_paths != config;
+        let old_profiles = session.instance.profiles_dir();
         session.instance.config = config;
+        // A profiles folder chosen after creation (the first-run paths step) is often an MO2
+        // one: its profiles are imported as at creation, not left unseen behind `Default`.
+        let mut imported = None;
+        if session.instance.profiles_dir() != old_profiles {
+            match session.instance.adopt_mo2_profiles() {
+                Ok(names) => imported = Some(names),
+                Err(e) => {
+                    // The error names the file that failed.
+                    self.error(e.to_string());
+                    return;
+                }
+            }
+        }
         if let Err(e) = session.instance.save() {
             self.error(e.to_string());
             return;
         }
-        self.exe_icons.clear();
         let name = session.instance.name().to_owned();
+        if let Some(names) = imported.filter(|n| !n.is_empty()) {
+            self.info(tf(k::status::IMPORTED_PROFILES, &[("names", &names.join(", "))]));
+        }
+        self.exe_icons.clear();
         if reopen {
             self.open_instance(&name);
         } else {
@@ -392,7 +412,28 @@ impl App {
 
     pub(super) fn open_instance(&mut self, name: &str) {
         match Instance::open(&self.home, &self.games, name) {
-            Ok(instance) => {
+            Ok(mut instance) => {
+                // A Steam game moved to another library: follow it, or nothing can be mounted.
+                if !instance.config.game_dir.is_dir()
+                    && let Some(steam) = moon_steam::Steam::locate()
+                    && let Some((old, new)) = instance.relocate_steam_game(&steam)
+                {
+                    match instance.save() {
+                        Ok(()) => self.info(format!("{name}: game moved {} → {}", old.display(), new.display())),
+                        Err(e) => self.error(e.to_string()),
+                    }
+                }
+                // A game guessed with no data folder from an Unreal executable's folder: no
+                // mod would apply; repaired before the scan (see `repair_data_dir`).
+                match self.games.repair_data_dir(&self.home, &instance.game.id, &instance.config.game_dir) {
+                    Ok(Some(def)) => {
+                        instance.game = def;
+                        let to = instance.target_dir();
+                        self.info(format!("{}: mods now go to {}", instance.game.name, to.display()));
+                    }
+                    Ok(None) => {}
+                    Err(e) => self.error(e.to_string()),
+                }
                 let profile = instance.config.selected_profile.clone();
                 self.scanning(name);
                 self.jobs.open(instance, profile);
@@ -410,7 +451,39 @@ impl App {
 
     fn run(&mut self, index: usize) {
         let Some(session) = &self.session else { return };
+        // usvfs fails on a missing target with a bare "path not found" naming the first mod:
+        // name the folder that is actually missing.
+        let target = session.instance.target_dir();
+        if let Some(problem) = session.parless_problem() {
+            self.error(problem);
+            return;
+        }
+        // A Parless game's overlay folder is a folder of its own below the mods folder: made
+        // (empty) so usvfs has a folder to show the mods in.
+        if session.instance.game.parless
+            && let Err(e) = std::fs::create_dir_all(&target)
+        {
+            self.error(format!("{}: {e}", target.display()));
+            return;
+        }
+        let unpacked = session.parless_unpacked();
+        if !unpacked.is_empty() {
+            // Not fatal: the rest of the mods apply.
+            self.error(format!(
+                "Not applied: these folders need PAR repacking, not supported yet: {}",
+                unpacked.join(", ")
+            ));
+        }
+        let Some(session) = &self.session else { return };
         let Some(exe) = session.instance.config.executables.get(index) else { return };
+        if !target.is_dir() {
+            let name = session.instance.name().to_owned();
+            self.error(format!(
+                "{name}: the game folder {} does not exist; set the game folder in the instance settings",
+                target.display()
+            ));
+            return;
+        }
         let program = session.instance.expand(&exe.binary);
         let cwd = (!exe.working_dir.is_empty()).then(|| session.instance.expand(&exe.working_dir));
         // Without it, a Steam game started outside Steam asks Steam to start it again: that

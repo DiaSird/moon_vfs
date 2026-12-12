@@ -469,7 +469,7 @@
     "nexus_mods_requests_left_today_d_and_this_hour_h": "Nexus Mods requests left today (D) and this hour (H)",
     "nexus_remove_key_failed": "Nexus: could not remove the saved key: {error}",
     "no_game_plugins_in": "No game plugins found in {dir}",
-    "no_mo2_profile": "No MO2 profile in the profiles folder",
+    "no_mo2_profile": "No MO2 profile (a folder with modlist.txt) in {dir}",
     "no_new_steam_game": "No new Steam game found.",
     "no_open_profile": "No open profile",
     "no_program_named": "No program named `{title}`",

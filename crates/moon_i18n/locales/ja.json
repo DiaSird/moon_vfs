@@ -468,7 +468,7 @@
     "nexus_mods_requests_left_today_d_and_this_hour_h": "Nexus Mods の残りリクエスト数: 今日 (D) とこの 1 時間 (H)",
     "nexus_remove_key_failed": "Nexus: 保存したキーを削除できない: {error}",
     "no_game_plugins_in": "{dir} にゲームプラグインなし",
-    "no_mo2_profile": "profiles フォルダに MO2 のプロファイルなし",
+    "no_mo2_profile": "{dir} に MO2 のプロファイル（modlist.txt を含むフォルダ）なし",
     "no_new_steam_game": "新しい Steam のゲームなし。",
     "no_open_profile": "開いているプロファイルなし",
     "no_program_named": "`{title}` という名前のプログラムなし",

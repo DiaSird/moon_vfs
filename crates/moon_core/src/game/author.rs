@@ -38,6 +38,13 @@ impl GameDef {
             ..Self::default()
         }
     }
+
+    /// The definition of MO2 game `name` for an import: the one of the MO2 game plugin
+    /// installed on this machine when there is one (it knows where the game reads mods),
+    /// else a guess from `game_dir`.
+    pub fn for_mo2(name: &str, game_dir: &Path) -> Self {
+        crate::mo2::game_plugins::find_installed(name).unwrap_or_else(|| Self::guess(name, None, game_dir))
+    }
 }
 
 impl GameRegistry {
@@ -76,6 +83,28 @@ impl GameRegistry {
         self.save_user_game(home, def)
     }
 
+    /// Repair game `id` when its data folder is the game folder itself (`""`, a guess that
+    /// found nothing) while the game folder is an Unreal Engine executable's: the game reads
+    /// no mod there, so nothing would apply. The MO2 plugin's data folder is taken when one is
+    /// installed, else the install root ([`guess_data_dir`]). Returns the stored definition.
+    ///
+    /// # Errors
+    /// Fails on a store error.
+    pub fn repair_data_dir(&mut self, home: &AppHome, id: &str, game_dir: &Path) -> Result<Option<GameDef>> {
+        let Some(def) = self.get(id).filter(|d| d.data_dir.is_empty() && is_unreal_binaries(game_dir)) else {
+            return Ok(None);
+        };
+        let from_mo2 = def
+            .mo2_names
+            .iter()
+            .find_map(|n| crate::mo2::game_plugins::find_installed(n))
+            .map(|g| g.data_dir)
+            .filter(|d| !d.is_empty());
+        let def = GameDef { data_dir: from_mo2.unwrap_or_else(|| guess_data_dir(game_dir)), ..def.clone() };
+        self.save_user_game(home, def.clone())?;
+        Ok(Some(def))
+    }
+
     /// Store several definitions in one transaction (one disk sync for a whole import).
     ///
     /// # Errors
@@ -88,8 +117,26 @@ impl GameRegistry {
 }
 
 /// The first well-known data directory that exists, or `""` (the game root).
+///
+/// A game folder that is an Unreal Engine executable's (`<root>/<Project>/Binaries/Win64`,
+/// as MO2 plugins of such games take it) gives the install root, `../../..`: mods hold
+/// `<Project>/Content/Paks/...`, as the MO2 plugins (Kingdom Hearts III) lay them out.
 pub fn guess_data_dir(game_dir: &Path) -> String {
-    DATA_DIR_GUESSES.iter().find(|d| game_dir.join(d).is_dir()).map_or_else(String::new, |d| (*d).to_owned())
+    if let Some(dir) = DATA_DIR_GUESSES.iter().find(|d| game_dir.join(d).is_dir()) {
+        return (*dir).to_owned();
+    }
+    if is_unreal_binaries(game_dir) { UNREAL_ROOT.to_owned() } else { String::new() }
+}
+
+/// From an Unreal Engine executable's folder to the install root.
+const UNREAL_ROOT: &str = "../../..";
+
+/// `dir` is `<Project>/Binaries/<platform>` of an Unreal Engine game (`<Project>/Content/Paks`
+/// exists).
+fn is_unreal_binaries(dir: &Path) -> bool {
+    let Some(binaries) = dir.parent() else { return false };
+    let named = binaries.file_name().is_some_and(|n| n.eq_ignore_ascii_case("Binaries"));
+    named && binaries.parent().is_some_and(|project| project.join("Content/Paks").is_dir())
 }
 
 /// Subdirectories of `dir`, sorted: one level of the folder picker.
@@ -189,6 +236,39 @@ mod tests {
         assert_eq!(GameRegistry::load(&home).unwrap().get("g").unwrap().steam_ids, [77]);
         // Known now: nothing more to look up.
         assert_eq!(registry.fill_steam_id(&home, "g", &win64).unwrap(), None);
+    }
+
+    #[test]
+    fn an_unreal_executable_folder_reads_mods_from_the_install_root() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("KINGDOM HEARTS III");
+        let win64 = root.join("KINGDOM HEARTS III/Binaries/Win64");
+        std::fs::create_dir_all(&win64).unwrap();
+        assert_eq!(guess_data_dir(&win64), "", "no Content/Paks: not an Unreal game");
+        std::fs::create_dir_all(root.join("KINGDOM HEARTS III/Content/Paks")).unwrap();
+        assert_eq!(guess_data_dir(&win64), "../../..");
+
+        // A definition guessed before this knew Unreal folders is repaired, once.
+        let home = AppHome::open(dir.path().join("home")).unwrap();
+        let mut registry = GameRegistry::default();
+        let old = GameDef { id: "kh".into(), name: "KH".into(), mo2_names: vec!["KH".into()], ..GameDef::default() };
+        registry.save_user_game(&home, old).unwrap();
+        let fixed = registry.repair_data_dir(&home, "kh", &win64).unwrap().unwrap();
+        assert_eq!(fixed.data_dir, "../../..");
+        assert_eq!(GameRegistry::load(&home).unwrap().get("kh").unwrap().data_dir, "../../..");
+        assert_eq!(registry.repair_data_dir(&home, "kh", &win64).unwrap(), None);
+    }
+
+    #[test]
+    fn finds_a_game_among_mo2_plugins() {
+        let dir = tempfile::tempdir().unwrap();
+        let games = dir.path().join("plugins/basic_games/games");
+        std::fs::create_dir_all(&games).unwrap();
+        let plugin = "class G(BasicGame):\n    GameName = \"Kingdom Hearts 3\"\n    GameShortName = \"kingdomhearts3\"\n    GameDataPath = \"%GAME_PATH%/../../..\"\n";
+        std::fs::write(games.join("game_kh3.py"), plugin).unwrap();
+        let def = crate::mo2::game_plugins::find_in(&dir.path().join("plugins"), "kingdom hearts 3").unwrap();
+        assert_eq!(def.id, "kingdomhearts3");
+        assert_eq!(def.data_dir, "../../..");
     }
 
     #[test]

@@ -68,6 +68,18 @@ pub fn scan(dir: &Path) -> Vec<GameDef> {
     games
 }
 
+/// The definition of MO2 game `name` (`gameName` of an MO2 instance) in the game plugins of
+/// the MO2 installations on this machine: what MO2 itself uses for it, so an imported
+/// instance overlays the same folder (`%GAME_PATH%/../../..` for Kingdom Hearts III).
+pub fn find_installed(name: &str) -> Option<GameDef> {
+    super::instances::installation_dirs().iter().find_map(|dir| find_in(&dir.join("plugins"), name))
+}
+
+/// The definition of MO2 game `name` among the plugins below `dir`.
+pub fn find_in(dir: &Path, name: &str) -> Option<GameDef> {
+    scan(dir).into_iter().find(|g| g.mo2_names.iter().any(|n| n.eq_ignore_ascii_case(name)))
+}
+
 /// Game definitions of the classes in a Python file.
 pub fn parse_python(text: &str) -> Vec<GameDef> {
     let mut classes: Vec<Attrs> = Vec::new();

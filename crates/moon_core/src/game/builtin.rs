@@ -1,3 +1,10 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The Parless games written with reference to Shin Ryu Mod Manager (MIT,
+// https://github.com/SRMM-Studio/ShinRyuModManager):
+// - Utils/Game.cs (the supported games and their program names)
+// - Utils/GamePath.cs (the program's folder and its `mods` folder)
+
 //! Built-in game definitions.
 //!
 //! The games MO2 supports with C++ plugins (the Bethesda games); the others come from MO2's
@@ -30,7 +37,8 @@ const GAMES: &[Row] = &[
 pub(super) fn games() -> Vec<GameDef> {
     GAMES
         .iter()
-        .map(|&(id, name, app, data, mo2, exe)| GameDef {
+        .copied()
+        .map(|(id, name, app, data, mo2, exe)| GameDef {
             id: id.into(),
             name: name.into(),
             steam_ids: vec![app],
@@ -43,8 +51,43 @@ pub(super) fn games() -> Vec<GameDef> {
             save_ext: if id.starts_with("fallout") { "fos" } else { "ess" }.into(),
             nexus_domain: nexus(id).0.into(),
             nexus_id: nexus(id).1,
+            parless: false,
         })
+        .chain(PARLESS_GAMES.iter().map(|&(id, name, app, exe)| parless_game(id, name, app, exe)))
         .collect()
+}
+
+/// `(id, name, steam app id, program)` of the Dragon Engine games Shin Ryu Mod Manager
+/// supports (its `Game` enum; the program is `runtime/media/<Game>.exe`). Their mods are
+/// loaded by Parless from `runtime/media/mods`; the older engine's also need PAR archives
+/// repacked, which is not done here, so they are left out.
+#[rustfmt::skip]
+const PARLESS_GAMES: &[(&str, &str, u32, &str)] = &[
+    ("yakuza6",            "Yakuza 6: The Song of Life",          1_388_590, "Yakuza6.exe"),
+    ("yakuzakiwami2",      "Yakuza Kiwami 2",                     927_380,   "YakuzaKiwami2.exe"),
+    ("yakuzakiwami2_r",    "Yakuza Kiwami 2 (2025)",              3_717_340, "YakuzaKiwami2_R.exe"),
+    ("yakuzalikeadragon",  "Yakuza: Like a Dragon",               1_235_140, "YakuzaLikeADragon.exe"),
+    ("judgment",           "Judgment",                            2_058_180, "Judgment.exe"),
+    ("lostjudgment",       "Lost Judgment",                       2_058_190, "LostJudgment.exe"),
+    ("likeadragongaiden",  "Like a Dragon Gaiden",                2_375_550, "LikeADragonGaiden.exe"),
+    ("likeadragon8",       "Like a Dragon: Infinite Wealth",      2_072_450, "LikeADragon8.exe"),
+    ("likeadragonpirates", "Like a Dragon: Pirate Yakuza in Hawaii", 3_061_810, "LikeADragonPirates.exe"),
+];
+
+fn parless_game(id: &str, name: &str, app: u32, exe: &str) -> GameDef {
+    GameDef {
+        id: id.into(),
+        name: name.into(),
+        steam_ids: vec![app],
+        data_dir: format!("{}/{}", crate::parless::MODS_DIR, crate::parless::MOD_DIR),
+        mo2_names: vec![name.into()],
+        executables: vec![ExecutableDef {
+            title: name.into(),
+            binary: format!("{}/{exe}", crate::parless::PROGRAM_DIR),
+        }],
+        parless: true,
+        ..GameDef::default()
+    }
 }
 
 /// The game's Nexus Mods site and id. The VR editions share their flat game's site, as in

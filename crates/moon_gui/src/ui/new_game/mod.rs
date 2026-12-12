@@ -84,7 +84,7 @@ fn mo2_dir_step(games: &GameRegistry, dir: PathBuf) -> Result<Step, String> {
     let (game_name, mut config) = mo2::read_raw(&dir).map_err(|e| e.to_string())?;
     let (def, known) = match games.by_mo2_name(&game_name) {
         Some(def) => (def.clone(), true),
-        None => (GameDef::guess(&game_name, None, &config.game_dir), false),
+        None => (GameDef::for_mo2(&game_name, &config.game_dir), false),
     };
     config.game.clone_from(&def.id);
     let game_dir = config.game_dir.clone();
