@@ -657,5 +657,6 @@ function Test.run(spec) end
 ---moon_vfs's constants, in every plugin.
 moon = {
   ---@type moon.Paths
+  ---@diagnostic disable-next-line: missing-fields
   path = {},
 }

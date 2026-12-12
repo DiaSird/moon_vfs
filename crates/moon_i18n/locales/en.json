@@ -686,6 +686,11 @@
   },
   "game_form": {
     "add": "Add a program",
+    "all_default": "Defaults for all",
+    "all_default_hint": "Fill every field with the game database's values; Apply stores them.",
+    "default": "Default",
+    "default_empty": "(empty)",
+    "default_hint": "Put back the game database's value (built in, a plugin or games.toml): {value}",
     "documents": "Documents folder (INIs)",
     "editing": "Definition of {name} (stored as your own; shared by its instances)",
     "folders": "FOLDERS",

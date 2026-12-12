@@ -151,7 +151,7 @@ impl Configure {
         // Most games need none of it: folded, and kept by the game's definition when known.
         let base = self.definition();
         egui::CollapsingHeader::new(t(k::game_form::MORE)).id_salt("more").show(ui, |ui| {
-            if let Some(dir) = self.more.ui(ui, &base, &self.game_dir)
+            if let Some(dir) = self.more.ui(ui, &base, &self.game_dir, None)
                 && let Err(e) = open::that_detached(&dir)
             {
                 ui.label(RichText::new(format!("{}: {e}", dir.display())).color(p.danger));

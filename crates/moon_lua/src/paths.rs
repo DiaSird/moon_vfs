@@ -36,7 +36,7 @@ pub(crate) fn luals() -> String {
     for (name, doc) in PATHS {
         out.push_str(&format!("---@field {name} \"%{name}%\" {doc}\n"));
     }
-    out.push_str("\n---moon_vfs's constants, in every plugin.\nmoon = {\n  ---@type moon.Paths\n  path = {},\n}\n");
+    out.push_str("\n---moon_vfs's constants, in every plugin.\nmoon = {\n  ---@type moon.Paths\n  ---@diagnostic disable-next-line: missing-fields\n  path = {},\n}\n");
     out
 }
 

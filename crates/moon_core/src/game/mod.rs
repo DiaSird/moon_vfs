@@ -239,11 +239,14 @@ pub fn named_like(binary: &str, name: &str) -> bool {
 #[derive(Debug, Clone)]
 pub struct GameRegistry {
     games: Vec<GameDef>,
+    /// The games before the ones edited in a front end (stored): what "default" puts back.
+    /// Empty when not loaded from a home.
+    shipped: Vec<GameDef>,
 }
 
 impl Default for GameRegistry {
     fn default() -> Self {
-        let mut registry = Self { games: moon_game_db::GAMES.iter().map(GameDef::from).collect() };
+        let mut registry = Self { games: moon_game_db::GAMES.iter().map(GameDef::from).collect(), shipped: Vec::new() };
         builtin::games().into_iter().for_each(|g| registry.insert(g));
         registry
     }
@@ -268,6 +271,7 @@ impl GameRegistry {
         let mut registry = Self::default();
         plugin_games.into_iter().for_each(|g| registry.insert(g));
         registry.add_file(&home.games_file())?;
+        registry.shipped = registry.games.clone();
         let store = home.store();
         for id in store.keys(crate::home::ns::GAME)? {
             if let Some(game) = store.get(crate::home::ns::GAME, &id)? {
@@ -313,6 +317,12 @@ impl GameRegistry {
 
     pub fn get(&self, id: &str) -> Option<&GameDef> {
         self.games.iter().find(|g| g.id.eq_ignore_ascii_case(id))
+    }
+
+    /// Game `id` as the game database gives it (built in, plugins, `<home>/games.toml`),
+    /// without the user's edits in a front end; `None` for a game made there.
+    pub fn shipped(&self, id: &str) -> Option<&GameDef> {
+        self.shipped.iter().find(|g| g.id.eq_ignore_ascii_case(id))
     }
 
     /// The game MO2 calls `mo2_name`.

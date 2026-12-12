@@ -31,8 +31,16 @@ pub(super) const ALL: &[Class] = &[
             p("nexus_domain", "string?", "`nexusmods.com/<domain>/mods`. Default: the id."),
             p("nexus_id", "integer?", "The game's numeric id on Nexus Mods."),
             p("executables", "moon.Executable[]?", "Programs to run; the one named like the game is the game."),
-            p("documents_dir", "string?", "The game's folder of INIs and saves: `moon.path.DOCUMENTS .. \"/My Games/MyGame\"`."),
-            p("saves_dir", "string?", "Where saves are: `moon.path.GAME_DOCUMENTS .. \"/Saves\"`; `*` `?` match the folder written last."),
+            p(
+                "documents_dir",
+                "string?",
+                "The game's folder of INIs and saves: `moon.path.DOCUMENTS .. \"/My Games/MyGame\"`.",
+            ),
+            p(
+                "saves_dir",
+                "string?",
+                "Where saves are: `moon.path.GAME_DOCUMENTS .. \"/Saves\"`; `*` `?` match the folder written last.",
+            ),
             p("save_ext", "string?", "File extension of a save, without the dot. Default: any file."),
             p("force_load", "moon.ForceLoad[]?", "Libraries loaded into a program as soon as the VFS hooks it."),
             p("plugins", "table?", "How a Bethesda game loads plugins: `plugins` of the TOML game format."),

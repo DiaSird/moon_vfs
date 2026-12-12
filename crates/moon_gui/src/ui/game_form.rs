@@ -61,8 +61,16 @@ impl GameForm {
     }
 
     /// The fields. `base` is the rest of the definition (the Steam id gives the default saves
-    /// folder); a folder the user asks to open is returned.
-    pub(crate) fn ui(&mut self, ui: &mut Ui, base: &GameDef, game_dir: &Path) -> Option<PathBuf> {
+    /// folder); `shipped` is the game database's definition, which a default button puts back
+    /// field by field. A folder the user asks to open is returned.
+    pub(crate) fn ui(
+        &mut self,
+        ui: &mut Ui,
+        base: &GameDef,
+        game_dir: &Path,
+        shipped: Option<&GameDef>,
+    ) -> Option<PathBuf> {
+        let shipped = shipped.map(GameForm::new);
         let p = Palette::get(ui.ctx());
         let mut def = base.clone();
         self.apply(&mut def);
@@ -77,17 +85,31 @@ impl GameForm {
 
         widgets::section_label(ui, t(k::game_form::FOLDERS));
         ui.label(RichText::new(t(k::game_form::PLACEHOLDERS)).size(11.5).color(p.text3));
-        open = open.or(path_field(ui, t(k::game_form::DOCUMENTS), &mut self.documents_dir, "", documents.as_deref()));
+        let field =
+            Field { label: t(k::game_form::DOCUMENTS), hint: "", default: shipped.as_ref().map(|s| &*s.documents_dir) };
+        open = open.or(path_field(ui, &field, &mut self.documents_dir, documents.as_deref()));
         let default_saves = def.saves_template();
         let hint = if self.saves_dir.trim().is_empty() { default_saves.as_str() } else { "" };
-        open = open.or(path_field(ui, t(k::game_form::SAVES), &mut self.saves_dir, hint, saves.as_deref()));
+        let field = Field { label: t(k::game_form::SAVES), hint, default: shipped.as_ref().map(|s| &*s.saves_dir) };
+        open = open.or(path_field(ui, &field, &mut self.saves_dir, saves.as_deref()));
         ui.horizontal(|ui| {
             ui.label(t(k::game_form::SAVE_EXT));
             ui.add(TextEdit::singleline(&mut self.save_ext).hint_text("ess").desired_width(80.0));
+            if let Some(s) = &shipped {
+                default_button(ui, &mut self.save_ext, &s.save_ext);
+            }
         });
 
         ui.add_space(8.0);
-        widgets::section_label(ui, t(k::game_form::FORCE_LOAD));
+        ui.horizontal(|ui| {
+            widgets::section_label(ui, t(k::game_form::FORCE_LOAD));
+            if let Some(s) = shipped.as_ref().filter(|s| s.force_load != self.force_load) {
+                let value = s.force_load.iter().map(|(p, _)| p.as_str()).collect::<Vec<_>>().join(", ");
+                if default_clicked(ui, &value) {
+                    self.force_load.clone_from(&s.force_load);
+                }
+            }
+        });
         ui.label(RichText::new(t(k::game_form::FORCE_LOAD_HINT)).size(11.5).color(p.text3));
         let mut remove = None;
         for (i, (process, libraries)) in self.force_load.iter_mut().enumerate() {
@@ -126,8 +148,9 @@ impl App {
         let game = &session.instance.game;
         ui.label(RichText::new(tf(k::game_form::EDITING, &[("name", &game.name)])).color(p.text2));
         ui.add_space(4.0);
+        let shipped = self.games.shipped(&game.id);
         let form = self.game_form.get_or_insert_with(|| GameForm::new(game));
-        if let Some(dir) = form.ui(ui, game, &session.instance.config.game_dir) {
+        if let Some(dir) = form.ui(ui, game, &session.instance.config.game_dir, shipped) {
             self.actions.push(Action::Manage(crate::app::Manage::OpenPath(dir)));
         }
         let mut edited = game.clone();
@@ -141,15 +164,61 @@ impl App {
             if ui.add_enabled(changed, egui_glass::Button::new(t(k::settings::REVERT)).ghost()).clicked() {
                 self.game_form = None;
             }
+            if let Some(shipped) = shipped
+                && let Some(form) = &mut self.game_form
+            {
+                let defaults = GameForm::new(shipped);
+                let all = egui_glass::Button::new(t(k::game_form::ALL_DEFAULT)).ghost();
+                let response = ui.add_enabled(!form.same_fields(&defaults), all);
+                if response.on_hover_text(t(k::game_form::ALL_DEFAULT_HINT)).clicked() {
+                    *form = defaults;
+                }
+            }
         });
     }
 }
 
+impl GameForm {
+    /// Whether both hold the same values (the folders worked out aside).
+    fn same_fields(&self, other: &Self) -> bool {
+        (&self.documents_dir, &self.saves_dir, &self.save_ext, &self.force_load)
+            == (&other.documents_dir, &other.saves_dir, &other.save_ext, &other.force_load)
+    }
+}
+
+/// A "Default" button, when `text` differs from the game database's `default`.
+fn default_button(ui: &mut Ui, text: &mut String, default: &str) {
+    if text.trim() != default && default_clicked(ui, default) {
+        default.clone_into(text);
+    }
+}
+
+/// A "Default" button whose hover shows the value it puts back.
+fn default_clicked(ui: &mut Ui, value: &str) -> bool {
+    let value = if value.is_empty() { t(k::game_form::DEFAULT_EMPTY) } else { value };
+    ui.add(Button::new(t(k::game_form::DEFAULT)).small().ghost())
+        .on_hover_text(tf(k::game_form::DEFAULT_HINT, &[("value", value)]))
+        .clicked()
+}
+
+/// A path field's label, the text shown while it is empty, and the game database's value.
+struct Field<'a> {
+    label: &'a str,
+    hint: &'a str,
+    default: Option<&'a str>,
+}
+
 /// A path template with the folder it gives now (green when it exists) and an open button.
-fn path_field(ui: &mut Ui, label: &str, text: &mut String, hint: &str, now: Option<&Path>) -> Option<PathBuf> {
+fn path_field(ui: &mut Ui, field: &Field<'_>, text: &mut String, now: Option<&Path>) -> Option<PathBuf> {
     let p = Palette::get(ui.ctx());
     let mut open = None;
-    ui.label(label);
+    let hint = field.hint;
+    ui.horizontal(|ui| {
+        ui.label(field.label);
+        if let Some(default) = field.default {
+            default_button(ui, text, default);
+        }
+    });
     ui.add(TextEdit::singleline(text).hint_text(hint).desired_width(f32::INFINITY));
     ui.horizontal(|ui| match now {
         Some(dir) if dir.is_dir() => {

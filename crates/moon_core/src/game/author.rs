@@ -232,6 +232,13 @@ mod tests {
         assert_eq!(registry.get("p").unwrap().nexus_domain, "p");
         assert_eq!(registry.get("shared").unwrap().name, "User");
         assert_eq!(registry.get("skyrimse").unwrap().name, "Plugin");
+
+        let edited = GameDef { saves_dir: "%GAME_PATH%/Saves".into(), ..registry.get("p").unwrap().clone() };
+        let mut registry = registry;
+        registry.save_user_game(&home, edited).unwrap();
+        let registry = GameRegistry::load_with(&home, vec![plugin("p", "Plugin")]).unwrap();
+        assert_eq!(registry.get("p").unwrap().saves_dir, "%GAME_PATH%/Saves");
+        assert_eq!(registry.shipped("p").unwrap().saves_dir, "", "the plugin's, for a default button");
     }
 
     #[test]

@@ -685,6 +685,11 @@
   },
   "game_form": {
     "add": "プログラムを追加",
+    "all_default": "すべて既定に",
+    "all_default_hint": "全欄をゲーム DB の値にする。適用で保存。",
+    "default": "既定",
+    "default_empty": "(空)",
+    "default_hint": "ゲーム DB の値 (組み込み・プラグイン・games.toml) に戻す: {value}",
     "documents": "ドキュメントフォルダ (INI)",
     "editing": "{name} の定義 (自分の定義として保存。このゲームのインスタンス共通)",
     "folders": "フォルダ",
