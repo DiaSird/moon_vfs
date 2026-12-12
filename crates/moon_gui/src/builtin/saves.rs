@@ -63,10 +63,17 @@ impl std::fmt::Debug for SavesPanel {
     }
 }
 
-/// The saves in `dir` and its subfolders (Steam Cloud keeps them in `remote/win64_save`)
-/// with extension `ext` (any file when empty), newest first.
-fn read_saves(dir: &Path, ext: &str) -> Vec<Save> {
-    let mut saves: Vec<Save> = files_below(dir, 3)
+/// How deep below the saves folder saves are looked for: only in the folder a game names
+/// (as MO2 does; a `Backup` folder beside the saves is not more saves), a few levels in the
+/// Steam Cloud folder used when it names none (`remote/win64_save`, game by game).
+fn depth(game: &moon_core::GameDef) -> usize {
+    if game.saves_dir.trim().is_empty() { 3 } else { 0 }
+}
+
+/// The saves in `dir` and its subfolders down to `depth` levels with extension `ext` (any
+/// file when empty), newest first.
+fn read_saves(dir: &Path, depth: usize, ext: &str) -> Vec<Save> {
+    let mut saves: Vec<Save> = files_below(dir, depth)
         .into_iter()
         .filter(|p| ext.is_empty() || p.extension().is_some_and(|x| x.eq_ignore_ascii_case(ext)))
         .map(|path| {
@@ -205,7 +212,8 @@ impl Panel for SavesPanel {
             });
         });
         if refresh {
-            self.saves = read_saves(&dir, &ctx.session.instance.game.save_ext);
+            let game = &ctx.session.instance.game;
+            self.saves = read_saves(&dir, depth(game), &game.save_ext);
             self.dir = Some(dir.clone());
         }
         egui_glass::widgets::search_field(ui, &mut self.filter, t(k::saves::FILTER), ui.available_width());
@@ -310,5 +318,27 @@ fn tooltip(
         let size = texture.resolution_vec2();
         let scale = (320.0 / size.x).min(1.0);
         ui.image((texture.id(), size * scale));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_named_folder_is_read_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("Backup")).unwrap();
+        for f in ["a.sav", "Backup/b.sav", "c.txt"] {
+            std::fs::write(dir.path().join(f), "").unwrap();
+        }
+        let named = moon_core::GameDef { saves_dir: "%GAME_PATH%/Saves".into(), ..Default::default() };
+        let names = |game: &moon_core::GameDef| -> Vec<String> {
+            let mut n: Vec<String> = read_saves(dir.path(), depth(game), "sav").into_iter().map(|s| s.name).collect();
+            n.sort();
+            n
+        };
+        assert_eq!(names(&named), ["a"]);
+        assert_eq!(names(&moon_core::GameDef::default()), ["a", "b"], "the Steam Cloud folder is searched below");
     }
 }
