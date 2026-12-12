@@ -59,14 +59,9 @@ impl Instance {
         let mut instance = Self::with(home, name, config, game);
         // No directory is created here: the data usually goes to another drive, chosen later.
         // Each directory is created when something is first written to it (install, launch).
-        let found = crate::mo2::import_profiles(&instance)?;
-        if found.is_empty() {
+        if instance.adopt_mo2_profiles()?.is_empty() {
             let profile = instance.config.selected_profile.clone();
             instance.create_profile(&profile, ModList::new())?;
-        } else if !found.contains(&instance.config.selected_profile) {
-            // An MO2 directory without our selected name: open one of its profiles instead.
-            let first = found.iter().min_by_key(|n| n.to_lowercase()).cloned().unwrap_or_default();
-            instance.config.selected_profile = first;
         }
         instance.save()?;
         Ok(instance)
@@ -161,14 +156,18 @@ impl Instance {
     ///
     /// Usually below the game directory; some games read mods from the user's documents
     /// (`%DOCUMENTS%/...` in the game definition, as in MO2).
+    ///
+    /// `.` and `..` are resolved: MO2 plugins whose game path is the executable's folder
+    /// reach the data with `%GAME_PATH%/../../..` (Kingdom Hearts III), and usvfs takes a
+    /// `..` in a link target as a folder of that name, so nothing would be overlaid.
     pub fn target_dir(&self) -> PathBuf {
         let data = self.config.data_dir.as_deref().unwrap_or(&self.game.data_dir);
         if let Some(rest) = data.strip_prefix(DOCUMENTS)
             && let Some(docs) = dirs::document_dir()
         {
-            return docs.join(rest.trim_start_matches('/'));
+            return clean(&docs.join(rest.trim_start_matches('/')));
         }
-        if data.is_empty() { self.config.game_dir.clone() } else { self.config.game_dir.join(data) }
+        if data.is_empty() { clean(&self.config.game_dir) } else { clean(&self.config.game_dir.join(data)) }
     }
 
     /// Directory names in the mods directory, sorted case-insensitively; archives being
@@ -189,6 +188,23 @@ impl Instance {
     /// Fails when a profile cannot be stored.
     pub fn import_mo2_profiles(&self) -> Result<Vec<String>> {
         crate::mo2::import_profiles(self)
+    }
+
+    /// [`Self::import_mo2_profiles`] for a profiles directory just chosen (a new instance, or
+    /// its paths changed): when the MO2 profiles found do not include the selected one, the
+    /// first of them is selected, so the instance opens on MO2's data and not on an empty
+    /// profile. The configuration is not saved.
+    ///
+    /// # Errors
+    /// See [`Self::import_mo2_profiles`].
+    pub fn adopt_mo2_profiles(&mut self) -> Result<Vec<String>> {
+        let found = self.import_mo2_profiles()?;
+        if !found.contains(&self.config.selected_profile)
+            && let Some(first) = found.iter().min_by_key(|n| n.to_lowercase())
+        {
+            first.clone_into(&mut self.config.selected_profile);
+        }
+        Ok(found)
     }
 
     /// Profile names, sorted case-insensitively.
@@ -282,6 +298,27 @@ impl Instance {
     }
 }
 
+/// `path` with `.` and `..` resolved by name, without touching the disk (the folder may not
+/// exist yet). A `..` above the root is dropped, as Windows does.
+fn clean(path: &Path) -> PathBuf {
+    use std::path::Component;
+    let mut out = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if matches!(out.components().next_back(), Some(Component::Normal(_))) {
+                    out.pop();
+                } else if !out.has_root() {
+                    out.push(part); // a relative path that starts above itself
+                }
+            }
+            _ => out.push(part),
+        }
+    }
+    out
+}
+
 /// Subdirectory names of `dir`; a missing directory has none.
 fn list_dirs(dir: &Path) -> Result<Vec<String>> {
     let entries = match std::fs::read_dir(dir) {
@@ -303,6 +340,27 @@ fn list_dirs(dir: &Path) -> Result<Vec<String>> {
 mod tests {
     use super::*;
     use crate::instance::config::Executable;
+
+    #[test]
+    fn a_data_path_above_the_game_path_is_resolved() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = AppHome::open(tmp.path().join(".moon_vfs")).unwrap();
+        let games = GameRegistry::default();
+        // Kingdom Hearts III in MO2: the game path is the executable's folder.
+        let root = tmp.path().join("KINGDOM HEARTS III");
+        let mut config = InstanceConfig::new("skyrimse", root.join("KINGDOM HEARTS III/Binaries/Win64"));
+        config.data_dir = Some("../../..".into());
+        let instance = Instance::create(&home, &games, "KH3", config).unwrap();
+        assert_eq!(instance.target_dir(), root);
+        assert!(!instance.target_dir().components().any(|c| c == std::path::Component::ParentDir));
+    }
+
+    #[test]
+    fn clean_keeps_what_it_cannot_resolve() {
+        assert_eq!(clean(Path::new("a/./b/../c")), Path::new("a/c"));
+        assert_eq!(clean(Path::new("../a")), Path::new("../a"));
+        assert_eq!(clean(Path::new("/a/../../b")), Path::new("/b"));
+    }
 
     #[test]
     fn the_instance_icon_comes_from_a_program_on_disk_the_game_first() {

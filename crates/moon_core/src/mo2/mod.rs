@@ -107,16 +107,32 @@ pub fn import_config(home: &AppHome, games: &GameRegistry, name: &str, config: I
 ///
 /// Called for every new instance, not only MO2 imports: a profiles directory picked by hand
 /// in the paths step is often an MO2 one, and its order, separators and checks must survive.
+///
+/// A missing profiles directory, and subdirectories without `modlist.txt`, hold no profile;
+/// any other read failure is an error naming the path, not a profile silently left out.
 pub(crate) fn import_profiles(instance: &Instance) -> Result<Vec<String>> {
     let dir = instance.profiles_dir();
     let mut names = Vec::new();
-    let Ok(entries) = std::fs::read_dir(&dir) else { return Ok(names) };
-    for entry in entries.filter_map(|e| e.ok()) {
+    let entries = match std::fs::read_dir(&dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(names),
+        Err(e) => return Err(e).at(&dir),
+    };
+    for entry in entries {
+        let entry = entry.at(&dir)?;
+        if !entry.path().is_dir() {
+            continue;
+        }
         let file = entry.path().join(MODLIST_FILE);
-        let (Ok(text), Some(name)) = (std::fs::read_to_string(&file), entry.file_name().to_str().map(str::to_owned))
-        else {
-            continue; // not a profile
+        let text = match std::fs::read_to_string(&file) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue, // not a profile
+            Err(e) => return Err(e).at(&file),
         };
+        let name = entry
+            .file_name()
+            .into_string()
+            .map_err(|n| Error::Invalid(format!("{}: profile name is not valid Unicode", dir.join(n).display())))?;
         instance.create_profile(&name, modlist_txt::parse(&text))?;
         // The plugin order of the profile, when the game has plugins.
         if let Ok(plugins) = std::fs::read_to_string(entry.path().join(PLUGINS_FILE)) {
@@ -282,5 +298,40 @@ mod tests {
             [("Low", false, ModKind::Regular), ("Group", false, ModKind::Separator), ("High", true, ModKind::Regular)]
         );
         assert_eq!(instance.profile_names().unwrap(), ["Main"]);
+    }
+
+    #[test]
+    fn mo2_profiles_chosen_after_creation_are_adopted() {
+        let (tmp, home, games) = setup();
+        let mut instance =
+            Instance::create(&home, &games, "I", InstanceConfig::new("skyrimse", tmp.path().join("sse"))).unwrap();
+        assert_eq!(instance.profile_names().unwrap(), ["Default"]);
+        let mo2 = tmp.path().join("mo2data");
+        for name in ["Survival", "Vanilla"] {
+            fs::create_dir_all(mo2.join("profiles").join(name)).unwrap();
+            fs::write(mo2.join("profiles").join(name).join(mo2::MODLIST_FILE), "+A\n").unwrap();
+        }
+        fs::write(mo2.join("profiles/notes.txt"), "not a profile").unwrap();
+        fs::create_dir_all(mo2.join("profiles/empty")).unwrap();
+
+        // The paths step: the base directory now points at the MO2 data.
+        instance.config.base_dir = Some(mo2);
+        let found = instance.adopt_mo2_profiles().unwrap();
+
+        assert_eq!(found.len(), 2);
+        assert_eq!(instance.config.selected_profile, "Survival");
+        assert_eq!(instance.profile_names().unwrap(), ["Default", "Survival", "Vanilla"]);
+    }
+
+    #[test]
+    fn an_unreadable_modlist_is_an_error_not_a_missing_profile() {
+        let (tmp, home, games) = setup();
+        let mut config = InstanceConfig::new("skyrimse", tmp.path().join("sse"));
+        config.base_dir = Some(tmp.path().join("mo2data"));
+        // A directory where modlist.txt should be: it exists but cannot be read as text.
+        fs::create_dir_all(tmp.path().join("mo2data/profiles/Main").join(mo2::MODLIST_FILE)).unwrap();
+
+        let err = Instance::create(&home, &games, "I", config).unwrap_err().to_string();
+        assert!(err.contains(mo2::MODLIST_FILE), "{err}");
     }
 }

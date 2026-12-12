@@ -74,7 +74,10 @@ impl App {
             Action::ImportMo2Profiles => {
                 let Some(session) = &self.session else { return };
                 match session.instance.import_mo2_profiles() {
-                    Ok(names) if names.is_empty() => self.info(t(k::status::NO_MO2_PROFILE).to_owned()),
+                    Ok(names) if names.is_empty() => {
+                        let dir = session.instance.profiles_dir().display().to_string();
+                        self.info(tf(k::status::NO_MO2_PROFILE, &[("dir", &dir)]));
+                    }
                     Ok(names) => {
                         let name = session.instance.name().to_owned();
                         self.info(tf(k::status::IMPORTED_PROFILES, &[("names", &names.join(", "))]));
@@ -369,13 +372,30 @@ impl App {
         let mut same_paths = session.instance.config.clone();
         same_paths.executables.clone_from(&config.executables);
         let reopen = same_paths != config;
+        let old_profiles = session.instance.profiles_dir();
         session.instance.config = config;
+        // A profiles folder chosen after creation (the first-run paths step) is often an MO2
+        // one: its profiles are imported as at creation, not left unseen behind `Default`.
+        let mut imported = None;
+        if session.instance.profiles_dir() != old_profiles {
+            match session.instance.adopt_mo2_profiles() {
+                Ok(names) => imported = Some(names),
+                Err(e) => {
+                    // The error names the file that failed.
+                    self.error(e.to_string());
+                    return;
+                }
+            }
+        }
         if let Err(e) = session.instance.save() {
             self.error(e.to_string());
             return;
         }
-        self.exe_icons.clear();
         let name = session.instance.name().to_owned();
+        if let Some(names) = imported.filter(|n| !n.is_empty()) {
+            self.info(tf(k::status::IMPORTED_PROFILES, &[("names", &names.join(", "))]));
+        }
+        self.exe_icons.clear();
         if reopen {
             self.open_instance(&name);
         } else {
@@ -392,7 +412,18 @@ impl App {
 
     pub(super) fn open_instance(&mut self, name: &str) {
         match Instance::open(&self.home, &self.games, name) {
-            Ok(instance) => {
+            Ok(mut instance) => {
+                // A game guessed with no data folder from an Unreal executable's folder: no
+                // mod would apply; repaired before the scan (see `repair_data_dir`).
+                match self.games.repair_data_dir(&self.home, &instance.game.id, &instance.config.game_dir) {
+                    Ok(Some(def)) => {
+                        instance.game = def;
+                        let to = instance.target_dir();
+                        self.info(format!("{}: mods now go to {}", instance.game.name, to.display()));
+                    }
+                    Ok(None) => {}
+                    Err(e) => self.error(e.to_string()),
+                }
                 let profile = instance.config.selected_profile.clone();
                 self.scanning(name);
                 self.jobs.open(instance, profile);

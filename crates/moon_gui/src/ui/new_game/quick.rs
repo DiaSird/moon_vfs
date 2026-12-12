@@ -36,7 +36,7 @@ impl App {
         let id = match self.games.by_mo2_name(&game_name) {
             Some(def) => def.id.clone(),
             None => {
-                let def = GameDef::guess(&game_name, None, &config.game_dir);
+                let def = GameDef::for_mo2(&game_name, &config.game_dir);
                 let id = def.id.clone();
                 self.games.save_user_game(&self.home, def).map_err(|e| e.to_string())?;
                 id

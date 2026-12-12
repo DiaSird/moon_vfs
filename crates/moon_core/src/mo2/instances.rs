@@ -48,9 +48,7 @@ pub fn global_instances() -> Vec<FoundInstance> {
 pub fn known_instances() -> Vec<FoundInstance> {
     let Some(global) = global_dir() else { return Vec::new() };
     let mut found = instances_in(&global);
-    let installs =
-        std::fs::read_to_string(global.join("nxmhandler.ini")).map(|t| installations(&t)).unwrap_or_default();
-    for dir in installs {
+    for dir in installation_dirs() {
         let same = |f: &FoundInstance| normalize(&f.base) == normalize(&dir) || normalize(&f.dir) == normalize(&dir);
         if !found.iter().any(same)
             && let Some(portable) = read(&dir)
@@ -59,6 +57,13 @@ pub fn known_instances() -> Vec<FoundInstance> {
         }
     }
     found
+}
+
+/// The MO2 installations on this machine: the folders of the executables `nxmhandler.ini`
+/// lists. Empty when MO2 never handled an `nxm://` link.
+pub fn installation_dirs() -> Vec<PathBuf> {
+    let Some(global) = global_dir() else { return Vec::new() };
+    std::fs::read_to_string(global.join("nxmhandler.ini")).map(|t| installations(&t)).unwrap_or_default()
 }
 
 /// The folders of the MO2 executables `nxmhandler.ini` lists (`[handlers]`, `N\executable`).
