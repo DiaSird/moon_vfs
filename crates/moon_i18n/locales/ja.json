@@ -539,9 +539,12 @@
     "rename_profile": "プロファイル名を変更",
     "select_a_profile": "プロファイルを選択",
     "sync_order": "modの順番を共有",
-    "sync_order_hint": "これがオンのプロファイル同士でmodの順番を共有。どれかで動かすと他も同じ順番になる。チェック状態は各自のまま。",
+    "sync_order_hint": "このプロファイルは開いているプロファイルのmodの順番に揃う (オンにした時と、開いている方で動かすたび)。チェック状態はこのプロファイルのまま。",
     "the_game_reads_the_inis_in_the_profile_folder_in": "ゲームはドキュメントの代わりにプロファイルフォルダの INI を読む (usvfs)",
-    "the_game_saves_into_profile_saves_usvfs": "ゲームは <profile>/saves にセーブ (usvfs)"
+    "the_game_saves_into_profile_saves_usvfs": "ゲームは <profile>/saves にセーブ (usvfs)",
+    "use_its_order": "この順番を使う",
+    "use_its_order_hint": "開いているプロファイルを {name} のmodの順番にする (チェック状態はそのまま)",
+    "use_its_order_open": "開いているプロファイル。別のプロファイルを選ぶ"
   },
   "fomod": {
     "all_included": "すべて含む",

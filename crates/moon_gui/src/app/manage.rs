@@ -103,15 +103,28 @@ impl App {
         }
         let result = match request {
             Manage::OpenPath(_) | Manage::Reveal(_) | Manage::ImportStore(_) => Ok(String::new()),
-            Manage::SetProfileSettings(name, settings) => match &self.session {
-                // Sync switched on: the open profile's order goes to the synced ones now (when
-                // the open one syncs), not at the next move.
-                Some(s) => s
-                    .instance
-                    .apply_profile_settings(&name, &settings)
-                    .and_then(|()| if settings.sync_order { s.sync_order(true) } else { Ok(()) })
-                    .map(|()| String::new())
-                    .map_err(|e| e.to_string()),
+            Manage::SetProfileSettings(name, edited) => match &self.session {
+                Some(s) => (|| {
+                    let instance = &s.instance;
+                    // Only the dialog's switches: the dialog's copy of the rest (folded
+                    // separators...) may be older than the store.
+                    let before = instance.profile_settings(&name)?;
+                    let settings = moon_core::instance::ProfileSettings {
+                        local_inis: edited.local_inis,
+                        local_saves: edited.local_saves,
+                        archive_invalidation: edited.archive_invalidation,
+                        sync_order: edited.sync_order,
+                        ..before.clone()
+                    };
+                    instance.apply_profile_settings(&name, &settings)?;
+                    // Sync switched on: the profile follows the open one from now, not from the
+                    // next move.
+                    if settings.sync_order && !before.sync_order {
+                        s.give_order_to(&name)?;
+                    }
+                    Ok(String::new())
+                })()
+                .map_err(|e: moon_core::error::Error| e.to_string()),
                 None => Ok(String::new()),
             },
             Manage::OrderLike(name) => self.with_session(|s| {

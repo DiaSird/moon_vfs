@@ -21,8 +21,8 @@ pub struct ProfileSettings {
     pub locked_plugins: Vec<(String, u32)>,
     /// Archive order (MO2's `archives.txt`).
     pub archives: Vec<String>,
-    /// The mod order is shared with the other profiles that have this on; each keeps its
-    /// own checks.
+    /// The mod order follows the open profile, whichever that is; the checks stay this
+    /// profile's own.
     pub sync_order: bool,
 }
 
@@ -81,5 +81,20 @@ impl Instance {
     /// Fails on a store error.
     pub fn save_profile_settings(&self, profile: &str, settings: &ProfileSettings) -> Result<()> {
         Ok(self.store().put(&ns(self.name()), profile, settings)?)
+    }
+
+    /// Give profile `to` the settings of `from` (a copied or renamed profile): the row is
+    /// keyed by name, so without this a renamed profile would lose its options, sync included.
+    pub(crate) fn copy_profile_settings(&self, from: &str, to: &str) -> Result<()> {
+        match self.store().get::<ProfileSettings>(&ns(self.name()), from)? {
+            Some(settings) => self.save_profile_settings(to, &settings),
+            None => self.remove_profile_settings(to),
+        }
+    }
+
+    /// Forget a profile's settings, so a new profile of the same name starts from defaults.
+    pub(crate) fn remove_profile_settings(&self, profile: &str) -> Result<()> {
+        self.store().remove(&ns(self.name()), profile)?;
+        Ok(())
     }
 }

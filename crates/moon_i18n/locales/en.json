@@ -540,9 +540,12 @@
     "rename_profile": "Rename profile",
     "select_a_profile": "Select a profile",
     "sync_order": "Share the mod order",
-    "sync_order_hint": "Profiles with this on keep one mod order: a move in one moves the others too. Each keeps its own checks.",
+    "sync_order_hint": "This profile takes the mod order of the open profile, now and after every move there. Its checks stay its own.",
     "the_game_reads_the_inis_in_the_profile_folder_in": "The game reads the INIs in the profile folder instead of Documents (usvfs)",
-    "the_game_saves_into_profile_saves_usvfs": "The game saves into <profile>/saves (usvfs)"
+    "the_game_saves_into_profile_saves_usvfs": "The game saves into <profile>/saves (usvfs)",
+    "use_its_order": "Use its order",
+    "use_its_order_hint": "Give the open profile the mod order of {name}; the checks stay as they are.",
+    "use_its_order_open": "This is the open profile: select another one."
   },
   "fomod": {
     "all_included": "all included",

@@ -104,7 +104,8 @@ impl App {
                 Dialog::Confirm { message, .. } => confirm(ui, message),
                 Dialog::Profiles { selected, options } => {
                     let session = self.session.as_ref();
-                    let (out, changed) = super::profiles_dialog::ui(ui, &self.profiles, selected, options, session);
+                    let (out, changed) =
+                        super::profiles_dialog::ui(ui, &self.profiles, selected, options, session, &mut self.actions);
                     if let Some((name, settings)) = changed {
                         self.actions.push(Action::Manage(Manage::SetProfileSettings(name, Box::new(settings))));
                     }

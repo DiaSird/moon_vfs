@@ -259,7 +259,10 @@ impl Instance {
         self.ensure_free(to)?;
         let mods = Profile::read(&self.store, &self.profiles_ns, from)?
             .ok_or_else(|| Error::UnknownProfile(from.to_owned()))?;
-        self.create_profile(to, mods)
+        let profile = self.create_profile(to, mods)?;
+        // MO2 copies the profile folder, `settings.ini` included.
+        self.copy_profile_settings(from, to)?;
+        Ok(profile)
     }
 
     /// Rename a profile (keeps `selected_profile` pointing at it).
@@ -269,6 +272,7 @@ impl Instance {
     pub fn rename_profile(&mut self, from: &str, to: &str) -> Result<()> {
         self.copy_profile(from, to)?;
         self.store.remove(&self.profiles_ns, from)?;
+        self.remove_profile_settings(from)?;
         if self.config.selected_profile == from {
             to.trim().clone_into(&mut self.config.selected_profile);
             self.save()?;
@@ -285,6 +289,7 @@ impl Instance {
             return Err(Error::Invalid("the last profile cannot be deleted".into()));
         }
         self.store.remove(&self.profiles_ns, name)?;
+        self.remove_profile_settings(name)?;
         Ok(())
     }
 

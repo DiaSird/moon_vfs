@@ -10,7 +10,7 @@ use moon_i18n::{k, t, tf};
 const WIDE: egui::Vec2 = egui::vec2(110.0, 0.0);
 
 use super::dialogs::{Dialog, Outcome, Then};
-use crate::app::Manage;
+use crate::app::{Action, Manage};
 
 /// The profile list with its actions, and the options of the selected profile (MO2's
 /// profile dialog). Returns the outcome and options the user changed.
@@ -20,6 +20,7 @@ pub(super) fn ui(
     selected: &mut Option<String>,
     options: &mut Option<(String, ProfileSettings)>,
     session: Option<&Session>,
+    actions: &mut Vec<Action>,
 ) -> (Outcome, Option<(String, ProfileSettings)>) {
     let mut changed = None;
     // Opened without a choice: the open profile, as MO2 does.
@@ -68,6 +69,15 @@ pub(super) fn ui(
                 });
             }
             let Some(session) = session else { return };
+            // Only the order of the selected profile, into the open one; checks stay.
+            let other = name != session.profile.name;
+            let response = ui
+                .add_enabled(other, Button::new(t(k::profiles::USE_ITS_ORDER)).min_size(WIDE))
+                .on_hover_text(tf(k::profiles::USE_ITS_ORDER_HINT, &[("name", &name)]))
+                .on_disabled_hover_text(t(k::profiles::USE_ITS_ORDER_OPEN));
+            if response.clicked() {
+                actions.push(Action::Manage(Manage::OrderLike(name.clone())));
+            }
             if options.as_ref().is_none_or(|(n, _)| *n != name) {
                 *options = Some((name.clone(), session.instance.profile_settings(&name).unwrap_or_default()));
             }

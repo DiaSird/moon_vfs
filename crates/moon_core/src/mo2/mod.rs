@@ -26,7 +26,7 @@ use self::ini::Ini;
 use crate::{
     AppHome, GameRegistry, Instance, InstanceConfig,
     error::{Error, IoAt as _, Result},
-    instance::Executable,
+    instance::{Executable, ProfileSettings},
 };
 
 /// MO2's instance file.
@@ -141,7 +141,12 @@ pub(crate) fn import_profiles(instance: &Instance) -> Result<Vec<String>> {
             instance.store().put(&format!("{}/{}", crate::home::ns::PLUGINS, instance.name()), &name, &stored)?;
         }
         // Settings, locked plugins, archive order and MO2's backups of the lists.
-        instance.save_profile_settings(&name, &profile_files::settings(&entry.path()))?;
+        // Sharing the order is not an MO2 option: a re-import keeps it.
+        let settings = ProfileSettings {
+            sync_order: instance.profile_settings(&name)?.sync_order,
+            ..profile_files::settings(&entry.path())
+        };
+        instance.save_profile_settings(&name, &settings)?;
         profile_files::import_backups(instance, &name, &entry.path())?;
         names.push(name);
     }
