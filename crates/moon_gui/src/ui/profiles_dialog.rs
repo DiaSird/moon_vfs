@@ -96,14 +96,62 @@ pub(super) fn ui(
             edited |= ui
                 .add(Switch::new(&mut settings.archive_invalidation, t(k::profiles::AUTOMATIC_ARCHIVE_INVALIDATION)))
                 .changed();
-            edited |= ui
-                .add(Switch::new(&mut settings.sync_order, t(k::profiles::SYNC_ORDER)))
-                .on_hover_text(t(k::profiles::SYNC_ORDER_HINT))
-                .changed();
+            let (follow_edited, all) = follow_order(ui, &name, names, &session.profile.name, settings);
+            edited |= follow_edited;
             if edited {
                 changed = Some((name.clone(), settings.clone()));
+            }
+            if let Some(from) = all {
+                actions.push(Action::Manage(Manage::AllFollow(from)));
+                // Every profile's settings change: read them again.
+                *options = None;
             }
         });
     });
     (outcome, changed)
+}
+
+/// Whom profile `name` takes its mod order from, and whether it does: the switch, the
+/// source, and "all profiles" (every other profile follows that source). Returns whether
+/// the settings changed, and the source when "all profiles" was pressed.
+fn follow_order(
+    ui: &mut Ui,
+    name: &str,
+    names: &[String],
+    open: &str,
+    settings: &mut ProfileSettings,
+) -> (bool, Option<String>) {
+    let mut edited = ui
+        .add(Switch::new(&mut settings.sync_order, t(k::profiles::SYNC_ORDER)))
+        .on_hover_text(t(k::profiles::SYNC_ORDER_HINT))
+        .changed();
+    // Switched on without a source yet: the open profile, else the first other one.
+    if settings.sync_order && settings.order_from.is_none() {
+        let first = names.iter().find(|n| *n != name).map(String::as_str);
+        settings.order_from = if open == name { first } else { Some(open) }.map(str::to_owned);
+        edited = true;
+    }
+    let mut all = None;
+    ui.add_enabled_ui(settings.sync_order, |ui| {
+        ui.horizontal(|ui| {
+            ui.label(t(k::profiles::ORDER_FROM));
+            let shown = settings.order_from.as_deref().unwrap_or("—");
+            egui::ComboBox::from_id_salt("order_from").selected_text(shown).width(150.0).show_ui(ui, |ui| {
+                for other in names.iter().filter(|n| *n != name) {
+                    let on = settings.order_from.as_deref() == Some(other.as_str());
+                    if ui.selectable_label(on, other).clicked() && !on {
+                        settings.order_from = Some(other.clone());
+                        edited = true;
+                    }
+                }
+            });
+        });
+        if let Some(from) = settings.order_from.as_deref() {
+            let hint = tf(k::profiles::ALL_FOLLOW_HINT, &[("name", from)]);
+            if ui.add(Button::new(t(k::profiles::ALL_FOLLOW)).min_size(WIDE)).on_hover_text(hint).clicked() {
+                all = Some(from.to_owned());
+            }
+        }
+    });
+    (edited, all)
 }

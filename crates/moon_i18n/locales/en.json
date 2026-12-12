@@ -450,6 +450,7 @@
     "stop": "Stop"
   },
   "status": {
+    "all_follow": "Every profile now follows the order of {name}",
     "already_ordered_like": "Already in the order of {name}",
     "already_sorted": "Already sorted: LOOT keeps the current order",
     "backup_before_sorting": "Backup before sorting: {error}",
@@ -523,6 +524,8 @@
     "version": "Version"
   },
   "profiles": {
+    "all_follow": "All profiles",
+    "all_follow_hint": "Every other profile follows the mod order of {name} from now on.",
     "automatic_archive_invalidation": "Automatic archive invalidation",
     "copy": "Copy…",
     "copy_name": "{name} copy",
@@ -533,14 +536,15 @@
     "delete_profile_q": "Delete profile `{name}`? Its mod order is lost (mods are kept).",
     "new_profile": "New profile",
     "open_profile_not_deletable": "The open profile cannot be deleted; switch to another first.",
+    "order_from": "Follow",
     "profile_specific_game_ini_files": "Profile-specific game INI files",
     "profile_specific_save_games": "Profile-specific save games",
     "profiles": "PROFILES",
     "rename": "Rename…",
     "rename_profile": "Rename profile",
     "select_a_profile": "Select a profile",
-    "sync_order": "Share the mod order",
-    "sync_order_hint": "This profile takes the mod order of the open profile, now and after every move there. Its checks stay its own.",
+    "sync_order": "Follow another profile's mod order",
+    "sync_order_hint": "This profile takes the mod order of the profile chosen below, now and after every move there (and hands it on to its own followers). Its checks stay its own.",
     "the_game_reads_the_inis_in_the_profile_folder_in": "The game reads the INIs in the profile folder instead of Documents (usvfs)",
     "the_game_saves_into_profile_saves_usvfs": "The game saves into <profile>/saves (usvfs)",
     "use_its_order": "Use its order",

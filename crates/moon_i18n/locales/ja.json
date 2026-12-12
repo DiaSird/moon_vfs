@@ -449,6 +449,7 @@
     "stop": "停止"
   },
   "status": {
+    "all_follow": "全プロファイルが {name} の順番に従うようにしました",
     "already_ordered_like": "既に {name} と同じ順番です",
     "already_sorted": "ソート済み: LOOT は今の順序を維持",
     "backup_before_sorting": "ソート前のバックアップ: {error}",
@@ -522,6 +523,8 @@
     "version": "バージョン"
   },
   "profiles": {
+    "all_follow": "全プロファイルに適用",
+    "all_follow_hint": "他の全プロファイルが今後 {name} のmodの順番に従う",
     "automatic_archive_invalidation": "自動アーカイブ無効化",
     "copy": "コピー…",
     "copy_name": "{name} のコピー",
@@ -532,14 +535,15 @@
     "delete_profile_q": "プロファイル `{name}` を削除する？ Mod の順序は失われる (Mod 自体は残る)。",
     "new_profile": "新しいプロファイル",
     "open_profile_not_deletable": "開いているプロファイルは削除できない。先に切り替える。",
+    "order_from": "従う先",
     "profile_specific_game_ini_files": "プロファイル固有のゲーム INI ファイル",
     "profile_specific_save_games": "プロファイル固有のセーブデータ",
     "profiles": "プロファイル",
     "rename": "名前を変更…",
     "rename_profile": "プロファイル名を変更",
     "select_a_profile": "プロファイルを選択",
-    "sync_order": "modの順番を共有",
-    "sync_order_hint": "このプロファイルは開いているプロファイルのmodの順番に揃う (オンにした時と、開いている方で動かすたび)。チェック状態はこのプロファイルのまま。",
+    "sync_order": "他のプロファイルのmodの順番に従う",
+    "sync_order_hint": "下で選んだプロファイルのmodの順番に揃う (オンにした時と、そちらで動かすたび。このプロファイルに従う他のプロファイルにも伝わる)。チェック状態はこのプロファイルのまま。",
     "the_game_reads_the_inis_in_the_profile_folder_in": "ゲームはドキュメントの代わりにプロファイルフォルダの INI を読む (usvfs)",
     "the_game_saves_into_profile_saves_usvfs": "ゲームは <profile>/saves にセーブ (usvfs)",
     "use_its_order": "この順番を使う",

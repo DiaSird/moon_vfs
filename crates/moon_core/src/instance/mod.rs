@@ -273,6 +273,7 @@ impl Instance {
         self.copy_profile(from, to)?;
         self.store.remove(&self.profiles_ns, from)?;
         self.remove_profile_settings(from)?;
+        self.retarget_order_from(from, Some(to.trim()))?;
         if self.config.selected_profile == from {
             to.trim().clone_into(&mut self.config.selected_profile);
             self.save()?;
@@ -290,6 +291,7 @@ impl Instance {
         }
         self.store.remove(&self.profiles_ns, name)?;
         self.remove_profile_settings(name)?;
+        self.retarget_order_from(name, None)?;
         Ok(())
     }
 

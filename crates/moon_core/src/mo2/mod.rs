@@ -141,9 +141,11 @@ pub(crate) fn import_profiles(instance: &Instance) -> Result<Vec<String>> {
             instance.store().put(&format!("{}/{}", crate::home::ns::PLUGINS, instance.name()), &name, &stored)?;
         }
         // Settings, locked plugins, archive order and MO2's backups of the lists.
-        // Sharing the order is not an MO2 option: a re-import keeps it.
+        // Following another profile's order is not an MO2 option: a re-import keeps it.
+        let before = instance.profile_settings(&name)?;
         let settings = ProfileSettings {
-            sync_order: instance.profile_settings(&name)?.sync_order,
+            sync_order: before.sync_order,
+            order_from: before.order_from,
             ..profile_files::settings(&entry.path())
         };
         instance.save_profile_settings(&name, &settings)?;

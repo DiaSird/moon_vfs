@@ -45,6 +45,7 @@ pub(crate) fn settings(dir: &Path) -> ProfileSettings {
         archives: lines(read("archives.txt")),
         // Not an MO2 option.
         sync_order: false,
+        order_from: None,
     }
 }
 

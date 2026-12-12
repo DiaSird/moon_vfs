@@ -37,6 +37,8 @@ pub(crate) enum Manage {
     RemoveProfile(String),
     /// Reorder the open profile like another one, keeping the checks.
     OrderLike(String),
+    /// Every other profile follows this one's mod order.
+    AllFollow(String),
     /// MO2's "Send to": move mods to a place in the list.
     SendTo(Vec<ModId>, SendTo),
     /// Sort mods by name among themselves (`true`: descending), in the places they hold.
@@ -103,30 +105,30 @@ impl App {
         }
         let result = match request {
             Manage::OpenPath(_) | Manage::Reveal(_) | Manage::ImportStore(_) => Ok(String::new()),
-            Manage::SetProfileSettings(name, edited) => match &self.session {
-                Some(s) => (|| {
-                    let instance = &s.instance;
-                    // Only the dialog's switches: the dialog's copy of the rest (folded
-                    // separators...) may be older than the store.
-                    let before = instance.profile_settings(&name)?;
-                    let settings = moon_core::instance::ProfileSettings {
-                        local_inis: edited.local_inis,
-                        local_saves: edited.local_saves,
-                        archive_invalidation: edited.archive_invalidation,
-                        sync_order: edited.sync_order,
-                        ..before.clone()
-                    };
-                    instance.apply_profile_settings(&name, &settings)?;
-                    // Sync switched on: the profile follows the open one from now, not from the
-                    // next move.
-                    if settings.sync_order && !before.sync_order {
-                        s.give_order_to(&name)?;
-                    }
-                    Ok(String::new())
-                })()
-                .map_err(|e: moon_core::error::Error| e.to_string()),
-                None => Ok(String::new()),
-            },
+            Manage::SetProfileSettings(name, edited) => self.with_session(|s| {
+                // Only the dialog's controls: the dialog's copy of the rest (folded
+                // separators...) may be older than the store.
+                let before = s.instance.profile_settings(&name)?;
+                let settings = moon_core::instance::ProfileSettings {
+                    local_inis: edited.local_inis,
+                    local_saves: edited.local_saves,
+                    archive_invalidation: edited.archive_invalidation,
+                    sync_order: edited.sync_order,
+                    order_from: edited.order_from.clone(),
+                    ..before.clone()
+                };
+                s.instance.apply_profile_settings(&name, &settings)?;
+                // Started following, or another source: the order comes now, not at the next
+                // move in the source.
+                if settings.follows().is_some() && settings.follows() != before.follows() {
+                    s.follow_now(&name)?;
+                }
+                Ok(String::new())
+            }),
+            Manage::AllFollow(from) => self.with_session(|s| {
+                s.all_follow(&from)?;
+                Ok(tf(k::status::ALL_FOLLOW, &[("name", &from)]))
+            }),
             Manage::OrderLike(name) => self.with_session(|s| {
                 let moved = s.order_like_profile(&name)?;
                 let key = if moved { k::status::ORDERED_LIKE } else { k::status::ALREADY_ORDERED_LIKE };
