@@ -19,6 +19,7 @@ pub mod instance;
 pub mod mo2;
 pub mod mod_list;
 pub mod mod_meta;
+pub mod parless;
 pub mod plugins;
 pub mod session;
 pub mod version;

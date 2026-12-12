@@ -451,10 +451,31 @@ impl App {
 
     fn run(&mut self, index: usize) {
         let Some(session) = &self.session else { return };
-        let Some(exe) = session.instance.config.executables.get(index) else { return };
         // usvfs fails on a missing target with a bare "path not found" naming the first mod:
         // name the folder that is actually missing.
         let target = session.instance.target_dir();
+        if let Some(problem) = session.parless_problem() {
+            self.error(problem);
+            return;
+        }
+        // A Parless game's overlay folder is a folder of its own below the mods folder: made
+        // (empty) so usvfs has a folder to show the mods in.
+        if session.instance.game.parless
+            && let Err(e) = std::fs::create_dir_all(&target)
+        {
+            self.error(format!("{}: {e}", target.display()));
+            return;
+        }
+        let unpacked = session.parless_unpacked();
+        if !unpacked.is_empty() {
+            // Not fatal: the rest of the mods apply.
+            self.error(format!(
+                "Not applied: these folders need PAR repacking, not supported yet: {}",
+                unpacked.join(", ")
+            ));
+        }
+        let Some(session) = &self.session else { return };
+        let Some(exe) = session.instance.config.executables.get(index) else { return };
         if !target.is_dir() {
             let name = session.instance.name().to_owned();
             self.error(format!(

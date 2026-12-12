@@ -146,6 +146,9 @@ impl Session {
     /// `loadorder.txt`) in `%LOCALAPPDATA%/<game>`, or Morrowind's `Morrowind.ini`. Written
     /// before a launch.
     pub fn load_order_files(&self) -> Vec<(PathBuf, Vec<u8>)> {
+        if let Some(dir) = self.instance.parless_dir() {
+            return self.parless_files(&dir);
+        }
         let Some(rules) = &self.instance.game.plugins else { return Vec::new() };
         let plugins = self.plugin_state.list.plugins();
         match rules.list {
