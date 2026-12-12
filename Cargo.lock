@@ -452,7 +452,7 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "bethesda_save"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "lz4_flex",
 ]
@@ -1253,7 +1253,7 @@ dependencies = [
 
 [[package]]
 name = "egui_glass"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "eframe",
  "egui",
@@ -1467,7 +1467,7 @@ dependencies = [
 
 [[package]]
 name = "exe_icon"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "windows-sys 0.101.0",
 ]
@@ -2611,7 +2611,7 @@ dependencies = [
 
 [[package]]
 name = "moon_archive"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "rayon",
  "sevenz-rust2",
@@ -2623,7 +2623,7 @@ dependencies = [
 
 [[package]]
 name = "moon_core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "dirs 7.0.0",
  "moon_archive",
@@ -2645,7 +2645,7 @@ dependencies = [
 
 [[package]]
 name = "moon_deploy"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "libloading 0.9.1",
  "moon_overlay",
@@ -2659,7 +2659,7 @@ dependencies = [
 
 [[package]]
 name = "moon_fomod"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "roxmltree",
  "tempfile",
@@ -2668,7 +2668,7 @@ dependencies = [
 
 [[package]]
 name = "moon_game_db"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "serde",
  "toml",
@@ -2676,7 +2676,7 @@ dependencies = [
 
 [[package]]
 name = "moon_grid"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "moon_core",
  "rustc-hash 2.1.4",
@@ -2685,7 +2685,7 @@ dependencies = [
 
 [[package]]
 name = "moon_gui"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "bethesda_save",
  "crossbeam-channel",
@@ -2722,7 +2722,7 @@ dependencies = [
 
 [[package]]
 name = "moon_i18n"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "rustc-hash 2.1.4",
  "serde_json",
@@ -2732,7 +2732,7 @@ dependencies = [
 
 [[package]]
 name = "moon_loot"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "dirs 7.0.0",
  "libloot",
@@ -2741,7 +2741,7 @@ dependencies = [
 
 [[package]]
 name = "moon_lua"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "crossbeam-channel",
  "mlua",
@@ -2752,7 +2752,7 @@ dependencies = [
 
 [[package]]
 name = "moon_nexus"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "keyring",
  "keyring-core",
@@ -2767,7 +2767,7 @@ dependencies = [
 
 [[package]]
 name = "moon_overlay"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "rayon",
  "rustc-hash 2.1.4",
@@ -2777,7 +2777,7 @@ dependencies = [
 
 [[package]]
 name = "moon_steam"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "tempfile",
  "windows-sys 0.101.0",
@@ -2785,7 +2785,7 @@ dependencies = [
 
 [[package]]
 name = "moon_store"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "parking_lot 0.13.0",
  "rmp-serde",
@@ -5965,7 +5965,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "moon_lua",
  "sha2",
