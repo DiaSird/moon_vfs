@@ -65,6 +65,12 @@ impl Steam {
         self.libraries.iter().find_map(|lib| read_manifest(lib, app_id))
     }
 
+    /// The installed app whose folder is `steamapps/common/<install_dir>` in any library
+    /// (case ignored): a game moved to another library keeps its folder name.
+    pub fn find_install_dir(&self, install_dir: &str) -> Option<AppInstall> {
+        self.libraries.iter().find_map(|lib| app_in(&lib.join("steamapps"), install_dir))
+    }
+
     /// Every installed app of every library, sorted by name.
     ///
     /// Not limited to known games: this is what the "add a game" dialog lists, so a game the

@@ -413,6 +413,16 @@ impl App {
     pub(super) fn open_instance(&mut self, name: &str) {
         match Instance::open(&self.home, &self.games, name) {
             Ok(mut instance) => {
+                // A Steam game moved to another library: follow it, or nothing can be mounted.
+                if !instance.config.game_dir.is_dir()
+                    && let Some(steam) = moon_steam::Steam::locate()
+                    && let Some((old, new)) = instance.relocate_steam_game(&steam)
+                {
+                    match instance.save() {
+                        Ok(()) => self.info(format!("{name}: game moved {} → {}", old.display(), new.display())),
+                        Err(e) => self.error(e.to_string()),
+                    }
+                }
                 // A game guessed with no data folder from an Unreal executable's folder: no
                 // mod would apply; repaired before the scan (see `repair_data_dir`).
                 match self.games.repair_data_dir(&self.home, &instance.game.id, &instance.config.game_dir) {
@@ -442,6 +452,17 @@ impl App {
     fn run(&mut self, index: usize) {
         let Some(session) = &self.session else { return };
         let Some(exe) = session.instance.config.executables.get(index) else { return };
+        // usvfs fails on a missing target with a bare "path not found" naming the first mod:
+        // name the folder that is actually missing.
+        let target = session.instance.target_dir();
+        if !target.is_dir() {
+            let name = session.instance.name().to_owned();
+            self.error(format!(
+                "{name}: the game folder {} does not exist; set the game folder in the instance settings",
+                target.display()
+            ));
+            return;
+        }
         let program = session.instance.expand(&exe.binary);
         let cwd = (!exe.working_dir.is_empty()).then(|| session.instance.expand(&exe.working_dir));
         // Without it, a Steam game started outside Steam asks Steam to start it again: that

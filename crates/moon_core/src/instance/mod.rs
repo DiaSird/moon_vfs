@@ -10,6 +10,7 @@ mod game_paths;
 mod profile;
 mod profile_settings;
 mod registry;
+mod relocate;
 
 use std::path::{Path, PathBuf};
 
