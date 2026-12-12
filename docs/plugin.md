@@ -73,7 +73,7 @@ A plugin that fails to load (syntax error, wrong table) is listed in Settings �
 with its error and stays off; the rest of moon_vfs is not affected.
 
 Working examples are in `examples/plugins/` (a tool with settings, dialogs, launch
-arguments, a pak installer): copy a folder into `<home>/plugins/`, then turn it on in Settings › Plugins.
+arguments, a pak installer, games added through `game_db`): copy a folder into `<home>/plugins/`, then turn it on in Settings › Plugins.
 
 ## Kinds
 
@@ -187,12 +187,31 @@ diagnose = {
 
 Shown with the existing problems indicator. Checks run after refresh, on a job thread.
 
-### Game definition (phase 2)
+### Game definition
 
-A table with the same fields as a TOML game definition (`id`, `name`, `steam_ids`,
-`data_dir`, `executables`, ...), plus optional functions where data is not enough:
-`detect(dir)`, `save_dir(ctx)`, `data_checker(tree)`. Most games need only the table, and
-MO2 basic_games plugins keep being read as they are now.
+Done (as data): `game_db` in the plugin table lists games with the fields of a TOML game
+definition (`moon.GameDef` in the types, so LuaLS completes them):
+
+```lua
+game_db = {
+  {
+    id = "mygame",
+    name = "My Game",
+    steam_ids = { 123456 },
+    data_dir = "MyGame/Content/Paks/~mods",
+    executables = { { title = "My Game", binary = "MyGame.exe" } },
+    saves_dir = "%LOCALAPPDATA%/MyGame/Saved/SaveGames/*",
+  },
+},
+```
+
+Read while the plugin is on, again whenever the plugins reload. A plugin's game replaces a
+built-in one with the same id; the user's own `<home>/games.toml` and the games edited in
+the GUI replace a plugin's. An entry that does not fit is reported and skipped. At startup
+an instance whose game is unknown waits for the plugins to load before failing.
+
+Phase 2: optional functions where data is not enough: `detect(dir)`, `save_dir(ctx)`,
+`data_checker(tree)`.
 
 ### File mapper (phase 2)
 

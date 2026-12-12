@@ -222,6 +222,19 @@ mod tests {
     }
 
     #[test]
+    fn plugin_games_come_between_the_built_in_and_the_users() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = AppHome::open(dir.path().join("home")).unwrap();
+        std::fs::write(home.games_file(), "[[game]]\nid = \"shared\"\nname = \"User\"\n").unwrap();
+        let plugin = |id: &str, name: &str| GameDef { id: id.into(), name: name.into(), ..GameDef::default() };
+        let games = vec![plugin("p", "Plugin"), plugin("shared", "Plugin"), plugin("skyrimse", "Plugin")];
+        let registry = GameRegistry::load_with(&home, games).unwrap();
+        assert_eq!(registry.get("p").unwrap().nexus_domain, "p");
+        assert_eq!(registry.get("shared").unwrap().name, "User");
+        assert_eq!(registry.get("skyrimse").unwrap().name, "Plugin");
+    }
+
+    #[test]
     fn fills_a_missing_steam_id_once_from_the_library() {
         let dir = tempfile::tempdir().unwrap();
         let apps = dir.path().join("lib/steamapps");

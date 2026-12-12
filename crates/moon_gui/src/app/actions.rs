@@ -459,6 +459,7 @@ impl App {
                 self.scanning(name);
                 self.jobs.open(instance, profile);
             }
+            Err(e) if self.wait_for_plugin_games(name, &e) => {}
             Err(e) => {
                 self.settings.last_instance = None;
                 self.error(e.to_string());

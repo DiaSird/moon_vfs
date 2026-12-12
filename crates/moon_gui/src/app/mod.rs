@@ -15,6 +15,7 @@ mod loot;
 pub(crate) mod lua;
 mod manage;
 mod mod_tools;
+mod plugin_games;
 pub(crate) mod nexus;
 pub(crate) mod nexus_info;
 pub(crate) mod nxm_ipc;

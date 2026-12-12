@@ -6,8 +6,11 @@
 //! 1. `moon_game_db`: generated from MO2's basic games plugins (see `mo2::game_plugins` and
 //!    `examples/mo2_games.rs`), compiled into static tables (nothing parsed at run time);
 //! 2. the hand-written table in `builtin` (MO2's C++ game plugins: the Bethesda games);
-//! 3. `<home>/games.toml`, hand-written, to share;
-//! 4. games made or imported in the GUI (the home's store).
+//! 3. games Lua plugins add (`game_db` in their `init.lua`), given to [`GameRegistry::load_with`];
+//! 4. `<home>/games.toml`, hand-written, to share;
+//! 5. games made or imported in the GUI (the home's store).
+//!
+//! Later sources win: what the user wrote by hand or in the GUI beats a plugin.
 //!
 //! One file (not a file per game) and the compiled-in tables keep startup to one small read.
 //!
@@ -247,14 +250,24 @@ impl Default for GameRegistry {
 }
 
 impl GameRegistry {
-    /// Built-in games, then the hand-written `<home>/games/*.toml`, then the games made in a
+    /// Built-in games, then the hand-written `<home>/games.toml`, then the games made in a
     /// front end (stored), each replacing an earlier one with the same id.
     ///
     /// # Errors
     /// Fails on an unreadable or invalid file: a silently ignored typo would make a game
     /// "disappear" with no hint why.
     pub fn load(home: &crate::AppHome) -> Result<Self> {
-        let mut registry = Self::from_file(&home.games_file())?;
+        Self::load_with(home, Vec::new())
+    }
+
+    /// [`Self::load`] with the games plugins add, between the built-in ones and the user's.
+    ///
+    /// # Errors
+    /// See [`Self::load`].
+    pub fn load_with(home: &crate::AppHome, plugin_games: Vec<GameDef>) -> Result<Self> {
+        let mut registry = Self::default();
+        plugin_games.into_iter().for_each(|g| registry.insert(g));
+        registry.add_file(&home.games_file())?;
         let store = home.store();
         for id in store.keys(crate::home::ns::GAME)? {
             if let Some(game) = store.get(crate::home::ns::GAME, &id)? {
@@ -270,11 +283,17 @@ impl GameRegistry {
     /// See [`Self::load`].
     pub fn from_file(file: &Path) -> Result<Self> {
         let mut registry = Self::default();
+        registry.add_file(file)?;
+        Ok(registry)
+    }
+
+    /// Add the games of a TOML file (a missing file is fine).
+    fn add_file(&mut self, file: &Path) -> Result<()> {
         if file.is_file() {
             let parsed: GameFile = read_toml(file)?;
-            parsed.game.into_iter().for_each(|g| registry.insert(g));
+            parsed.game.into_iter().for_each(|g| self.insert(g));
         }
-        Ok(registry)
+        Ok(())
     }
 
     /// Add a game, replacing one with the same id.

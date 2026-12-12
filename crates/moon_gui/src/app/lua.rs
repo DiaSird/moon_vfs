@@ -43,6 +43,11 @@ pub(crate) struct LuaPlugins {
     pub asks: std::collections::VecDeque<crate::ui::lua_ask::Pending>,
     /// Plugin ids waiting for the user to allow their new permissions.
     pub permission_asks: std::collections::VecDeque<String>,
+    /// The games the plugins on add, as last put in the game list; `None` until they first
+    /// load.
+    pub games: Option<Vec<moon_core::GameDef>>,
+    /// The instance to open once the plugins load: its game may be one of theirs.
+    pub open_after_load: Option<String>,
 }
 
 impl App {
@@ -75,6 +80,8 @@ impl App {
             opened: None,
             asks: Default::default(),
             permission_asks: Default::default(),
+            games: None,
+            open_after_load: None,
         });
     }
 
@@ -87,7 +94,7 @@ impl App {
     }
 
     pub(crate) fn plugins_dir(&self) -> std::path::PathBuf {
-        self.home.root().join("plugins")
+        self.home.plugins_dir()
     }
 
     pub(super) fn lua_message(&mut self, message: Message) {
@@ -96,6 +103,7 @@ impl App {
             Message::Loaded => {
                 lua.plugins = lua.host.plugins();
                 lua.queue_permission_asks();
+                self.plugin_games_loaded();
             }
             Message::Ask(ask) => lua.asks.push_back(crate::ui::lua_ask::Pending::new(ask)),
             Message::Done(outcome) => {

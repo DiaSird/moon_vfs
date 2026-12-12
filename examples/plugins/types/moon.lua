@@ -1,5 +1,5 @@
 ---@meta
--- moon_vfs 0.1.0: written by moon_vfs, changes are overwritten.
+-- moon_vfs 0.1.1: written by moon_vfs, changes are overwritten.
 
 ---Load a module of the plugin's folder: `name.lua`, `lib/name.lua` or `name/init.lua` (dots are
 ---folders), run once and kept. `require("init")` is the plugin's table; `require("moon.test")`
@@ -59,6 +59,7 @@ function require(name) end
 ---@field installer { priority: integer?, supported: (fun(tree: moon.Tree, ctx: moon.Ctx<S>): boolean)?, install: fun(tree: moon.Tree, ctx: moon.Ctx<S>): moon.Tree? }? Installs archives the built-in installer gets wrong.
 ---@field tool { title: string?, run: fun(ctx: moon.Ctx<S>) }? An entry in the Tools menu.
 ---@field on { instance_opened: (fun(ctx: moon.Ctx<S>))?, profile_changed: (fun(ctx: moon.Ctx<S>, old: string, new: string))?, installed: (fun(ctx: moon.Ctx<S>, name: string))?, mod_toggled: (fun(ctx: moon.Ctx<S>, names: string[], enabled: boolean))?, before_run: (fun(ctx: moon.Ctx<S>, run: moon.Run): boolean?)?, after_run: (fun(ctx: moon.Ctx<S>, run: moon.Run, exit_code: integer?))?, started: (fun(ctx: moon.Ctx<S>, run: moon.Run, pid: integer))? }? Functions called on events.
+---@field game_db moon.GameDef[]? Games it adds, or fixes; read while the plugin is on.
 ---@field permissions ("process")[]? `ctx.unsafe` modules it needs. The user is asked once; without the permission the module is absent.
 
 ---A setting, or a field of `ctx.ui.ask`.
@@ -598,3 +599,46 @@ function Test.run(spec) end
 ---@field lang string? The UI language for `ctx.tr` and `@key` labels. Default: `en`.
 ---@field permissions string[]? Permissions the test grants (the plugin must ask for them too).
 ---@field started integer[]? Pids `ctx.unsafe.process` may change.
+
+---A game the plugin adds (`game_db`). The user's own definitions (`games.toml`, the game editor) replace a plugin's game with the same id; a plugin's replaces a built-in one.
+---
+---Paths may use `%GAME_PATH%`, `%GAME_DOCUMENTS%`, `%DOCUMENTS%`, `%USERPROFILE%`, `%LOCALAPPDATA%`, `%APPDATA%`, `%STEAM%`; in `saves_dir`, `*` and `?` match the folder written last.
+---
+---# Example
+---```lua
+---game_db = {
+---  {
+---    id = "mygame",
+---    name = "My Game",
+---    steam_ids = { 123456 },
+---    data_dir = "MyGame/Content/Paks/~mods",
+---    executables = { { title = "My Game", binary = "MyGame.exe" } },
+---    saves_dir = "%LOCALAPPDATA%/MyGame/Saved/SaveGames/*",
+---  },
+---},
+---```
+---@class moon.GameDef
+---@field id string Short, stable: instances store it (`skyrimse`).
+---@field name string Display name.
+---@field steam_ids integer[]? Steam app ids, to find the game in Steam libraries.
+---@field data_dir string? Where mods go, below the game folder. Default: the game folder.
+---@field mo2_names string[]? MO2's `gameName`, to import MO2 instances.
+---@field nexus_domain string? `nexusmods.com/<domain>/mods`. Default: the id.
+---@field nexus_id integer? The game's numeric id on Nexus Mods.
+---@field executables moon.Executable[]? Programs to run; the one named like the game is the game.
+---@field documents_dir string? The game's folder of INIs and saves (a path template).
+---@field saves_dir string? Where saves are (a path template; may use `%GAME_DOCUMENTS%`).
+---@field save_ext string? File extension of a save, without the dot. Default: any file.
+---@field force_load moon.ForceLoad[]? Libraries loaded into a program as soon as the VFS hooks it.
+---@field plugins table? How a Bethesda game loads plugins: `plugins` of the TOML game format.
+---@field parless boolean? Mods are read through Parless (the Yakuza / Like a Dragon games).
+
+---A program of the game.
+---@class moon.Executable
+---@field title string Shown in the run menu.
+---@field binary string Relative to the game folder (`bin/x64/MyGame.exe`).
+
+---Libraries a program imports before the VFS can show them (proxy DLLs not in its import table).
+---@class moon.ForceLoad
+---@field process string The program's file name; `*` and `?` match (`*-Win64-Shipping.exe`).
+---@field libraries string[] Relative to the game folder (a mod's file is fine), or absolute.

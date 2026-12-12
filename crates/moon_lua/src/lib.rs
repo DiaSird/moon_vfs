@@ -10,6 +10,7 @@ mod ctx;
 mod dialog;
 mod game_files;
 mod host;
+mod json;
 mod locale;
 mod manifest;
 mod privileged;

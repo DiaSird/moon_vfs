@@ -107,6 +107,11 @@ impl AppHome {
         self.root.join("games.toml")
     }
 
+    /// Lua plugins, one folder each.
+    pub fn plugins_dir(&self) -> PathBuf {
+        self.root.join("plugins")
+    }
+
     pub fn themes_dir(&self) -> PathBuf {
         self.root.join("themes")
     }

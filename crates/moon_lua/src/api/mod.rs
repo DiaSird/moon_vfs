@@ -1,11 +1,12 @@
 //! The plugin API described once. The functions are what the bindings register (see
 //! [`bind`]): their names and Lua types come from the Rust code. The prose (summary, `# Errors`,
 //! `# Note`, `# Example`) and the argument names are written in `funcs.rs`, the classes in
-//! `classes.rs`. From both comes the LuaLS (sumneko) definition file.
+//! `classes.rs` and `game_classes.rs`. From both comes the LuaLS (sumneko) definition file.
 
 pub(crate) mod bind;
 mod classes;
 mod funcs;
+mod game_classes;
 
 use std::{fmt::Write as _, path::Path};
 
@@ -59,7 +60,9 @@ impl Func {
 
 /// Every class, in the order the file lists them.
 pub fn classes() -> &'static [Class] {
-    classes::ALL
+    static ALL: std::sync::LazyLock<Vec<Class>> =
+        std::sync::LazyLock::new(|| [classes::ALL, game_classes::ALL].concat());
+    &ALL
 }
 
 /// Every function.

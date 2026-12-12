@@ -112,6 +112,21 @@ pub struct Info {
     pub events: Vec<String>,
     /// The `ctx.unsafe` modules it asks for (see [`crate::PERMISSIONS`]).
     pub permissions: Vec<String>,
+    /// Games it adds (`game_db`), as JSON: the front end reads them as its game definitions,
+    /// a shape this crate does not know.
+    pub game_db: Vec<serde_json::Value>,
+}
+
+/// Read `game_db`: a list of game tables.
+fn game_db(t: Option<Table>) -> mlua::Result<Vec<serde_json::Value>> {
+    let Some(t) = t else { return Ok(Vec::new()) };
+    t.sequence_values::<Table>()
+        .enumerate()
+        .map(|(i, game)| {
+            crate::json::to_json(&LuaValue::Table(game?))
+                .map_err(|e| mlua::Error::runtime(format!("game_db[{}]: {e}", i + 1)))
+        })
+        .collect()
 }
 
 impl Info {
@@ -155,6 +170,7 @@ impl Info {
             tool,
             events,
             permissions,
+            game_db: game_db(t.get("game_db")?)?,
         })
     }
 
@@ -209,5 +225,16 @@ mod tests {
         let stored = Values::from([("n".to_owned(), Value::Number(5.0)), ("gone".to_owned(), Value::Bool(true))]);
         assert_eq!(i.settings_with(&stored).len(), 3);
         assert_eq!(i.settings_with(&stored)["n"], Value::Number(5.0));
+        assert!(i.game_db.is_empty());
+    }
+
+    #[test]
+    fn reads_the_games_it_adds() {
+        let i = info(r#"return { game_db = { { id = "g", name = "G", steam_ids = { 7 } } } }"#);
+        assert_eq!(i.game_db, [serde_json::json!({ "id": "g", "name": "G", "steam_ids": [7] })]);
+        let lua = mlua::Lua::new();
+        let t: Table = lua.load("return { game_db = { { run = function() end } } }").eval().unwrap();
+        let e = Info::from_table(&t, "folder").unwrap_err().to_string();
+        assert!(e.contains("game_db[1]"), "{e}");
     }
 }

@@ -34,6 +34,7 @@ pub(super) const ALL: &[Class] = &[
             p("installer", "moon.Installer?", "Installs archives the built-in installer gets wrong."),
             p("tool", "moon.Tool?", "An entry in the Tools menu."),
             p("on", "moon.Events?", "Functions called on events."),
+            p("game_db", "moon.GameDef[]?", "Games it adds, or fixes; read while the plugin is on."),
             p(
                 "permissions",
                 "(\"process\")[]?",
