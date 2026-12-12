@@ -4,6 +4,7 @@
 // - ShinRyuModManager/ModLoadOrder/MLO.cs (the `YakuzaParless.mlo` format)
 // - ShinRyuModManager/ModLoadOrder/Generator.cs, Mods/Mod.cs (what goes in it)
 // - Utils/Constants.cs, Utils/GamePath.cs (file names, folders)
+// - ShinRyuModManager/Program.cs (the ASI loaders that load Parless)
 
 //! The Yakuza / Like a Dragon games, modded through Parless.
 //!

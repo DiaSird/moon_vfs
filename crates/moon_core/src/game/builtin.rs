@@ -1,3 +1,10 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The Parless games written with reference to Shin Ryu Mod Manager (MIT,
+// https://github.com/SRMM-Studio/ShinRyuModManager):
+// - Utils/Game.cs (the supported games and their program names)
+// - Utils/GamePath.cs (the program's folder and its `mods` folder)
+
 //! Built-in game definitions.
 //!
 //! The games MO2 supports with C++ plugins (the Bethesda games); the others come from MO2's

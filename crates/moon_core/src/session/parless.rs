@@ -1,3 +1,10 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Written with reference to Shin Ryu Mod Manager (MIT, https://github.com/SRMM-Studio/ShinRyuModManager):
+// - ShinRyuModManager/ModLoadOrder/Generator.cs (the MLO written before a run)
+// - ShinRyuModManager/ModLoadOrder/Mods/Mod.cs (folders that need PAR repacking)
+// - ShinRyuModManager/Program.cs (the Parless and ASI loader checks)
+
 //! A run of a Parless game (see [`crate::parless`]).
 
 use std::path::{Path, PathBuf};
