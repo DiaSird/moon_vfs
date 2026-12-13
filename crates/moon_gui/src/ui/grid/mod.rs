@@ -135,6 +135,21 @@ impl Grid<'_> {
         if !ui.ctx().egui_wants_keyboard_input() && ui.input(|i| i.modifiers.command && i.key_pressed(egui::Key::A)) {
             selection.select_all(cache.visible_ids());
         }
+        // F2 renames the one selected mod or separator, as in MO2 (foreign content has no
+        // folder to rename).
+        if !overwrite_picked
+            && !ui.ctx().egui_wants_keyboard_input()
+            && ui.input(|i| i.key_pressed(egui::Key::F2))
+            && let [id] = selection.ids()
+            && let Some(entry) = session.mods().get(*id)
+            && entry.kind != moon_core::ModKind::Foreign
+        {
+            actions.push(Action::Open(crate::ui::dialogs::Dialog::Prompt {
+                title: moon_i18n::t(moon_i18n::k::mods::RENAME_TITLE),
+                text: entry.name.clone(),
+                then: crate::ui::dialogs::Then::Rename(*id),
+            }));
+        }
         let picked = match selection.ids() {
             _ if overwrite_picked => Some(links::Pick::Overwrite),
             [one] => Some(links::Pick::Mod(*one)),
@@ -159,6 +174,13 @@ impl Grid<'_> {
             );
             area = area.vertical_scroll_offset(y.min(max).max(0.0));
         }
+        let (hovered, dropped) = ui.input(|i| {
+            let archive = |p: &Option<std::path::PathBuf>| {
+                p.as_deref().is_some_and(|p| moon_archive::is_archive(p) || p.is_dir())
+            };
+            (i.raw.hovered_files.iter().any(|f| archive(&f.path)), !i.raw.dropped_files.is_empty())
+        });
+        let files_dragged = hovered && draggable;
         let links = &cache.links;
         let body = area.show_rows(ui, ROW_H, cache.rows.len(), |ui, range| {
             for (slot, &index) in cache.rows[range.clone()].iter().enumerate() {
@@ -176,7 +198,27 @@ impl Grid<'_> {
                 actions.extend(out.action);
                 line = line.or(out.drop_line);
             }
+            // Rows out of view are reached by holding a drag (rows or files) near an edge. The
+            // scroll is asked for from inside the scroll area: a delta asked for after it
+            // ends would be consumed by another scroll area, or lost.
+            let rows_area = ui.clip_rect();
+            let pointer = if drag.is_some() {
+                ui.ctx().pointer_latest_pos()
+            } else if files_dragged {
+                file_drop::pointer(ui).filter(|p| rows_area.expand2(vec2(0.0, EDGE)).contains(*p))
+            } else {
+                None
+            };
+            if let Some(pos) = pointer {
+                edge_scroll(ui, rows_area, pos);
+            }
         });
+        if line.is_none()
+            && let Some(state) = drag.as_mut()
+        {
+            // Off the rows: a collapsed separator must be hovered afresh to open.
+            state.hover = None;
+        }
         cache.shown = (body.state.clamped_offset().y, body.inner_rect.height());
         let fade = ui.ctx().animate_bool_with_time(Id::unique("conflict_links"), picked.is_some(), 0.15);
         if fade > 0.0 {
@@ -189,18 +231,9 @@ impl Grid<'_> {
             links.paint(&painter, &Palette::get(ui.ctx()), gutter, top, area.bottom() + below / 2.0, fade);
         }
 
-        let (hovered, dropped) = ui.input(|i| {
-            let archive = |p: &Option<std::path::PathBuf>| p.as_deref().is_some_and(moon_archive::is_archive);
-            (i.raw.hovered_files.iter().any(|f| archive(&f.path)), !i.raw.dropped_files.is_empty())
-        });
-        if hovered && draggable {
+        if files_dragged {
             let top = body.inner_rect.top() - body.state.clamped_offset().y;
             cache.file_target = file_drop::target(ui, body.inner_rect, top, &cache.ids);
-            // Rows out of view are reached as with a row drag: hold the files near an edge.
-            let near = body.inner_rect.expand2(vec2(0.0, EDGE));
-            if let Some(pos) = file_drop::pointer(ui).filter(|p| near.contains(*p)) {
-                edge_scroll(ui, body.inner_rect, pos);
-            }
         } else if !dropped {
             // Kept on the drop's frame: the app reads it after the grid is drawn.
             cache.file_target = None;
@@ -253,12 +286,12 @@ fn edge_scroll(ui: &Ui, area: Rect, pos: egui::Pos2) {
         0.0
     };
     if speed != 0.0 {
-        ui.scroll_with_delta(vec2(0.0, speed));
+        ui.scroll_with_delta_animation(vec2(0.0, speed), egui::style::ScrollAnimation::none());
         ui.ctx().request_repaint();
     }
 }
 
-/// The insertion line, auto-scroll, the drag ghost, and the drop itself on release.
+/// The insertion line, the drag ghost, and the drop itself on release.
 fn finish_drag(ui: &mut Ui, area: Rect, drag: &mut Option<Drag>, line: Option<f32>, actions: &mut Vec<Action>) {
     let Some(state) = drag else { return };
     let p = Palette::get(ui.ctx());
@@ -275,7 +308,6 @@ fn finish_drag(ui: &mut Ui, area: Rect, drag: &mut Option<Drag>, line: Option<f3
         painter.circle_filled(egui::pos2(area.left() + 4.0, y), 3.5, p.accent);
     }
     if let Some(pos) = pointer {
-        edge_scroll(ui, area, pos);
         let layer = egui::LayerId::new(egui::Order::Tooltip, Id::unique("drag_ghost"));
         let painter = ui.ctx().layer_painter(layer);
         let text = if state.ids.len() == 1 { "1 mod".to_owned() } else { format!("{} mods", state.ids.len()) };
