@@ -7,6 +7,9 @@
 //! * `%BASE_DIR%`: `base_dir`, or the instance directory when unset;
 //! * `%GAME_DIR%`: the game's root directory.
 //!
+//! A placeholder is one only at the start of a path: further on it is a folder's name, as
+//! `%GAME_DIR%` is in a mod (its files for the game folder, see `session::root`).
+//!
 //! A relative path is relative to `%BASE_DIR%`.
 
 use std::path::{Path, PathBuf};
@@ -132,9 +135,13 @@ impl InstanceConfig {
     /// Expand a path template (see the module docs).
     pub fn expand(&self, template: &str, instance_dir: &Path) -> PathBuf {
         let base = self.base(instance_dir);
-        let expanded =
-            template.replace(BASE_DIR, &base.to_string_lossy()).replace(GAME_DIR, &self.game_dir.to_string_lossy());
-        let path = PathBuf::from(expanded);
+        let path = if let Some(rest) = template.strip_prefix(BASE_DIR) {
+            PathBuf::from(format!("{}{rest}", base.to_string_lossy()))
+        } else if let Some(rest) = template.strip_prefix(GAME_DIR) {
+            PathBuf::from(format!("{}{rest}", self.game_dir.to_string_lossy()))
+        } else {
+            PathBuf::from(template)
+        };
         if path.is_absolute() { path } else { base.join(path) }
     }
 }
@@ -153,5 +160,10 @@ mod tests {
         assert_eq!(cfg.expand("%BASE_DIR%/mods", dir), Path::new("/mnt/e/modding/mods"));
         assert_eq!(cfg.expand("dl", dir), Path::new("/mnt/e/modding/dl"));
         assert_eq!(cfg.expand("%GAME_DIR%/skse.exe", dir), Path::new("/games/skyrim/skse.exe"));
+        // Further on, a placeholder is a folder's name: a mod's files for the game folder.
+        assert_eq!(
+            cfg.expand("/mnt/e/modding/mods/SKSE/%GAME_DIR%/skse.exe", dir),
+            Path::new("/mnt/e/modding/mods/SKSE/%GAME_DIR%/skse.exe")
+        );
     }
 }

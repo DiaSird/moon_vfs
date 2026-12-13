@@ -526,6 +526,19 @@ impl App {
         let root_save = moon_core::Session::root_save_dir(&plan)
             .unwrap_or_else(|| session.instance.overwrite_dir().join(moon_core::session::root::DIR_NAME));
         let root = (session.root_files(&plan), root_save);
+        // Said here: usvfs only reports a missing program or folder as a Win32 error (267).
+        let game_dir = &session.instance.config.game_dir;
+        let placed = |path: &std::path::Path| root.0.iter().any(|f| same_path(&game_dir.join(&f.rel), path));
+        if !program.is_file() && !placed(&program) {
+            self.error(tf(k::executables::NOT_FOUND, &[("path", &program.display().to_string())]));
+            return;
+        }
+        if let Some(cwd) =
+            cwd.as_ref().filter(|c| !c.is_dir() && !root.0.iter().any(|f| game_dir.join(&f.rel).starts_with(c)))
+        {
+            self.error(tf(k::executables::NOT_FOUND, &[("path", &cwd.display().to_string())]));
+            return;
+        }
         let launch = Launch {
             title: exe.title.clone(),
             spec: LaunchSpec { program, args: split_args(&exe.arguments), cwd, env },
@@ -614,6 +627,15 @@ const fn priority(p: moon_core::instance::ProcessPriority) -> moon_deploy::Prior
         P::AboveNormal => moon_deploy::Priority::AboveNormal,
         P::High => moon_deploy::Priority::High,
     }
+}
+
+/// Whether two paths name the same file (case and separators aside on Windows).
+fn same_path(a: &std::path::Path, b: &std::path::Path) -> bool {
+    let norm = |p: &std::path::Path| {
+        let s = p.to_string_lossy().replace('\\', "/");
+        if cfg!(windows) { s.to_lowercase() } else { s }
+    };
+    norm(a) == norm(b)
 }
 
 #[cfg(test)]
