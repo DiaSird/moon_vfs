@@ -3,9 +3,14 @@
 
 use egui::Ui;
 use egui_glass::MenuItem;
-use moon_core::{ModId, ModKind, Session, Side};
+use moon_core::{ModEntry, ModId, ModKind, Session, Side};
 use moon_grid::Selection;
 use moon_i18n::{k, t, tf};
+
+pub(crate) mod layout;
+
+use layout::lua_action;
+pub(super) use layout::{Command, Menu};
 
 use crate::{
     app::{Action, Manage, ModTool, SendTo},
@@ -20,11 +25,6 @@ fn act(ui: &mut Ui, out: &mut Vec<Action>, label: &str, action: Action) {
     }
 }
 
-/// An archive to install, picked in the downloads directory.
-fn pick_archive(session: &Session) -> Option<std::path::PathBuf> {
-    pick_archive_in(&session.instance.downloads_dir())
-}
-
 /// An archive to install, the file dialog opening in `downloads` when it exists.
 pub(crate) fn pick_archive_in(downloads: &std::path::Path) -> Option<std::path::PathBuf> {
     let dialog = rfd::FileDialog::new().add_filter(t(k::common::ARCHIVES), &["zip", "7z", "rar"]);
@@ -36,167 +36,257 @@ fn prompt(title: &'static str, text: String, then: Then) -> Action {
     Action::Open(Dialog::Prompt { title, text, then })
 }
 
-/// MO2's "All mods" menu (also its list options button). `near`: the row it was opened on,
-/// where new mods go (above it); `None` for the list as a whole.
-pub(crate) fn all_mods(ui: &mut Ui, session: &Session, near: Option<ModId>, out: &mut Vec<Action>) {
-    if ui
-        .add(MenuItem::new(if near.is_some() {
-            t(k::mods::INSTALL_MOD_ABOVE)
-        } else {
-            t(k::mods::INSTALL_MOD_ELLIPSIS)
-        }))
-        .clicked()
-    {
-        ui.close();
-        if let Some(file) = pick_archive(session) {
-            out.push(Action::ModTool(match near {
-                Some(id) => ModTool::InstallNear(file, id, Side::Before),
-                None => ModTool::Install(file),
-            }));
+/// Render separators only between visible entries.
+fn grouped<T>(ui: &mut Ui, entries: impl Iterator<Item = Option<T>>, mut draw: impl FnMut(&mut Ui, T)) {
+    let mut shown = false;
+    let mut divider = false;
+    for entry in entries {
+        let Some(entry) = entry else {
+            divider = shown;
+            continue;
+        };
+        if divider {
+            ui.separator();
+            divider = false;
         }
-    }
-    if let Some(id) = near
-        && ui.add(MenuItem::new(t(k::mods::INSTALL_MOD_BELOW))).clicked()
-    {
-        ui.close();
-        if let Some(file) = pick_archive(session) {
-            out.push(Action::ModTool(ModTool::InstallNear(file, id, Side::After)));
-        }
-    }
-    let place = near.map(|id| (id, Side::Before));
-    let (mod_label, sep_label) = if near.is_some() {
-        (t(k::mods::CREATE_EMPTY_MOD_ABOVE), t(k::mods::CREATE_SEPARATOR_ABOVE))
-    } else {
-        (t(k::menu::tools::NEW_MOD), t(k::menu::tools::NEW_SEPARATOR))
-    };
-    act(ui, out, mod_label, prompt(t(k::dialog::NEW_MOD), String::new(), Then::NewMod(place)));
-    // On a row the row's menu has it at the top already (see `row`).
-    if near.is_none() {
-        act(ui, out, sep_label, prompt(t(k::dialog::NEW_SEPARATOR), String::new(), Then::NewSeparator(place)));
-    }
-    ui.separator();
-    act(ui, out, t(k::mods::COLLAPSE_ALL), Action::Manage(Manage::SetAllCollapsed(true)));
-    act(ui, out, t(k::mods::EXPAND_ALL), Action::Manage(Manage::SetAllCollapsed(false)));
-    ui.separator();
-    act(ui, out, t(k::mods::ENABLE_ALL_VISIBLE), Action::Manage(Manage::SetAllVisible(true)));
-    act(ui, out, t(k::mods::DISABLE_ALL_VISIBLE), Action::Manage(Manage::SetAllVisible(false)));
-    ui.separator();
-    act(ui, out, t(k::common::REFRESH), Action::Rescan);
-    // MO2 offers it without a Nexus account too; the action then says how to connect.
-    if !session.instance.game.nexus_domain.is_empty() {
-        act(ui, out, t(k::mods::CHECK_UPDATES), Action::CheckUpdates(None));
-    }
-    if ui.add(MenuItem::new(t(k::mods::EXPORT_TO_CSV))).clicked() {
-        ui.close();
-        let file = format!("{}.csv", session.profile.name);
-        if let Some(path) = rfd::FileDialog::new().add_filter("CSV", &["csv"]).set_file_name(file).save_file() {
-            out.push(Action::ModTool(ModTool::ExportCsv(path)));
-        }
+        draw(ui, entry);
+        shown = true;
     }
 }
 
-/// The row's context menu. Acts on the selection when the row is part of it.
-pub(crate) fn row(ui: &mut Ui, session: &Session, selection: &Selection, id: ModId) -> Option<Action> {
+pub(super) fn commands(
+    ui: &mut Ui,
+    menu: Menu,
+    session: &Session,
+    visible: impl Fn(Command) -> bool,
+    draw: impl FnMut(&mut Ui, Command),
+) {
+    let order = menu.items(&session.instance.config, &[]);
+    let entries = order.iter().filter_map(|key| menu.command(key)).filter_map(|command| {
+        if command == Command::Divider { Some(None) } else { visible(command).then_some(Some(command)) }
+    });
+    grouped(ui, entries, draw);
+}
+
+/// The All mods submenu or the list options button. Row menus also supply an anchor.
+pub(crate) fn all_mods(ui: &mut Ui, session: &Session, near: Option<ModId>, out: &mut Vec<Action>) {
+    use Command::*;
+    let menu = if near.is_some() { Menu::RowAllMods } else { Menu::AllMods };
+    let has_nexus = !session.instance.game.nexus_domain.is_empty();
+
+    commands(
+        ui,
+        menu,
+        session,
+        |command| command != CheckUpdates || has_nexus,
+        |ui, command| {
+            let label = command.title();
+            let action = match command {
+                Install | InstallAbove | InstallBelow => {
+                    if ui.add(MenuItem::new(label)).clicked() {
+                        ui.close();
+                        if let Some(file) = pick_archive_in(&session.instance.downloads_dir()) {
+                            let side = if command == InstallBelow { Side::After } else { Side::Before };
+                            let tool = match near {
+                                Some(id) => ModTool::InstallNear(file, id, side),
+                                None => ModTool::Install(file),
+                            };
+                            out.push(Action::ModTool(tool));
+                        }
+                    }
+                    return;
+                }
+                NewMod | NewModAbove => {
+                    let place = near.map(|id| (id, Side::Before));
+                    prompt(t(k::dialog::NEW_MOD), String::new(), Then::NewMod(place))
+                }
+                NewSeparator => prompt(t(k::dialog::NEW_SEPARATOR), String::new(), Then::NewSeparator(None)),
+                CollapseAll => Action::Manage(Manage::SetAllCollapsed(true)),
+                ExpandAll => Action::Manage(Manage::SetAllCollapsed(false)),
+                EnableAll => Action::Manage(Manage::SetAllVisible(true)),
+                DisableAll => Action::Manage(Manage::SetAllVisible(false)),
+                Refresh => Action::Rescan,
+                CheckUpdates => Action::CheckUpdates(None),
+                Export => {
+                    if ui.add(MenuItem::new(label)).clicked() {
+                        ui.close();
+                        let file = format!("{}.csv", session.profile.name);
+                        let dialog = rfd::FileDialog::new().add_filter("CSV", &["csv"]).set_file_name(file);
+                        if let Some(path) = dialog.save_file() {
+                            out.push(Action::ModTool(ModTool::ExportCsv(path)));
+                        }
+                    }
+                    return;
+                }
+                _ => return,
+            };
+            act(ui, out, label, action);
+        },
+    );
+}
+
+/// The row's context menu. Bulk actions use the selection when it contains the row.
+pub(crate) fn row(
+    ui: &mut Ui,
+    session: &Session,
+    selection: &Selection,
+    id: ModId,
+    mod_actions: &[(String, String)],
+) -> Option<Action> {
     let entry = session.mods().get(id)?;
     let ids = if selection.contains(id) { selection.ids().to_vec() } else { vec![id] };
+    let menu = match entry.kind {
+        ModKind::Regular => Menu::Mod,
+        ModKind::Separator => Menu::Separator,
+        ModKind::Foreign => Menu::Foreign,
+    };
+    let row = RowMenu { session, entry, ids, mod_actions };
     let mut out = Vec::new();
-    ui.menu_button(t(k::mods::ALL_MODS), |ui| all_mods(ui, session, Some(id), &mut out));
-    // Used often while sorting a list: out of the submenu.
-    let separator = prompt(t(k::dialog::NEW_SEPARATOR), String::new(), Then::NewSeparator(Some((id, Side::Before))));
-    act(ui, &mut out, t(k::mods::CREATE_SEPARATOR_ABOVE), separator);
-    ui.separator();
-    let open = Action::Manage(Manage::OpenPath(session.mod_dir(&entry.dir_name())));
-    match entry.kind {
-        ModKind::Regular => {
-            act(ui, &mut out, t(k::common::ENABLE_SELECTED), Action::SetEnabled(ids.clone(), true));
-            act(ui, &mut out, t(k::common::DISABLE_SELECTED), Action::SetEnabled(ids.clone(), false));
-            ui.separator();
-            send_to(ui, session, &ids, &mut out);
-            ui.separator();
-            act(
-                ui,
-                &mut out,
-                t(k::mods::RENAME_MOD),
-                prompt(t(k::mods::RENAME_TITLE), entry.name.clone(), Then::Rename(id)),
-            );
-            act(ui, &mut out, t(k::mods::REINSTALL_MOD), Action::ModTool(ModTool::Reinstall(id)));
-            remove(ui, &ids, &entry.name, t(k::mods::REMOVE_MOD), &mut out);
-            act(ui, &mut out, t(k::mods::CREATE_BACKUP), Action::ModTool(ModTool::Backup(id)));
-            // Only offered when there is something to restore, as MO2 does.
-            if ids.iter().any(|&m| session.files(m).is_some_and(|f| !f.hidden().is_empty())) {
-                act(ui, &mut out, t(k::mods::RESTORE_HIDDEN_FILES), Action::Manage(Manage::RestoreHidden(ids.clone())));
+    commands(ui, menu, session, |command| row.visible(command), |ui, command| row.draw(ui, command, &mut out));
+    out.pop()
+}
+
+struct RowMenu<'a> {
+    session: &'a Session,
+    entry: &'a ModEntry,
+    ids: Vec<ModId>,
+    mod_actions: &'a [(String, String)],
+}
+
+impl RowMenu<'_> {
+    fn visible(&self, command: Command) -> bool {
+        use Command::*;
+        let session = self.session;
+        let id = self.entry.id;
+        let has_nexus = !session.instance.game.nexus_domain.is_empty();
+
+        match command {
+            Actions => Menu::Actions
+                .items(&session.instance.config, self.mod_actions)
+                .iter()
+                .any(|key| lua_action(self.mod_actions, key).is_some()),
+            SortSelected => self.ids.len() > 1,
+            RestoreHidden => {
+                self.ids.iter().any(|&id| session.files(id).is_some_and(|files| !files.hidden().is_empty()))
             }
-            ui.separator();
-            act(ui, &mut out, t(k::mods::OPEN_IN_EXPLORER), open);
-            act(ui, &mut out, t(k::mods::INFORMATION), Action::ModInfo(id));
-            let domain = &session.instance.game.nexus_domain;
-            // MO2's "Force update check" for the selected mods: those with a Nexus id.
-            if !domain.is_empty() && ids.iter().any(|&m| session.meta(m).is_some_and(|m| m.nexus_id.is_some())) {
-                act(ui, &mut out, t(k::mods::CHECK_UPDATE_SELECTED), Action::CheckUpdates(Some(ids.clone())));
+            CheckSelected => {
+                has_nexus && self.ids.iter().any(|&id| session.meta(id).is_some_and(|meta| meta.nexus_id.is_some()))
             }
-            // MO2's "Visit web page" for a mod with its own page (not on Nexus).
-            if let Some(url) = session.meta(id).and_then(|m| m.web_page())
-                && ui.add(MenuItem::new(t(k::mods::VISIT_WEB_PAGE))).on_hover_text(url).clicked()
-            {
-                ui.close();
-                let _ = open::that_detached(url);
-            }
-            if let Some(nexus_id) = session.meta(id).and_then(|m| m.nexus_id).filter(|_| !domain.is_empty()) {
-                let url = format!("https://www.nexusmods.com/{domain}/mods/{nexus_id}");
-                // The address on hover: a link should say where it goes before it is opened.
-                if ui.add(MenuItem::new(t(k::mods::VISIT_ON_NEXUS))).on_hover_text(&url).clicked() {
-                    ui.close();
-                    let _ = open::that_detached(url);
-                }
-            }
-            // MO2's "Query info": the archive it came from, found on Nexus by its MD5. Shown
-            // only while that archive is in the downloads: without it there is nothing to hash.
-            if !domain.is_empty() && crate::app::nexus_info::mod_archive(session, id).is_some() {
-                act(ui, &mut out, t(k::nexus::QUERY_INFO), Action::QueryNexus(id));
-            }
-        }
-        ModKind::Separator => {
-            // "Inside": right after the separator, the top of its group.
-            if ui.add(MenuItem::new(t(k::mods::INSTALL_MOD_INSIDE))).clicked() {
-                ui.close();
-                if let Some(file) = pick_archive(session) {
-                    out.push(Action::ModTool(ModTool::InstallNear(file, id, Side::After)));
-                }
-            }
-            let inside = Then::NewMod(Some((id, Side::After)));
-            act(
-                ui,
-                &mut out,
-                t(k::mods::CREATE_EMPTY_MOD_INSIDE),
-                prompt(t(k::dialog::NEW_MOD), String::new(), inside),
-            );
-            ui.separator();
-            act(ui, &mut out, t(k::mods::COLLAPSE_ALL), Action::Manage(Manage::SetAllCollapsed(true)));
-            act(ui, &mut out, t(k::mods::COLLAPSE_OTHERS), Action::ModTool(ModTool::CollapseOthers(id)));
-            act(ui, &mut out, t(k::mods::EXPAND_ALL), Action::Manage(Manage::SetAllCollapsed(false)));
-            ui.separator();
-            act(
-                ui,
-                &mut out,
-                t(k::mods::RENAME_SEPARATOR),
-                prompt(t(k::mods::RENAME_TITLE), entry.name.clone(), Then::Rename(id)),
-            );
-            remove(ui, &ids, &entry.name, t(k::mods::REMOVE_SEPARATOR), &mut out);
-            ui.separator();
-            send_to(ui, session, &ids, &mut out);
-            ui.separator();
-            let current = session.meta(id).and_then(|m| m.color);
-            color_item(ui, id, current, &mut out);
-            act(ui, &mut out, t(k::mods::RESET_COLOR), Action::Manage(Manage::SetColor(id, None)));
-        }
-        // Not ours to edit (DLC, hand-installed files): it can only be moved and looked at.
-        ModKind::Foreign => {
-            send_to(ui, session, &ids, &mut out);
-            ui.separator();
-            act(ui, &mut out, t(k::mods::OPEN_IN_EXPLORER), open);
+            Website => session.meta(id).is_some_and(|meta| meta.web_page().is_some()),
+            Nexus => has_nexus && session.meta(id).is_some_and(|meta| meta.nexus_id.is_some()),
+            QueryInfo => has_nexus && crate::app::nexus_info::mod_archive(session, id).is_some(),
+            _ => true,
         }
     }
-    out.pop()
+
+    fn draw(&self, ui: &mut Ui, command: Command, out: &mut Vec<Action>) {
+        use Command::*;
+        let session = self.session;
+        let id = self.entry.id;
+        let label = command.title();
+        let action = match command {
+            AllMods => {
+                ui.menu_button(label, |ui| all_mods(ui, session, Some(id), out));
+                return;
+            }
+            Actions => {
+                ui.menu_button(label, |ui| self.actions(ui, out));
+                return;
+            }
+            NewSeparatorAbove => {
+                prompt(t(k::dialog::NEW_SEPARATOR), String::new(), Then::NewSeparator(Some((id, Side::Before))))
+            }
+            Enable => Action::SetEnabled(self.ids.clone(), true),
+            Disable => Action::SetEnabled(self.ids.clone(), false),
+            SortSelected => {
+                ui.menu_button(label, |ui| {
+                    let sort = |descending| Action::Manage(Manage::SortByName(self.ids.clone(), descending));
+                    act(ui, out, t(k::mods::SORT_ASCENDING), sort(false));
+                    act(ui, out, t(k::mods::SORT_DESCENDING), sort(true));
+                });
+                return;
+            }
+            SendTo => {
+                send_to(ui, session, &self.ids, out);
+                return;
+            }
+            Rename | RenameSeparator => prompt(t(k::mods::RENAME_TITLE), self.entry.name.clone(), Then::Rename(id)),
+            Reinstall => Action::ModTool(ModTool::Reinstall(id)),
+            Remove | RemoveSeparator => {
+                remove(ui, &self.ids, &self.entry.name, label, out);
+                return;
+            }
+            Backup => Action::ModTool(ModTool::Backup(id)),
+            RestoreHidden => Action::Manage(Manage::RestoreHidden(self.ids.clone())),
+            OpenFolder => Action::Manage(Manage::OpenPath(session.mod_dir(&self.entry.dir_name()))),
+            Information => Action::ModInfo(id),
+            CheckSelected => Action::CheckUpdates(Some(self.ids.clone())),
+            Website | Nexus => {
+                if let Some(url) = self.url(command) {
+                    link(ui, label, &url);
+                }
+                return;
+            }
+            QueryInfo => Action::QueryNexus(id),
+            InstallInside => {
+                if ui.add(MenuItem::new(label)).clicked() {
+                    ui.close();
+                    if let Some(file) = pick_archive_in(&session.instance.downloads_dir()) {
+                        out.push(Action::ModTool(ModTool::InstallNear(file, id, Side::After)));
+                    }
+                }
+                return;
+            }
+            NewModInside => prompt(t(k::dialog::NEW_MOD), String::new(), Then::NewMod(Some((id, Side::After)))),
+            CollapseAll => Action::Manage(Manage::SetAllCollapsed(true)),
+            CollapseOthers => Action::ModTool(ModTool::CollapseOthers(id)),
+            ExpandAll => Action::Manage(Manage::SetAllCollapsed(false)),
+            Color => {
+                let current = session.meta(id).and_then(|meta| meta.color);
+                color_item(ui, id, current, out);
+                return;
+            }
+            ResetColor => Action::Manage(Manage::SetColor(id, None)),
+            _ => return,
+        };
+        act(ui, out, label, action);
+    }
+
+    fn url(&self, command: Command) -> Option<String> {
+        let meta = self.session.meta(self.entry.id)?;
+        match command {
+            Command::Website => meta.web_page().map(str::to_owned),
+            Command::Nexus => {
+                let domain = &self.session.instance.game.nexus_domain;
+                let id = meta.nexus_id?;
+                Some(format!("https://www.nexusmods.com/{domain}/mods/{id}"))
+            }
+            _ => None,
+        }
+    }
+
+    fn actions(&self, ui: &mut Ui, out: &mut Vec<Action>) {
+        egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
+            let order = Menu::Actions.items(&self.session.instance.config, self.mod_actions);
+            let entries = order.iter().filter_map(|key| {
+                if Menu::Actions.command(key) == Some(Command::Divider) {
+                    Some(None)
+                } else {
+                    lua_action(self.mod_actions, key).map(Some)
+                }
+            });
+            grouped(ui, entries, |ui, (plugin, title)| {
+                act(ui, out, title, Action::RunLuaModCommand(plugin.clone(), title.clone(), self.entry.id));
+            });
+        });
+    }
+}
+
+fn link(ui: &mut Ui, label: &str, url: &str) {
+    if ui.add(MenuItem::new(label)).on_hover_text(url).clicked() {
+        ui.close();
+        let _ = open::that_detached(url);
+    }
 }
 
 fn remove(ui: &mut Ui, ids: &[ModId], name: &str, label: &str, out: &mut Vec<Action>) {
@@ -255,13 +345,6 @@ fn color_item(ui: &mut Ui, id: ModId, current: Option<[u8; 3]>, out: &mut Vec<Ac
 /// MO2's "Send to" submenu: top, bottom, a priority, a separator's group.
 fn send_to(ui: &mut Ui, session: &Session, ids: &[ModId], out: &mut Vec<Action>) {
     // A multi-selection can be put in name order among itself.
-    if ids.len() > 1 {
-        ui.menu_button(t(k::mods::SORT_SELECTED), |ui| {
-            let sort = |descending| Action::Manage(Manage::SortByName(ids.to_vec(), descending));
-            act(ui, out, t(k::mods::SORT_ASCENDING), sort(false));
-            act(ui, out, t(k::mods::SORT_DESCENDING), sort(true));
-        });
-    }
     ui.menu_button(t(k::common::SEND_TO), |ui| {
         let send = |to| Action::Manage(Manage::SendTo(ids.to_vec(), to));
         act(ui, out, t(k::common::TOP), send(SendTo::Top));

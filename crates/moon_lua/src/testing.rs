@@ -122,6 +122,30 @@ pub fn run(dir: &Path) -> Summary {
     summary
 }
 
+/// Run every plugin under `dir`. A plugin without test cases fails the batch.
+pub fn run_all(dir: &Path) -> Summary {
+    let mut batch = Summary::default();
+    let plugins = crate::host::folders(dir);
+    if plugins.is_empty() {
+        let _ = writeln!(batch.report, "no plugins: {} has no plugin folders", dir.display());
+    }
+
+    for (name, path) in plugins {
+        let summary = run(&path);
+        let _ = writeln!(batch.report, "{name}\n{}", summary.report);
+        batch.passed += summary.passed;
+        batch.failed += summary.failed;
+
+        if summary.passed == 0 && summary.failed == 0 {
+            let _ = writeln!(batch.report, "FAILED  {name}: no test cases\n");
+            batch.failed += 1;
+        }
+    }
+
+    let _ = writeln!(batch.report, "Lua tests: {} passed, {} failed", batch.passed, batch.failed);
+    batch
+}
+
 fn indent(text: &str) -> String {
     text.lines().map(|l| format!("        {l}")).collect::<Vec<_>>().join("\n")
 }

@@ -17,6 +17,7 @@ pub mod home_mode;
 pub mod install;
 pub mod instance;
 pub mod mo2;
+pub mod mod_edit;
 pub mod mod_list;
 pub mod mod_meta;
 pub mod parless;

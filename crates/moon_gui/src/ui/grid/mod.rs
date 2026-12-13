@@ -118,13 +118,14 @@ pub(crate) struct Grid<'a> {
     pub drag: &'a mut Option<Drag>,
     pub cache: &'a mut RowsCache,
     pub actions: &'a mut Vec<Action>,
+    pub mod_actions: &'a [(String, String)],
     /// The overwrite row (under the list) is the selection.
     pub overwrite_picked: bool,
 }
 
 impl Grid<'_> {
     pub(crate) fn show(self, ui: &mut Ui) {
-        let Self { session, registry, view, selection, drag, cache, actions, overwrite_picked } = self;
+        let Self { session, registry, view, selection, drag, cache, actions, mod_actions, overwrite_picked } = self;
         let cols = column_layout(registry, view, ui.available_width() - links::GUTTER);
         cache.refresh(session, view, registry);
         let all_enabled = all_enabled(session, cache.visible_ids());
@@ -186,6 +187,7 @@ impl Grid<'_> {
             for (slot, &index) in cache.rows[range.clone()].iter().enumerate() {
                 let row = row::Row {
                     session,
+                    mod_actions,
                     registry,
                     view,
                     cols: &cols,

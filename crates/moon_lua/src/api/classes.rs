@@ -33,11 +33,16 @@ pub(super) const ALL: &[Class] = &[
             p("settings", "moon.Field[]?", "Settings the user edits in Settings › Plugins; read as `ctx.settings`."),
             p("installer", "moon.Installer?", "Installs archives the built-in installer gets wrong."),
             p("tool", "moon.Tool?", "An entry in the Tools menu."),
+            p(
+                "mod_action",
+                "moon.ModAction?",
+                "An entry in a mod row's context menu. The id must match the folder name.",
+            ),
             p("on", "moon.Events?", "Functions called on events."),
             p("game_db", "moon.GameDef[]?", "Games it adds, or fixes; read while the plugin is on."),
             p(
                 "permissions",
-                "(\"process\")[]?",
+                "(\"process\"|\"mod_files_read\"|\"mod_files_write\")[]?",
                 "`ctx.unsafe` modules it needs. The user is asked once; without the permission the module is absent.",
             ),
         ],
@@ -88,6 +93,48 @@ pub(super) const ALL: &[Class] = &[
         fields: &[
             p("title", "string?", "The menu entry. Default: the plugin id."),
             p("run", "fun(ctx: moon.Ctx<S>)", "Called when the entry is clicked."),
+        ],
+    },
+    Class {
+        generic: "",
+        inline: true,
+        extends: "",
+        name: "moon.ModAction",
+        summary: "An action for the regular mod whose context menu was opened.",
+        fields: &[
+            p("title", "string?", "Menu label. Default: the plugin id."),
+            p("run", "fun(ctx: moon.Ctx<S>, target: moon.ModTarget)", "Called after clicking the menu entry."),
+        ],
+    },
+    Class {
+        generic: "",
+        inline: false,
+        extends: "",
+        name: "moon.ModTarget",
+        summary: "A snapshot of the regular mod clicked by the user.",
+        fields: &[
+            p("name", "string", "The mod name."),
+            p("files", "string[]?", "Scanned relative file paths with `/` separators. Requires `mod_files_read`."),
+        ],
+    },
+    Class {
+        generic: "",
+        inline: false,
+        extends: "",
+        name: "moon.ModFileAccess",
+        summary: "File edits on the mod selected by the user.",
+        fields: &[],
+    },
+    Class {
+        generic: "",
+        inline: false,
+        extends: "",
+        name: "moon.FileEdit",
+        summary: "One mod-relative file move or bounded UTF-8 edit.",
+        fields: &[
+            p("from", "string", "An existing path from the target's file list."),
+            p("to", "string?", "Destination. Defaults to `from`."),
+            p("replace", "{ from: string, to: string }[]?", "Ordered literal text replacements."),
         ],
     },
     Class {
@@ -219,7 +266,10 @@ pub(super) const ALL: &[Class] = &[
         extends: "",
         name: "moon.Unsafe",
         summary: "Modules of the permissions the plugin has (`permissions` of the plugin table).",
-        fields: &[p("process", "moon.Process?", "With the `process` permission.")],
+        fields: &[
+            p("process", "moon.Process?", "With the `process` permission."),
+            p("mod_files", "moon.ModFileAccess?", "During a mod action with the `mod_files_write` permission."),
+        ],
     },
     Class {
         generic: "",

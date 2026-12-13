@@ -17,6 +17,7 @@ pub(crate) mod lua_ask;
 pub(crate) mod lua_permissions;
 mod lua_settings;
 mod menu;
+mod menu_settings;
 pub(crate) mod mod_info;
 mod mod_menu;
 mod mod_pane;
@@ -73,6 +74,7 @@ impl App {
         self.fomod_window();
         self.place_ask_window();
         self.lua_ask_window();
+        self.lua_mod_action_window();
         self.lua_permission_window();
         self.theme_editor_window();
         self.tool_window();
@@ -81,6 +83,7 @@ impl App {
 
     fn grid(&mut self, ui: &mut Ui) {
         let Some(session) = &self.session else { return };
+        let mod_actions = self.lua_mod_actions(&session.instance.game.id);
         grid::Grid {
             session,
             registry: &self.registry,
@@ -89,6 +92,7 @@ impl App {
             drag: &mut self.drag,
             cache: &mut self.rows,
             actions: &mut self.actions,
+            mod_actions: &mod_actions,
             overwrite_picked: self.overwrite_selected,
         }
         .show(ui);

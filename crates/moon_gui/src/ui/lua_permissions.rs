@@ -25,6 +25,8 @@ use crate::app::{
 pub(crate) fn describe(permission: &str) -> String {
     match permission {
         "process" => tf(k::plugins::PERM_PROCESS, &[("app", crate::APP_NAME)]),
+        moon_lua::MOD_FILES_READ => t(k::plugins::PERM_MOD_FILES_READ).to_owned(),
+        moon_lua::MOD_FILES_WRITE => t(k::plugins::PERM_MOD_FILES_WRITE).to_owned(),
         other => other.to_owned(),
     }
 }

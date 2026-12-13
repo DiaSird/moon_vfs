@@ -137,6 +137,8 @@
     "open_game_data": "Open game data folder",
     "open_origin": "Open origin in Explorer",
     "perm_process": "Change the CPUs and the priority of programs {app} started",
+    "perm_mod_files_read": "List files in a mod you open from its context menu",
+    "perm_mod_files_write": "Rename and edit files in a mod you open from its context menu",
     "permission_hint": "These run outside the sandbox: allow only what you expect this plugin to do. You can change this in Settings › Plugins.",
     "permission_title": "Plugin permissions",
     "permissions": "Permissions",
@@ -322,7 +324,22 @@
     "use_mo2_s_key": "Use MO2's key",
     "user_id": "User ID"
   },
+  "mod_menu": {
+    "tab": "MOD Menu",
+    "instance": "Customize MOD menus for {instance}",
+    "open_instance": "Open an instance to customize its MOD menus.",
+    "mod_row": "MOD row",
+    "separator_row": "Separator row",
+    "foreign_row": "Unmanaged MOD row",
+    "row_all_mods": "All mods submenu",
+    "contents": "Menu contents",
+    "commands": "Available commands",
+    "remove": "Remove item",
+    "reset": "Restore default menu",
+    "divider": "Menu divider"
+  },
   "mods": {
+    "actions": "Actions",
     "active": "Active:",
     "all_mods": "All mods",
     "archive_missing": "{mod}: the archive it was installed from is missing ({archive})",

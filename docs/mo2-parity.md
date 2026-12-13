@@ -14,6 +14,7 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 ## Main window
 
 ### Menu bar
+
 - [x] File: manage instances (Change instance), install mod, exit
 - [x] File › Visit Nexus
 - [x] Tools: profiles, executables, settings
@@ -24,12 +25,14 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [x] Help: project page
 
 ### Tool bar
+
 - [x] Change instance, refresh, executables, settings
 - [x] Install mod button, Nexus button, tools menu button (MO2 order)
 - [x] Profiles button
 - [x] Executables pinned to the tool bar (icon, click runs, right-click removes)
 
 ### Mod list pane (left)
+
 - [x] Profile combo
 - [x] List options button (menu: install, create mod / separator, backups, collapse/expand,
       enable/disable visible, refresh, export CSV)
@@ -42,10 +45,11 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [ ] Group combo (none, by category, by Nexus id)
 - [x] Filter text box
 - [~] Columns: enabled, name, conflicts, files, priority, version done; flags, content,
-      category, Nexus id, source game, installation date, notes missing
+  category, Nexus id, source game, installation date, notes missing
 - [ ] Separator colors on the scroll bar; conflict markers on the scroll bar
 
 ### Mod list context menu
+
 - [x] Create empty mod / separator above
 - [x] Create empty mod below, separator below
 - [x] Create empty mod inside (a separator)
@@ -74,11 +78,13 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
       selected mods (row menu, MO2's forced update check)
 
 ### Run area (right, top)
+
 - [x] Executables combo with icons, `<Edit...>` entry
 - [x] Run button
 - [x] Shortcut button: tool bar, desktop, Start menu (`--instance`, `--run` arguments)
 
 ### Plugins tab
+
 - [x] List: enabled, name, origin mod, ESM/ESL flags, index, missing masters
 - [x] Sort button (LOOT)
 - [x] Load order backup: save, restore
@@ -90,22 +96,26 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [ ] Columns: flags (has INI, has BSA, …), mod index, priority
 
 ### Archives tab
+
 - [x] BSA / BA2 of the game and the mods, the providing mod, the plugin that loads each
 - [ ] Archives the game INI lists (shown as not loaded by a plugin)
 
 ### Data tab
+
 - [x] Virtual file tree with the origin of each file, refresh, filter
 - [~] Show only conflicts, show files from archives, show hidden files (only conflicts)
 - [~] Context menu: open, open with VFS, execute, execute with VFS, add as executable,
-      preview, reveal in Explorer, open mod info, hide / un-hide, save tree to text file,
-      expand / collapse all
+  preview, reveal in Explorer, open mod info, hide / un-hide, save tree to text file,
+  expand / collapse all
 
 ### Saves tab
+
 - [x] Save list (character, level, location, date, screenshot tooltip)
 - [x] Missing plugins of a save (tooltip), "Fix enabled mods…" (a providing mod per plugin)
 - [x] Delete (recycle bin)
 
 ### Downloads tab
+
 - [x] List, install / reinstall, refresh, filter, open folder, install from file
 - [x] Nexus downloads from `nxm://` links: progress, cancel, MO2's `.meta`; the link goes to
       the open window, or opens the instance of its game
@@ -117,12 +127,14 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [x] Columns: name, size, status, date
 
 ### Status bar and log
+
 - [x] Status line
 - [x] Log window (View → Log): every message of the run, copy, clear
 
 ## Dialogs
 
 ### Settings (MO2 tabs)
+
 - [~] General: confirmations, download notifications, center dialogs …
 - [x] Theme (look)
 - [ ] Mod list: separator colors on scroll bar, display mods installed outside,
@@ -136,6 +148,7 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [ ] Diagnostics: log level, crash dumps
 
 ### Executables (editor)
+
 - [x] Add, remove, up, down
 - [x] Title, binary, start in, arguments, Steam App ID, create files in mod, hide
 - [ ] Reset to the game's defaults
@@ -143,16 +156,19 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
 - [ ] Minimize while running
 
 ### Profiles
+
 - [x] Create, copy, rename, remove, select
 - [x] Profile-specific save games, profile-specific game INI files
 - [x] Automatic archive invalidation
 - [ ] Transfer saves
 
 ### Mod information
+
 - [~] Tabs: conflicts and general (meta) done; text files, INI files, images, optional
-      plugins, categories, Nexus info, file tree, previous / next mod missing
+  plugins, categories, Nexus info, file tree, previous / next mod missing
 
 ### Instances
+
 - [x] Create (game, paths, MO2 import)
 - [x] MO2 global instances (`%LOCALAPPDATA%/ModOrganizer`) listed for one-click import;
       games known only to MO2 plugins get a guessed definition to check
@@ -160,6 +176,7 @@ Legend: `[x]` done, `[~]` partial, `[ ]` missing.
       switch; Steam games are listed as candidates, never created unasked
 
 ### Install
+
 - [x] Archive install with name guess, replace
 - [x] FOMOD installer (extraction progress in the status bar)
 - [x] Drop archives on the mod list: installed at the row under the pointer (insertion

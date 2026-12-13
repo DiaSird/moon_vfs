@@ -22,7 +22,7 @@ pub enum AskKind {
     /// Yes or no; answered with [`Answer::Yes`] or cancelled.
     Confirm(String),
     /// One of `choices`; answered with [`Answer::Choice`].
-    Choose { text: String, choices: Vec<String> },
+    Choose { text: String, choices: Vec<String>, submit: Option<String> },
 }
 
 /// The user's answer; `None` (or a dropped [`Ask`]) is a cancel.
@@ -74,9 +74,11 @@ fn ask(lua: &Lua, title: &str, kind: AskKind) -> Option<Answer> {
             AskKind::Fields(fields.into_iter().map(|f| Field { label: tr(&f.label), ..f }).collect())
         }
         AskKind::Confirm(text) => AskKind::Confirm(tr(&text)),
-        AskKind::Choose { text, choices } => {
-            AskKind::Choose { text: tr(&text), choices: choices.iter().map(|c| tr(c)).collect() }
-        }
+        AskKind::Choose { text, choices, submit } => AskKind::Choose {
+            text: tr(&text),
+            choices: choices.iter().map(|c| tr(c)).collect(),
+            submit: submit.map(|s| tr(&s)),
+        },
     };
     let (reply, answer) = crossbeam_channel::bounded(1);
     {
@@ -125,7 +127,7 @@ pub(crate) fn add(lua: &Lua, ui: &Table) -> mlua::Result<()> {
         if choices.is_empty() {
             return Err(mlua::Error::runtime("choose: no choices"));
         }
-        let kind = AskKind::Choose { text: text(&t, "text")?, choices: choices.clone() };
+        let kind = AskKind::Choose { text: text(&t, "text")?, choices: choices.clone(), submit: t.get("submit")? };
         match ask(lua, &text(&t, "title")?, kind) {
             // Lua counts from 1; the text comes along so the plugin need not look it up.
             Some(Answer::Choice(i)) if i < choices.len() => Ok((Some(i + 1), Some(choices[i].clone()))),

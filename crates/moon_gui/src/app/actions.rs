@@ -39,6 +39,7 @@ pub(crate) enum Action {
     SaveSettings,
     /// Run a Lua plugin's tool, by plugin id.
     LuaTool(String),
+    RunLuaModCommand(String, String, ModId),
     /// Look a mod's archive up on Nexus by its MD5 (MO2's "Query info").
     QueryNexus(ModId),
     /// Select the overwrite row: the Files tab lists what games and tools wrote there.
@@ -71,6 +72,22 @@ pub(crate) enum Action {
 
 impl App {
     pub(super) fn apply(&mut self, action: Action) {
+        if self.mod_edit_is_running()
+            && matches!(
+                &action,
+                Action::OpenInstance(_)
+                    | Action::CloseInstance
+                    | Action::SwitchProfile(_)
+                    | Action::Run(_)
+                    | Action::Rescan
+                    | Action::Manage(_)
+                    | Action::Install(..)
+                    | Action::ModTool(_)
+                    | Action::SaveInstance(_)
+            )
+        {
+            return;
+        }
         match action {
             Action::OpenInstance(name) => self.open_instance(&name),
             Action::ImportMo2Profiles => {
@@ -170,6 +187,7 @@ impl App {
                 self.toggled(&ids);
             }
             Action::LuaTool(id) => self.run_lua_tool(id),
+            Action::RunLuaModCommand(id, title, target) => self.run_lua_mod_action(id, title, target),
             Action::ToggleCollapsed(id) => {
                 self.settings.view.toggle_collapsed(id);
                 self.save_collapsed();
@@ -364,6 +382,7 @@ impl App {
             Done::Downloaded { id, result } => self.downloaded(id, result),
             Done::Updates(result) => self.updates_done(result),
             Done::Lua(message) => self.lua_message(message),
+            Done::LuaModEdited(token, result) => self.lua_mod_edited(token, result),
             Done::Failed(e) => self.error(e),
             Done::NexusFound { target, archive, game, quiet, result } => {
                 self.nexus_found((target, archive, game, quiet), result);

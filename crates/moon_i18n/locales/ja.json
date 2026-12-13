@@ -136,6 +136,8 @@
     "open_game_data": "ゲームの Data フォルダを開く",
     "open_origin": "元の Mod をエクスプローラで開く",
     "perm_process": "{app} が起動したプログラムの CPU と優先度の変更",
+    "perm_mod_files_read": "右クリックメニューから開いた MOD のファイル一覧の読み取り",
+    "perm_mod_files_write": "右クリックメニューから開いた MOD のファイル名と内容の変更",
     "permission_hint": "サンドボックスの外で動きます。このプラグインに期待することだけ許可してください。設定 › プラグイン で変更できます。",
     "permission_title": "プラグインの権限",
     "permissions": "権限",
@@ -321,7 +323,22 @@
     "use_mo2_s_key": "MO2 のキーを使う",
     "user_id": "ユーザー ID"
   },
+  "mod_menu": {
+    "tab": "MOD メニュー",
+    "instance": "{instance} の MOD メニューをカスタマイズ",
+    "open_instance": "MOD メニューを編集するインスタンスを開いてください。",
+    "mod_row": "MOD 行",
+    "separator_row": "区切り行",
+    "foreign_row": "管理外 MOD 行",
+    "row_all_mods": "Mod 全般サブメニュー",
+    "contents": "表示する項目",
+    "commands": "追加できるコマンド",
+    "remove": "項目を外す",
+    "reset": "デフォルトに戻す",
+    "divider": "メニューの区切り線"
+  },
   "mods": {
+    "actions": "アクション",
     "active": "有効:",
     "all_mods": "Mod 全般",
     "archive_missing": "{mod}: インストール元のアーカイブがない ({archive})",

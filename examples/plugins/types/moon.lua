@@ -1,5 +1,5 @@
 ---@meta
--- moon_vfs 0.1.1: written by moon_vfs, changes are overwritten.
+-- moon_vfs 0.2.0: written by moon_vfs, changes are overwritten.
 
 ---Load a module of the plugin's folder: `name.lua`, `lib/name.lua` or `name/init.lua` (dots are
 ---folders), run once and kept. `require("init")` is the plugin's table; `require("moon.test")`
@@ -38,6 +38,11 @@ function require(name) end
 ---- `title`: The menu entry. Default: the plugin id.
 ---- `run`: Called when the entry is clicked.
 ---
+---# `mod_action`
+---An action for the regular mod whose context menu was opened.
+---- `title`: Menu label. Default: the plugin id.
+---- `run`: Called after clicking the menu entry.
+---
 ---# `on`
 ---Functions called on events, for the plugins of the open game.
 ---- `instance_opened`: An instance was opened.
@@ -58,9 +63,10 @@ function require(name) end
 ---@field settings moon.Field[]? Settings the user edits in Settings › Plugins; read as `ctx.settings`.
 ---@field installer { priority: integer?, supported: (fun(tree: moon.Tree, ctx: moon.Ctx<S>): boolean)?, install: fun(tree: moon.Tree, ctx: moon.Ctx<S>): moon.Tree? }? Installs archives the built-in installer gets wrong.
 ---@field tool { title: string?, run: fun(ctx: moon.Ctx<S>) }? An entry in the Tools menu.
+---@field mod_action { title: string?, run: fun(ctx: moon.Ctx<S>, target: moon.ModTarget) }? An entry in a mod row's context menu. The id must match the folder name.
 ---@field on { instance_opened: (fun(ctx: moon.Ctx<S>))?, profile_changed: (fun(ctx: moon.Ctx<S>, old: string, new: string))?, installed: (fun(ctx: moon.Ctx<S>, name: string))?, mod_toggled: (fun(ctx: moon.Ctx<S>, names: string[], enabled: boolean))?, before_run: (fun(ctx: moon.Ctx<S>, run: moon.Run): boolean?)?, after_run: (fun(ctx: moon.Ctx<S>, run: moon.Run, exit_code: integer?))?, started: (fun(ctx: moon.Ctx<S>, run: moon.Run, pid: integer))? }? Functions called on events.
 ---@field game_db moon.GameDef[]? Games it adds, or fixes; read while the plugin is on.
----@field permissions ("process")[]? `ctx.unsafe` modules it needs. The user is asked once; without the permission the module is absent.
+---@field permissions ("process"|"mod_files_read"|"mod_files_write")[]? `ctx.unsafe` modules it needs. The user is asked once; without the permission the module is absent.
 
 ---A setting, or a field of `ctx.ui.ask`.
 ---@class moon.Field
@@ -71,6 +77,34 @@ function require(name) end
 ---@field min number? `number` only.
 ---@field max number? `number` only.
 ---@field choices string[]? `choice` only.
+
+---A snapshot of the regular mod clicked by the user.
+---@class moon.ModTarget
+---@field name string The mod name.
+---@field files string[]? Scanned relative file paths with `/` separators. Requires `mod_files_read`.
+
+---File edits on the mod selected by the user.
+---@class moon.ModFileAccess
+local ModFileAccess = {}
+
+---Request a batch of file edits on the mod selected by the user.
+---
+---# Note
+---The host validates and applies the batch after the callback returns successfully.
+---
+---# Example
+---```lua
+---ctx.unsafe.mod_files.edit({ { from = 'old.txt', to = 'new.txt' } }, 'Renamed old.txt')
+---```
+---@param plan moon.FileEdit[] Moves and optional UTF-8 substitutions.
+---@param success string Log text after a successful edit.
+function ModFileAccess.edit(plan, success) end
+
+---One mod-relative file move or bounded UTF-8 edit.
+---@class moon.FileEdit
+---@field from string An existing path from the target's file list.
+---@field to string? Destination. Defaults to `from`.
+---@field replace { from: string, to: string }[]? Ordered literal text replacements.
 
 ---What a call sees of moon_vfs, and what it may ask for. Valid for that call only.
 ---@class moon.Ctx<S>
@@ -293,11 +327,14 @@ function Ui.confirm(question) end
 ---# Errors
 ---When there are no choices.
 ---
+---# Note
+---With `submit`, a searchable list waits for the user to select a choice and press the named button.
+---
 ---# Example
 ---```lua
 ---local i, name = ctx.ui.choose { text = "Which?", choices = { "a", "b" } }
 ---```
----@param question { title: string?, text: string?, choices: string[] }
+---@param question { title: string?, text: string?, choices: string[], submit: string? }
 ---@return integer?
 ---@return string?
 function Ui.choose(question) end
@@ -305,6 +342,7 @@ function Ui.choose(question) end
 ---Modules of the permissions the plugin has (`permissions` of the plugin table).
 ---@class moon.Unsafe
 ---@field process moon.Process? With the `process` permission.
+---@field mod_files moon.ModFileAccess? During a mod action with the `mod_files_write` permission.
 
 ---Programs Moon VFS started (the `pid` of the `started` event), and no other.
 ---@class moon.Process

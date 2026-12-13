@@ -121,6 +121,29 @@ impl Instance {
         Ok(self.store.put(ns::INSTANCE, &self.name, &self.config)?)
     }
 
+    /// Save a context-menu layout for this instance. `None` restores its default.
+    ///
+    /// # Errors
+    /// Fails on a store error and restores the previous layout.
+    pub fn set_mod_menu_layout(&mut self, menu: &str, layout: Option<Vec<String>>) -> Result<()> {
+        let layouts = &mut self.config.mod_menu_layouts;
+        let before = match layout {
+            Some(items) => layouts.insert(menu.to_owned(), items),
+            None => layouts.remove(menu),
+        };
+
+        if let Err(error) = self.save() {
+            let layouts = &mut self.config.mod_menu_layouts;
+            if let Some(items) = before {
+                layouts.insert(menu.to_owned(), items);
+            } else {
+                layouts.remove(menu);
+            }
+            return Err(error);
+        }
+        Ok(())
+    }
+
     /// The home's store (for per-instance rows such as plugin orders).
     pub const fn store(&self) -> &moon_store::Store {
         &self.store
@@ -186,7 +209,7 @@ impl Instance {
     /// Fails when the mods directory cannot be listed.
     pub fn installed_mods(&self) -> Result<Vec<String>> {
         let mut names = list_dirs(&self.mods_dir())?;
-        names.retain(|n| !n.starts_with(crate::install::TMP_PREFIX));
+        names.retain(|n| !n.starts_with(crate::install::TMP_PREFIX) && !n.starts_with(crate::mod_edit::WORK_PREFIX));
         Ok(names)
     }
 

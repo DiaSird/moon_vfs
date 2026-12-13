@@ -12,7 +12,10 @@
 //!
 //! A relative path is relative to `%BASE_DIR%`.
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::{Path, PathBuf},
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -90,6 +93,12 @@ pub struct InstanceConfig {
     pub selected_profile: String,
     #[serde(default)]
     pub executables: Vec<Executable>,
+    /// Lua plugin IDs omitted from the default Actions submenu.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    hidden_mod_actions: BTreeSet<String>,
+    /// Custom layouts keyed by menu. A missing entry uses the default layout.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) mod_menu_layouts: BTreeMap<String, Vec<String>>,
 }
 
 mod defaults {
@@ -124,7 +133,19 @@ impl InstanceConfig {
             downloads_dir: defaults::downloads(),
             selected_profile: defaults::profile(),
             executables: Vec::new(),
+            hidden_mod_actions: BTreeSet::new(),
+            mod_menu_layouts: BTreeMap::new(),
         }
+    }
+
+    /// Whether a plugin action is included in the default Actions submenu.
+    pub fn mod_action_visible(&self, plugin: &str) -> bool {
+        !self.hidden_mod_actions.contains(plugin)
+    }
+
+    /// The saved item order, or the default layout when `None`.
+    pub fn mod_menu_layout(&self, menu: &str) -> Option<&[String]> {
+        self.mod_menu_layouts.get(menu).map(Vec::as_slice)
     }
 
     /// The base directory, given the instance's own directory.

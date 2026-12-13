@@ -56,6 +56,8 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Test
         run: cargo nextest run --workspace --locked --no-tests=warn
+      - name: Lua plugin tests
+        run: cargo run --locked -p xtask -- test-plugin
       - name: Doc tests
         run: cargo test --workspace --doc --locked
 

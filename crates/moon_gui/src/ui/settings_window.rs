@@ -20,9 +20,10 @@ pub(crate) mod tab {
     pub(crate) const NEXUS: usize = 4;
     pub(crate) const WORKAROUNDS: usize = 5;
     pub(crate) const PLUGINS: usize = 6;
+    pub(crate) const MOD_MENU: usize = 7;
     use moon_i18n::{Key, k};
 
-    pub(super) const TITLES: [Key; 7] = [
+    pub(super) const TITLES: [Key; 8] = [
         k::common::GENERAL,
         k::settings::THEME,
         k::settings::PATHS_TAB,
@@ -30,6 +31,7 @@ pub(crate) mod tab {
         k::settings::NEXUS_TAB,
         k::settings::WORKAROUNDS,
         k::plugins::TAB,
+        k::mod_menu::TAB,
     ];
 }
 
@@ -76,6 +78,7 @@ impl App {
                     tab::NEXUS => self.nexus_tab(ui),
                     tab::WORKAROUNDS => launch(ui, &mut self.settings),
                     tab::PLUGINS => self.lua_tab(ui),
+                    tab::MOD_MENU => self.mod_menu_tab(ui),
                     _ => {}
                 }
             },

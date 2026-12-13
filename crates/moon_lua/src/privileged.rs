@@ -10,8 +10,14 @@ use mlua::{Lua, Table};
 use crate::{api::bind, ctx::Effect, snapshot::Snapshot};
 
 /// Every permission a manifest may ask for, with what it allows.
-pub const PERMISSIONS: &[(&str, &str)] =
-    &[("process", "Change the CPUs and the priority of programs Moon VFS started.")];
+pub const PERMISSIONS: &[(&str, &str)] = &[
+    ("process", "Change the CPUs and the priority of programs Moon VFS started."),
+    (MOD_FILES_READ, "List the files in a mod you open from its context menu."),
+    (MOD_FILES_WRITE, "Rename and edit files in a mod you open from its context menu."),
+];
+
+pub const MOD_FILES_READ: &str = "mod_files_read";
+pub const MOD_FILES_WRITE: &str = "mod_files_write";
 
 /// A process priority `set_priority` takes, as Moon VFS's program editor offers them
 /// (no realtime: it can freeze the system).
@@ -51,6 +57,9 @@ pub(crate) fn add(lua: &Lua, ctx: &Table, snap: &Snapshot, granted: &BTreeSet<St
             Ok(())
         })?;
         module.set("process", process)?;
+    }
+    if granted.contains(MOD_FILES_WRITE) {
+        crate::mod_action::add(lua, &module)?;
     }
     ctx.set("unsafe", module)
 }

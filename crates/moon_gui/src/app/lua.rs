@@ -13,6 +13,10 @@ use serde::{Deserialize, Serialize};
 
 use super::App;
 
+mod mod_action;
+use mod_action::ModAction;
+pub(crate) use mod_action::ModActionState;
+
 /// Store key (settings namespace) of [`Stored`].
 const KEY: &str = "lua_plugins";
 
@@ -48,6 +52,8 @@ pub(crate) struct LuaPlugins {
     pub games: Option<Vec<moon_core::GameDef>>,
     /// The instance to open once the plugins load: its game may be one of theirs.
     pub open_after_load: Option<String>,
+    pub mod_action: Option<ModAction>,
+    next_action: u64,
 }
 
 impl App {
@@ -82,6 +88,8 @@ impl App {
             permission_asks: Default::default(),
             games: None,
             open_after_load: None,
+            mod_action: None,
+            next_action: 0,
         });
     }
 
@@ -106,6 +114,7 @@ impl App {
                 self.plugin_games_loaded();
             }
             Message::Ask(ask) => lua.asks.push_back(crate::ui::lua_ask::Pending::new(ask)),
+            Message::ModAction { token, result } => self.lua_mod_plan(token, result),
             Message::Done(outcome) => {
                 let id = outcome.plugin;
                 for effect in outcome.effects {

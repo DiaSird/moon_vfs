@@ -15,6 +15,7 @@ use crate::app::{Action, Drag};
 pub(super) struct Row<'a> {
     pub session: &'a Session,
     pub registry: &'a Registry,
+    pub mod_actions: &'a [(String, String)],
     pub view: &'a ViewState,
     /// Columns to draw, in order: (index in the registry, width).
     pub cols: &'a [(usize, f32)],
@@ -168,7 +169,7 @@ impl Row<'_> {
             ));
         }
         resp.context_menu(|ui| {
-            if let Some(action) = crate::ui::mod_menu::row(ui, self.session, selection, id) {
+            if let Some(action) = crate::ui::mod_menu::row(ui, self.session, selection, id, self.mod_actions) {
                 out.action = Some(action);
             }
         });

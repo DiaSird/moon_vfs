@@ -108,6 +108,8 @@ pub struct Info {
     pub installer: Option<i64>,
     /// The Tools menu entry, when the plugin has a tool.
     pub tool: Option<String>,
+    /// An entry in a regular mod's context menu.
+    pub mod_action: Option<String>,
     /// Names of the events it handles.
     pub events: Vec<String>,
     /// The `ctx.unsafe` modules it asks for (see [`crate::PERMISSIONS`]).
@@ -147,6 +149,21 @@ impl Info {
             Some(tool) => Some(tool.get::<Option<String>>("title")?.unwrap_or_else(|| id.clone())),
             None => None,
         };
+        let mod_action = t
+            .get::<Option<Table>>("mod_action")?
+            .map(|action| {
+                action.get::<mlua::Function>("run")?;
+                action.get::<Option<String>>("title").map(|title| title.unwrap_or_else(|| id.clone()))
+            })
+            .transpose()?;
+        if (mod_action.is_some()
+            || permissions.iter().any(|p| [crate::MOD_FILES_READ, crate::MOD_FILES_WRITE].contains(&p.as_str())))
+            && id != folder
+        {
+            return Err(mlua::Error::runtime(
+                "mod actions and mod-file permissions require the plugin id to match its folder name",
+            ));
+        }
         let mut events = Vec::new();
         if let Some(on) = t.get::<Option<Table>>("on")? {
             for pair in on.pairs::<String, LuaValue>() {
@@ -168,6 +185,7 @@ impl Info {
             settings: fields(t.get("settings")?)?,
             installer,
             tool,
+            mod_action,
             events,
             permissions,
             game_db: game_db(t.get("game_db")?)?,
@@ -202,7 +220,7 @@ mod tests {
     fn reads_the_plugin_table() {
         let i = info(
             r#"return {
-                name = "Wilds", version = "1.0", license = "MIT OR Apache-2.0", games = { "monsterhunterwilds" },
+                name = "Example plugin", version = "1.0", license = "MIT OR Apache-2.0", games = { "example_game" },
                 settings = {
                     { id = "on", kind = "bool", label = "On", default = true },
                     { id = "mode", kind = "choice", choices = { "a", "b" } },
@@ -215,13 +233,13 @@ mod tests {
         );
         assert_eq!(
             (i.id.as_str(), i.name.as_str(), i.installer, i.tool.as_deref()),
-            ("folder", "Wilds", Some(50), Some("Rename"))
+            ("folder", "Example plugin", Some(50), Some("Rename"))
         );
         assert_eq!(i.events, ["before_run"]);
         assert_eq!(i.license, "MIT OR Apache-2.0");
         let defaults: Vec<_> = i.settings.iter().map(|f| f.default.clone()).collect();
         assert_eq!(defaults, [Value::Bool(true), Value::Text("a".into()), Value::Number(2.0)]);
-        assert!(i.applies_to("MonsterHunterWilds") && !i.applies_to("skyrimse"));
+        assert!(i.applies_to("EXAMPLE_GAME") && !i.applies_to("another_game"));
         let stored = Values::from([("n".to_owned(), Value::Number(5.0)), ("gone".to_owned(), Value::Bool(true))]);
         assert_eq!(i.settings_with(&stored).len(), 3);
         assert_eq!(i.settings_with(&stored)["n"], Value::Number(5.0));

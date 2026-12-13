@@ -13,6 +13,7 @@ mod host;
 mod json;
 mod locale;
 mod manifest;
+mod mod_action;
 mod paths;
 mod privileged;
 mod sandbox;
@@ -35,8 +36,9 @@ pub use self::{
     host::Event,
     locale::Locales,
     manifest::{Field, FieldKind, Info, Value, Values},
+    mod_action::{FileEdit, ModEdit, ModTarget, Replacement},
     paths::PATHS,
-    privileged::{PERMISSIONS, PRIORITIES},
+    privileged::{MOD_FILES_READ, MOD_FILES_WRITE, PERMISSIONS, PRIORITIES},
     snapshot::{Run, Snapshot},
 };
 
@@ -73,6 +75,8 @@ pub enum Message {
     Done(Outcome),
     /// A plugin waits on a dialog: show it, then answer it (or drop it to cancel).
     Ask(Box<Ask>),
+    /// A context-menu action finished preparing its edit.
+    ModAction { token: u64, result: Result<Option<ModEdit>, String> },
 }
 
 /// What the installer plugins made of an archive.
@@ -138,6 +142,11 @@ impl Host {
     /// Run plugin `id`'s tool.
     pub fn run_tool(&self, id: String, snap: Snapshot) {
         let _ = self.jobs.send(Job::Tool { id, snap: Box::new(snap) });
+    }
+
+    /// Run a plugin's action on the MOD selected by the host.
+    pub fn run_mod_action(&self, id: String, token: u64, target: ModTarget, snap: Snapshot) -> bool {
+        self.jobs.send(Job::ModAction { id, token, target, snap: Box::new(snap) }).is_ok()
     }
 
     /// Tell every plugin of the snapshot's game about `event`.
@@ -210,13 +219,13 @@ mod tests {
         assert!(!by("off").enabled && by("off").error.is_none(), "an off plugin's code never runs");
 
         let mut snap = Snapshot::default();
-        "mhrise".clone_into(&mut snap.game.id);
+        "example_game".clone_into(&mut snap.game.id);
         let run = host.before_run(Run { program: "g.exe".into(), ..Run::default() }, snap.clone()).unwrap();
         assert_eq!(run.args, ["-skipintro"]);
 
         host.run_tool("skip_intro".into(), snap.clone());
         let Message::Done(outcome) = rx.recv_timeout(Duration::from_secs(5)).unwrap() else { panic!() };
-        assert_eq!(outcome.effects, [Effect::Notify("hello mhrise".into())]);
+        assert_eq!(outcome.effects, [Effect::Notify("hello example_game".into())]);
 
         host.event(Event::Installed { name: "M".into() }, snap);
         let Message::Done(outcome) = rx.recv_timeout(Duration::from_secs(5)).unwrap() else { panic!() };
@@ -308,11 +317,99 @@ mod tests {
     }
 
     #[test]
+    fn mod_edit_requires_a_grant_and_the_current_menu_call() {
+        let tmp = tempfile::tempdir().unwrap();
+        write(
+            tmp.path(),
+            "edit",
+            r#"local previous
+            return {
+                permissions = { "mod_files_read", "mod_files_write" },
+                games = { "example_game" },
+                mod_action = { run = function(ctx, target)
+                    if not target.files then
+                        assert(not ctx.unsafe or ctx.unsafe.mod_files)
+                        return
+                    end
+                    if not ctx.unsafe or not ctx.unsafe.mod_files then
+                        ctx.log.info(target.files[1])
+                        return
+                    end
+                    if previous then assert(not pcall(previous, {}, "stale")) end
+                    previous = ctx.unsafe.mod_files.edit
+                    previous({{from = target.files[1], to = "renamed.txt"}}, target.name)
+                end },
+                tool = { run = function(ctx)
+                    assert(not (ctx.unsafe and ctx.unsafe.mod_files))
+                    assert(not pcall(previous, {{from = "other.txt"}}, "stale"))
+                    ctx.log.info("scoped")
+                end },
+            }
+        "#,
+        );
+        write(tmp.path(), "spoof", r#"return { id = "edit", permissions = { "mod_files_write" } }"#);
+        let (tx, rx) = crossbeam_channel::unbounded();
+        let host =
+            Host::start(tmp.path().to_path_buf(), ["edit".into(), "spoof".into()].into(), BTreeMap::new(), move |m| {
+                let _ = tx.send(m);
+            });
+        let next = || rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(next(), Message::Loaded);
+        assert!(host.plugins().iter().any(|p| p.folder == "spoof" && p.error.is_some()));
+        let mut snap = Snapshot::default();
+        snap.game.id = "example_game".into();
+        let invoke = |token| {
+            assert!(host.run_mod_action(
+                "edit".into(),
+                token,
+                ModTarget { name: "Example Mod".into(), files: vec!["source.txt".into()] },
+                snap.clone()
+            ));
+        };
+        invoke(1);
+        assert_eq!(next(), Message::ModAction { token: 1, result: Ok(None) });
+        host.set_granted("edit".into(), [MOD_FILES_READ.into()].into());
+        invoke(5);
+        let Message::Done(outcome) = next() else { panic!() };
+        assert_eq!(outcome.effects, [Effect::Log(Level::Info, "source.txt".into())]);
+        assert_eq!(next(), Message::ModAction { token: 5, result: Ok(None) });
+        host.set_granted("edit".into(), [MOD_FILES_WRITE.into()].into());
+        invoke(6);
+        assert_eq!(next(), Message::ModAction { token: 6, result: Ok(None) });
+        host.set_granted("edit".into(), [MOD_FILES_READ.into(), MOD_FILES_WRITE.into()].into());
+        for token in 2..=3 {
+            invoke(token);
+            let Message::ModAction { token: got, result: Ok(Some(edit)) } = next() else { panic!() };
+            assert_eq!(got, token);
+            assert_eq!(edit.files[0].from, "source.txt");
+            assert_eq!(edit.success, "Example Mod");
+        }
+        host.run_tool("edit".into(), snap.clone());
+        let Message::Done(outcome) = next() else { panic!() };
+        assert_eq!(outcome.effects, [Effect::Log(Level::Info, "scoped".into())]);
+        host.set_granted("edit".into(), BTreeSet::new());
+        invoke(4);
+        assert_eq!(next(), Message::ModAction { token: 4, result: Ok(None) });
+    }
+
+    #[test]
     fn the_example_plugins_pass_their_tests() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/plugins");
-        for (folder, path) in host::folders(&dir) {
-            let summary = testing::run(&path);
-            assert!(summary.failed == 0 && summary.passed > 0, "{folder}:\n{}", summary.report);
-        }
+        let summary = testing::run_all(&dir);
+        assert!(summary.failed == 0 && summary.passed > 0, "{}", summary.report);
+    }
+
+    #[test]
+    fn a_plugin_without_cases_fails_the_batch() {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), "with_tests", "return {}");
+        write(dir.path(), "without_tests", "return {}");
+        let tests = dir.path().join("with_tests/tests");
+        std::fs::create_dir(&tests).unwrap();
+        std::fs::write(tests.join("test.lua"), "require('moon.test').case('passes', function() end)").unwrap();
+
+        let summary = testing::run_all(dir.path());
+        assert_eq!((summary.passed, summary.failed), (1, 1), "{}", summary.report);
+        assert!(summary.report.contains("FAILED  without_tests: no test cases"), "{}", summary.report);
     }
 }

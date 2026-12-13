@@ -170,6 +170,7 @@ pub(crate) fn record() -> Vec<Record> {
     RECORDS.with_borrow_mut(|r| *r = Some(Vec::new()));
     let built = (|| -> mlua::Result<()> {
         let lua = Lua::new();
+        lua.set_app_data(crate::mod_action::Scope::default());
         // Every permission granted: their modules are part of the API.
         let all = crate::PERMISSIONS.iter().map(|(p, _)| (*p).to_owned()).collect();
         crate::ctx::build(&lua, &crate::Snapshot::default(), &crate::Values::new(), &all)?;

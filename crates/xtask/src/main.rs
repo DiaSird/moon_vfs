@@ -7,7 +7,7 @@
 //! - `release <version>`: set the workspace version, commit, tag `v<version>` and push both;
 //!   CI tests the commit, the Release workflow builds and publishes the tag.
 //! - `lua-types`: write the LuaLS definitions of the plugin API into `examples/plugins`.
-//! - `test-plugin <dir>`: run a Lua plugin's `tests/*.lua` (as `moon_vfs --test-plugin`).
+//! - `test-plugin [dir]`: run one Lua plugin's tests, or all example plugins' tests.
 
 mod dist;
 mod release;
@@ -32,18 +32,15 @@ Tasks:
   release <version>          Set the workspace version (e.g. 0.1.0), commit, tag v<version>
                              and push them; CI tests, the Release workflow builds and publishes.
   lua-types                  Write the plugin API's LuaLS definitions into examples/plugins.
-  test-plugin <dir>          Run a Lua plugin's tests/*.lua.";
+  test-plugin [dir]          Run a Lua plugin's tests/*.lua. Omit dir to test all examples.";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["dist", rest @ ..] => dist::Options::parse(rest).and_then(|o| dist::run(&o)),
         ["release", version] => release::run(version),
-        ["test-plugin", dir] => {
-            let summary = moon_lua::testing::run(Path::new(dir));
-            print!("{}", summary.report);
-            if summary.failed > 0 || summary.passed == 0 { Err("plugin tests failed".into()) } else { Ok(()) }
-        }
+        ["test-plugin"] => report_plugin_tests(&moon_lua::testing::run_all(&root().join("examples/plugins"))),
+        ["test-plugin", dir] => report_plugin_tests(&moon_lua::testing::run(Path::new(dir))),
         ["lua-types"] => {
             let dir = root().join("examples/plugins");
             moon_lua::api::write_types(&dir).map_err(|e| format!("{}: {e}", dir.display()))
@@ -61,6 +58,11 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn report_plugin_tests(summary: &moon_lua::testing::Summary) -> Result<()> {
+    print!("{}", summary.report);
+    if summary.failed > 0 || summary.passed == 0 { Err("plugin tests failed".into()) } else { Ok(()) }
 }
 
 /// The workspace root: two levels above this crate.

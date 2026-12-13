@@ -11,6 +11,8 @@ use crate::{
     ui::dialogs::{Dialog, Then},
 };
 
+use super::mod_menu::{self, Command, Menu};
+
 pub(crate) const ROW_H: f32 = 26.0;
 
 /// Mods listed in "Move content to mod" before it scrolls.
@@ -57,34 +59,42 @@ pub(crate) fn overwrite_row(
 }
 
 fn menu(ui: &mut Ui, session: &Session, files: usize, out: &mut Vec<Action>) {
-    let dir = session.instance.overwrite_dir();
-    act(ui, out, t(k::mods::OPEN_IN_EXPLORER), true, Action::Manage(Manage::OpenPath(dir)));
-    ui.separator();
-    let prompt = Dialog::Prompt {
-        title: t(k::mods::CREATE_MOD_FROM_OVERWRITE),
-        text: String::new(),
-        then: Then::ModFromOverwrite,
-    };
-    act(ui, out, t(k::mods::CREATE_MOD_FROM_OVERWRITE_MENU), files > 0, Action::Open(prompt));
-    ui.add_enabled_ui(files > 0, |ui| {
-        ui.menu_button(t(k::mods::MOVE_OVERWRITE_TO_MOD), |ui| {
-            egui::ScrollArea::vertical().max_height(MENU_H).show(ui, |ui| {
-                for entry in session.mods().entries().iter().filter(|e| e.kind == ModKind::Regular) {
-                    if ui.add(MenuItem::new(&entry.name)).clicked() {
-                        out.push(Action::Manage(Manage::MoveOverwrite(entry.id)));
-                        ui.close();
-                    }
+    mod_menu::commands(
+        ui,
+        Menu::Overwrite,
+        session,
+        |_| true,
+        |ui, command| {
+            let label = command.title();
+            let action = match command {
+                Command::OpenFolder => Action::Manage(Manage::OpenPath(session.instance.overwrite_dir())),
+                Command::NewModFromOverwrite => Action::Open(Dialog::Prompt {
+                    title: t(k::mods::CREATE_MOD_FROM_OVERWRITE),
+                    text: String::new(),
+                    then: Then::ModFromOverwrite,
+                }),
+                Command::MoveOverwrite => {
+                    ui.add_enabled_ui(files > 0, |ui| {
+                        ui.menu_button(label, |ui| {
+                            egui::ScrollArea::vertical().max_height(MENU_H).show(ui, |ui| {
+                                for entry in session.mods().entries().iter().filter(|e| e.kind == ModKind::Regular) {
+                                    act(ui, out, &entry.name, true, Action::Manage(Manage::MoveOverwrite(entry.id)));
+                                }
+                            });
+                        });
+                    });
+                    return;
                 }
-            });
-        });
-    });
-    ui.separator();
-    let confirm = Dialog::Confirm {
-        title: t(k::mods::CLEAR_OVERWRITE),
-        message: tf(k::mods::CLEAR_OVERWRITE_Q, &[("n", &files.to_string())]),
-        then: Manage::ClearOverwrite,
-    };
-    act(ui, out, t(k::mods::CLEAR_OVERWRITE_MENU), files > 0, Action::Open(confirm));
+                Command::ClearOverwrite => Action::Open(Dialog::Confirm {
+                    title: t(k::mods::CLEAR_OVERWRITE),
+                    message: tf(k::mods::CLEAR_OVERWRITE_Q, &[("n", &files.to_string())]),
+                    then: Manage::ClearOverwrite,
+                }),
+                _ => return,
+            };
+            act(ui, out, label, files > 0 || command == Command::OpenFolder, action);
+        },
+    );
 }
 
 fn act(ui: &mut Ui, out: &mut Vec<Action>, label: &str, enabled: bool, action: Action) {

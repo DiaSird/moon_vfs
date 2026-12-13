@@ -27,6 +27,18 @@ const PATH_ERROR: &str = "When a path leaves the mod (`..`, a drive, an absolute
 
 pub(super) const ALL: &[Func] = &[
     Func {
+        class: "moon.ModFileAccess",
+        name: "edit",
+        summary: "Request a batch of file edits on the mod selected by the user.",
+        note: "The host validates and applies the batch after the callback returns successfully.",
+        example: "ctx.unsafe.mod_files.edit({ { from = 'old.txt', to = 'new.txt' } }, 'Renamed old.txt')",
+        params: &[
+            shaped("plan", "moon.FileEdit[]", "Moves and optional UTF-8 substitutions."),
+            a("success", "Log text after a successful edit."),
+        ],
+        ..Func::EMPTY
+    },
+    Func {
         class: "moon.Process",
         name: "set_affinity",
         summary: "Run the program only on these CPUs: bit `n` is logical CPU `n`.",
@@ -194,8 +206,9 @@ pub(super) const ALL: &[Func] = &[
         name: "choose",
         summary: "One of the choices; waits for the user. The index (from 1) and the text, or `nil`.",
         errors: "When there are no choices.",
+        note: "With `submit`, a searchable list waits for the user to select a choice and press the named button.",
         example: "local i, name = ctx.ui.choose { text = \"Which?\", choices = { \"a\", \"b\" } }",
-        params: &[shaped("question", "{ title: string?, text: string?, choices: string[] }", "")],
+        params: &[shaped("question", "{ title: string?, text: string?, choices: string[], submit: string? }", "")],
         ..UI
     },
     Func {

@@ -13,7 +13,7 @@ use crossbeam_channel::{Receiver, Sender};
 use mlua::{Function, Lua, Table, Value as LuaValue};
 
 use crate::{
-    InstallPlan, Message, Outcome, Plugin,
+    InstallPlan, Message, ModEdit, ModTarget, Outcome, Plugin,
     ctx::{self, Effects},
     dialog::Asker,
     locale::{Locales, Tr},
@@ -67,6 +67,7 @@ pub(crate) enum Job {
     Settings { id: String, values: Values },
     Granted { id: String, permissions: BTreeSet<String> },
     Tool { id: String, snap: Box<Snapshot> },
+    ModAction { id: String, token: u64, target: ModTarget, snap: Box<Snapshot> },
     Event { event: Event, snap: Box<Snapshot> },
     BeforeRun { run: Run, snap: Box<Snapshot>, reply: Sender<Option<Run>> },
     Install { files: Vec<String>, fomod: bool, snap: Box<Snapshot>, reply: Sender<InstallPlan> },
@@ -114,6 +115,10 @@ pub(crate) fn run(
                 state.granted.insert(id, permissions);
             }
             Job::Tool { id, snap } => state.tool(&id, &snap),
+            Job::ModAction { id, token, target, snap } => {
+                let result = state.mod_action(&id, target, &snap);
+                (state.notify)(Message::ModAction { token, result });
+            }
             Job::Event { event, snap } => state.event(&event, &snap),
             Job::BeforeRun { run, snap, reply } => {
                 let _ = reply.send(state.before_run(run, &snap));
@@ -126,6 +131,10 @@ pub(crate) fn run(
 }
 
 impl State {
+    fn granted(&self, plugin: &Info, permission: &str) -> bool {
+        plugin.permissions.iter().any(|p| p == permission)
+            && self.granted.get(&plugin.id).is_some_and(|g| g.contains(permission))
+    }
     /// Load the plugins that are on; the others are listed by folder only. Their code does
     /// not run until the user turns them on: plugins are code from strangers.
     fn reload(&mut self, enabled: &BTreeSet<String>) {
@@ -150,7 +159,7 @@ impl State {
     }
 
     /// Call `f` of plugin `at` with a fresh `ctx` and the budget; report what it asked for.
-    fn call<R>(&self, at: usize, snap: &Snapshot, f: impl FnOnce(&Lua, Table) -> mlua::Result<R>) -> Option<R> {
+    fn call<R>(&self, at: usize, snap: &Snapshot, f: impl FnOnce(&Lua, Table) -> mlua::Result<R>) -> mlua::Result<R> {
         let plugin = &self.loaded[at];
         let lua = &plugin.lua;
         lua.set_app_data(Effects::default());
@@ -170,14 +179,11 @@ impl State {
         lua.remove_app_data::<Asker>();
         lua.remove_app_data::<Tr>();
         let effects = lua.remove_app_data::<Effects>().map(|e| e.0.into_inner()).unwrap_or_default();
-        let (value, error) = match result {
-            Ok(value) => (Some(value), None),
-            Err(e) => (None, Some(e.to_string())),
-        };
-        if !effects.is_empty() || error.is_some() {
+        if !effects.is_empty() || result.is_err() {
+            let error = result.as_ref().err().map(ToString::to_string);
             (self.notify)(Message::Done(Outcome { plugin: plugin.info.id.clone(), effects, error }));
         }
-        value
+        result
     }
 
     /// The plugins on for the snapshot's game.
@@ -187,16 +193,46 @@ impl State {
 
     fn tool(&self, id: &str, snap: &Snapshot) {
         let Some(at) = self.loaded.iter().position(|p| p.info.id == id) else { return };
-        self.call(at, snap, |_, ctx| {
+        let _ = self.call(at, snap, |_, ctx| {
             let tool: Table = self.loaded[at].table.get("tool")?;
             tool.get::<Function>("run")?.call::<()>(ctx)
         });
     }
 
+    fn mod_action(&self, id: &str, target: ModTarget, snap: &Snapshot) -> Result<Option<ModEdit>, String> {
+        let at = self
+            .for_game(snap)
+            .find(|&at| {
+                let info = &self.loaded[at].info;
+                info.id == id && info.mod_action.is_some()
+            })
+            .ok_or_else(|| format!("Mod action is unavailable: {id}"))?;
+        let plugin = &self.loaded[at];
+        let can_read = self.granted(&plugin.info, crate::MOD_FILES_READ);
+        let scope = crate::mod_action::Scope::default();
+        plugin.lua.set_app_data(scope.clone());
+
+        let result = self.call(at, snap, |lua, ctx| {
+            let action: Table = plugin.table.get("mod_action")?;
+            let selected = lua.create_table()?;
+            selected.set("name", target.name)?;
+            if can_read {
+                selected.set("files", target.files)?;
+            }
+
+            action.get::<Function>("run")?.call::<()>((ctx, selected))
+        });
+
+        plugin.lua.remove_app_data::<crate::mod_action::Scope>();
+        let edit = scope.take();
+        result.map_err(|error| error.to_string())?;
+        Ok(edit)
+    }
+
     fn event(&self, event: &Event, snap: &Snapshot) {
         for at in self.for_game(snap).collect::<Vec<_>>() {
             let Some(f) = handler(&self.loaded[at].table, event.name()) else { continue };
-            self.call(at, snap, |lua, ctx| match event {
+            let _ = self.call(at, snap, |lua, ctx| match event {
                 Event::InstanceOpened => f.call::<()>(ctx),
                 Event::ProfileChanged { old, new } => f.call::<()>((ctx, old.as_str(), new.as_str())),
                 Event::Installed { name } => f.call::<()>((ctx, name.as_str())),
@@ -217,10 +253,10 @@ impl State {
                 keep.then(|| ctx::read_run(&t, &run)).transpose()
             });
             match changed {
-                Some(Some(next)) => run = next,
-                Some(None) => return None,
+                Ok(Some(next)) => run = next,
+                Ok(None) => return None,
                 // A broken plugin does not stop the game: its error is reported.
-                None => {}
+                Err(_) => {}
             }
         }
         Some(run)
@@ -254,9 +290,9 @@ impl State {
             });
             let plugin = self.loaded[at].info.id.clone();
             match plan {
-                Some(Some(Some(moves))) => return InstallPlan::Moves { plugin, moves },
-                Some(Some(None)) => return InstallPlan::Cancel { plugin },
-                Some(None) | None => {}
+                Ok(Some(Some(moves))) => return InstallPlan::Moves { plugin, moves },
+                Ok(Some(None)) => return InstallPlan::Cancel { plugin },
+                Ok(None) | Err(_) => {}
             }
         }
         InstallPlan::Builtin
