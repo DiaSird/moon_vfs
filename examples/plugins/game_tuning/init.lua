@@ -1,7 +1,7 @@
 -- Gives every program started from moon_vfs (and a game its launcher starts) the CPUs and
 -- the priority below. Needs the `process` permission: moon_vfs asks once when it is turned on.
 ---@class game_tuning.Settings
----@field cpus integer
+---@field cpus number
 ---@field priority "idle"|"below_normal"|"normal"|"above_normal"|"high"
 
 ---@type moon.Plugin<game_tuning.Settings>

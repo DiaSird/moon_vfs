@@ -8,8 +8,8 @@
 ---@class pak_installer.Settings
 ---@field folder string
 
-local PAK = { pak = true, utoc = true, ucas = true }
-local DOCS = { txt = true, md = true, pdf = true, jpg = true, png = true, url = true }
+local PAK <const> = { pak = true, utoc = true, ucas = true }
+local DOCS <const> = { txt = true, md = true, pdf = true, jpg = true, png = true, url = true }
 
 ---@param name string
 ---@return string?
@@ -56,7 +56,7 @@ return {
       return paks > 0 and paks_dir(ctx) ~= nil
     end,
     install = function(tree, ctx)
-      local target = paks_dir(ctx) .. "/" .. ctx.settings.folder
+      local target = assert(paks_dir(ctx)) .. "/" .. ctx.settings.folder
       for _, file in ipairs(tree:files()) do
         local e = ext(file:name())
         if e and PAK[e] then
