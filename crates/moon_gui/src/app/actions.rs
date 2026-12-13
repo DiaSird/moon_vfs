@@ -509,8 +509,10 @@ impl App {
             ));
             return;
         }
-        let program = session.instance.expand(&exe.binary);
-        let cwd = (!exe.working_dir.is_empty()).then(|| session.instance.expand(&exe.working_dir));
+        // A program in a mod's `%GAME_DIR%/` folder runs from the game folder, where it is placed.
+        let program = session.in_game_folder(&session.instance.expand(&exe.binary));
+        let cwd =
+            (!exe.working_dir.is_empty()).then(|| session.in_game_folder(&session.instance.expand(&exe.working_dir)));
         // Without it, a Steam game started outside Steam asks Steam to start it again: that
         // copy is not hooked (no mods) and Steam warns of "custom arguments". MO2 sets it too.
         let app_id = Some(exe.steam_app_id.trim().to_owned())
@@ -520,10 +522,14 @@ impl App {
         let env = app_id
             .map(|id| vec![("SteamAppId".into(), id.clone().into()), ("SteamGameId".into(), id.into())])
             .unwrap_or_default();
+        let plan = session.plan_to(Some(&exe.output_mod));
+        let root_save = moon_core::Session::root_save_dir(&plan)
+            .unwrap_or_else(|| session.instance.overwrite_dir().join(moon_core::session::root::DIR_NAME));
+        let root = (session.root_files(&plan), root_save);
         let launch = Launch {
             title: exe.title.clone(),
             spec: LaunchSpec { program, args: split_args(&exe.arguments), cwd, env },
-            plan: session.plan_to(Some(&exe.output_mod)),
+            plan,
             overlay: session.overlay().clone(),
             state_dir: session.instance.dir().to_path_buf(),
             load_order: session.load_order_files(),
@@ -532,6 +538,7 @@ impl App {
             lua: self.lua_call(),
             force_load: session.instance.game.force_load.clone(),
             game_dir: session.instance.config.game_dir.clone(),
+            root,
         };
         self.info(format!("Starting {}…", launch.title));
         let launched = std::sync::Arc::new(crate::jobs::Launched::default());
