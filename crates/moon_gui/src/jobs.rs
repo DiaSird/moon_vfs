@@ -28,8 +28,9 @@ use crate::settings::{BackendChoice, GuiSettings};
 #[derive(Debug)]
 pub(crate) enum Done {
     Opened(Result<Box<Session>, String>),
-    /// The open instance's mods were scanned again (Refresh).
-    Rescanned(Box<Session>),
+    /// The open instance's mods were scanned again (Refresh), and why the mod list could not
+    /// be brought in line with the mods directory, if it could not.
+    Rescanned(Box<Session>, Option<String>),
     /// A mod was installed into the mods directory, or the error.
     Installed(Result<moon_core::install::Installed, String>),
     /// A launched program exited: its title and (exit code, whether the profile's own INIs
@@ -129,6 +130,9 @@ pub(crate) struct Launch {
     /// relative to.
     pub force_load: Vec<moon_core::game::ForceLoad>,
     pub game_dir: PathBuf,
+    /// Mods' `%GAME_DIR%/` files, placed in the game folder for the run, and where what the game
+    /// writes there is kept (see `moon_deploy::root`).
+    pub root: (Vec<moon_overlay::PlannedFile>, PathBuf),
 }
 
 /// A program started by Run, shared with the job waiting for it: what is running, and the
@@ -308,8 +312,14 @@ impl Jobs {
     /// Scan every mod of the open instance again.
     pub(crate) fn rescan(&mut self, mut session: Session) {
         self.spawn("rescan", move || {
+            // Folders put in (or taken out of) the mods directory by hand join the list.
+            let error = match session.sync_installed() {
+                Ok(true) => session.save().err().map(|e| e.to_string()),
+                Ok(false) => None,
+                Err(e) => Some(e.to_string()),
+            };
             session.rescan_all();
-            Done::Rescanned(Box::new(session))
+            Done::Rescanned(Box::new(session), error)
         });
     }
 
@@ -333,6 +343,7 @@ impl Jobs {
                 lua,
                 force_load,
                 game_dir,
+                root: (root_files, root_save),
             } = launch;
             let mut backend_name = "";
             let mut tune_error = None;
@@ -346,6 +357,10 @@ impl Jobs {
                 // Restored when this closure returns, also on errors.
                 let _load_order = Replaced::write(load_order)?;
                 moon_core::plugins::set_file_times(&file_times).map_err(|e| e.to_string())?;
+                // Real files in the game folder for the run (ENB, the SKSE loader), before the
+                // program is looked at; taken away when this closure returns, also on errors.
+                let mut root = moon_deploy::root::RootDeploy::new(state_dir.join("root"), link_mode);
+                root.mount(&game_dir, root_files, root_save, &plan.target).map_err(|e| e.to_string())?;
                 let mut backend = make_backend(choice, link_mode, dll, &state_dir)?;
                 backend_name = backend.name();
                 // The link backend leaves the documents folder alone: say so, the game would
@@ -399,7 +414,7 @@ impl Jobs {
                     pids.iter().for_each(|&pid| started(pid));
                     moon_deploy::wait_any(&pids, std::time::Duration::from_millis(500));
                 }
-                let unmounted = backend.unmount().and(early.unmount());
+                let unmounted = backend.unmount().and(early.unmount()).and(root.unmount().map(drop));
                 let code = run.map_err(|e| e.to_string())?;
                 exit = Some(code);
                 unmounted.map_err(|e| e.to_string())?;

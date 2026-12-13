@@ -142,7 +142,9 @@ impl Extracted {
         };
         meta.write(&dir)?;
         let name = dir.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        Ok(Installed { name, dir, archive: Some(self.archive.clone()) })
+        // A folder install has no archive for a Nexus lookup by MD5.
+        let archive = self.archive.is_file().then(|| self.archive.clone());
+        Ok(Installed { name, dir, archive })
     }
 }
 

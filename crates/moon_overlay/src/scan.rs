@@ -85,6 +85,21 @@ impl ModFiles {
         self.files.is_empty()
     }
 
+    /// Take the files below the top folder `dir` (folded, e.g. `root`) out of the index and
+    /// return them, paths unchanged: files a mod puts somewhere else than the target.
+    pub fn split_off_dir(&mut self, dir: &str) -> Vec<FileEntry> {
+        let below = |f: &FileEntry| {
+            f.key.len() > dir.len() + 1 && f.key.starts_with(dir) && f.key.as_bytes()[dir.len()] == b'/'
+        };
+        if !self.files.iter().any(below) {
+            return Vec::new();
+        }
+        let (taken, kept): (Vec<FileEntry>, Vec<FileEntry>) =
+            std::mem::take(&mut self.files).into_vec().into_iter().partition(below);
+        self.files = kept.into_boxed_slice();
+        taken
+    }
+
     /// Look a folded key up in this mod.
     pub fn get(&self, key: &str) -> Option<&FileEntry> {
         self.files.binary_search_by(|f| (*f.key).cmp(key)).ok().map(|i| &self.files[i])
@@ -180,6 +195,21 @@ mod tests {
         let path = root.join(rel);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, rel).unwrap();
+    }
+
+    #[test]
+    fn split_off_dir_takes_only_that_top_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        for rel in ["Root/d3d11.dll", "Root/enbseries/a.ini", "rootless.esp", "textures/root/x.dds"] {
+            write(dir.path(), rel);
+        }
+        let mut files = scan_dir(dir.path()).unwrap();
+        let taken = files.split_off_dir("root");
+        let taken: Vec<&str> = taken.iter().map(|f| &*f.rel).collect();
+        assert_eq!(taken, ["Root/d3d11.dll", "Root/enbseries/a.ini"]);
+        let kept: Vec<&str> = files.iter().map(|f| &*f.key).collect();
+        assert_eq!(kept, ["rootless.esp", "textures/root/x.dds"]);
+        assert!(files.split_off_dir("root").is_empty());
     }
 
     #[test]

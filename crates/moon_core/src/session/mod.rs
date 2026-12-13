@@ -15,6 +15,7 @@ mod order_sync;
 mod overwrite;
 mod parless;
 mod plugins;
+pub mod root;
 
 pub use self::{
     archives::Archive,
@@ -24,7 +25,10 @@ pub use self::{
     manage::validate_name,
 };
 
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use moon_overlay::{ExtraKind, ExtraLink, LayerConflicts, ModFiles, MountPlan, Overlay, scan_dir, scan_dirs};
 use rayon::prelude::*;
@@ -39,6 +43,9 @@ pub struct Session {
     /// Scans by mod id. Ids are stable for the life of the session, so a resolve looks scans
     /// up without building a key string per mod.
     scans: FxHashMap<ModId, Arc<ModFiles>>,
+    /// Files of each mod's `%GAME_DIR%/` folder, for the game folder instead of the data folder
+    /// (see [`root`]); empty when the data folder is the game folder.
+    roots: FxHashMap<ModId, Vec<moon_overlay::FileEntry>>,
     /// `meta.ini` of each mod (separators included: they carry the color).
     metas: FxHashMap<ModId, ModMeta>,
     overwrite: Arc<ModFiles>,
@@ -66,6 +73,7 @@ impl Session {
             instance,
             profile,
             scans: FxHashMap::default(),
+            roots: FxHashMap::default(),
             metas: FxHashMap::default(),
             overwrite: Arc::default(),
             plugin_state: plugins::PluginState::default(),
@@ -123,7 +131,19 @@ impl Session {
             .map(|e| (e.id, mods_dir.join(&*e.name)))
             .unzip();
         let scans = scan_dirs(&dirs);
-        self.scans = ids.into_iter().zip(scans).map(|(id, s)| (id, Arc::new(s.unwrap_or_default()))).collect();
+        let split = self.splits_root();
+        self.roots.clear();
+        self.scans = ids
+            .into_iter()
+            .zip(scans)
+            .map(|(id, s)| {
+                let mut files = s.unwrap_or_default();
+                if split {
+                    self.roots.insert(id, files.split_off_dir(root::DIR));
+                }
+                (id, Arc::new(files))
+            })
+            .collect();
         self.plugin_state.by_mod = self.scans.iter().map(|(&id, files)| (id, plugins::root_plugins(files))).collect();
         self.plugin_state.base = plugins::dir_plugins(&self.instance.target_dir());
         // One small file per mod: read in parallel, thousands of mods are common.
@@ -135,16 +155,37 @@ impl Session {
             .filter(|e| e.kind != ModKind::Foreign)
             .map(|e| (e.id, mods_dir.join(&*e.dir_name())))
             .collect();
-        self.metas = entries.into_par_iter().map(|(id, dir)| (id, ModMeta::read(&dir))).collect();
-        self.overwrite = Arc::new(scan_dir(&self.instance.overwrite_dir()).unwrap_or_default());
+        self.metas = entries.into_par_iter().map(|(id, dir)| (id, read_or_create_meta(&dir))).collect();
+        let mut overwrite = scan_dir(&self.instance.overwrite_dir()).unwrap_or_default();
+        if split {
+            overwrite.split_off_dir(root::DIR);
+        }
+        self.overwrite = Arc::new(overwrite);
         self.resolve();
+    }
+
+    /// Bring the mod list in line with the mods directory (folders added or removed by hand
+    /// since the profile was loaded): new folders come last, disabled. Returns whether the
+    /// list changed; then it should be saved.
+    ///
+    /// # Errors
+    /// Fails when the mods directory cannot be listed.
+    pub fn sync_installed(&mut self) -> Result<bool> {
+        let installed = self.instance.installed_mods()?;
+        let before: Vec<(ModId, bool)> = self.profile.mods.entries().iter().map(|e| (e.id, e.enabled)).collect();
+        self.profile.mods.reconcile(installed.iter().map(String::as_str));
+        let after = self.profile.mods.entries().iter().map(|e| (e.id, e.enabled));
+        Ok(!before.iter().copied().eq(after))
     }
 
     /// Scan one mod again (after installing or editing its files) and resolve.
     pub fn rescan(&mut self, id: ModId) {
         if let Some(entry) = self.profile.mods.get(id) {
             let dir = self.mod_dir(&entry.dir_name());
-            let files = scan_dir(&dir).unwrap_or_default();
+            let mut files = scan_dir(&dir).unwrap_or_default();
+            if self.splits_root() {
+                self.roots.insert(id, files.split_off_dir(root::DIR));
+            }
             self.metas.insert(id, ModMeta::read(&dir));
             self.plugin_state.by_mod.insert(id, plugins::root_plugins(&files));
             self.scans.insert(id, Arc::new(files));
@@ -271,6 +312,16 @@ impl Session {
     }
 }
 
+/// A mod's `meta.ini`; a mod folder without one gets an empty one written, as MO2 does, so
+/// the folder is a complete mod from then on. A missing folder writes nothing.
+fn read_or_create_meta(dir: &Path) -> ModMeta {
+    let meta = ModMeta::read(dir);
+    if dir.is_dir() && !dir.join(crate::mod_meta::META_FILE).exists() {
+        let _ = meta.write(dir);
+    }
+    meta
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -319,6 +370,64 @@ mod tests {
         session.edit(|m| m.move_to(&[ids[0]], 1));
         assert_eq!(session.overlay().winner("shared.txt").and_then(|l| session.mod_of_layer(l)), Some(ids[0]));
         assert_eq!(session.plan().layers.len(), 2);
+    }
+
+    #[test]
+    fn refresh_picks_up_folders_added_by_hand_and_writes_their_meta_ini() {
+        let (tmp, home, games) = setup();
+        let instance =
+            Instance::create(&home, &games, "I", InstanceConfig::new("skyrimse", tmp.path().join("game"))).unwrap();
+        add_mod(&instance, "A", &["a.esp"]);
+        let mut session = Session::open(instance, "Default").unwrap();
+        assert!(!session.sync_installed().unwrap());
+
+        // A folder copied in by hand, without a meta.ini.
+        add_mod(&session.instance, "B", &["textures/b.dds"]);
+        assert!(session.sync_installed().unwrap());
+        session.rescan_all();
+        let names: Vec<_> = session.mods().entries().iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["A", "B"]);
+        assert!(session.mod_dir("B").join(crate::mod_meta::META_FILE).is_file());
+        let b = session.mods().find("B").unwrap();
+        assert!(!b.enabled);
+        assert_eq!(session.files(b.id).map(|f| f.len()), Some(1));
+    }
+
+    #[test]
+    fn root_folders_go_to_the_game_folder_not_the_data_overlay() {
+        let (tmp, home, games) = setup();
+        let instance =
+            Instance::create(&home, &games, "I", InstanceConfig::new("skyrimse", tmp.path().join("game"))).unwrap();
+        add_mod(
+            &instance,
+            "A",
+            &["%GAME_DIR%/d3d11.dll", "%GAME_DIR%/enbseries/a.ini", "Root/x.txt", "textures/x.dds"],
+        );
+        add_mod(&instance, "B", &["%game_dir%/D3D11.dll"]);
+        let mut session = Session::open(instance, "Default").unwrap();
+        let ids: Vec<_> = session.mods().entries().iter().map(|e| e.id).collect();
+        session.edit(|m| m.set_enabled(&ids, true));
+
+        let mut keys: Vec<_> = session.overlay().iter().map(|(k, _)| k.to_string()).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["root/x.txt", "textures/x.dds"]);
+        let plan = session.plan();
+        let root = session.root_files(&plan);
+        let got: Vec<_> = root.iter().map(|f| (f.rel.as_str(), f.source.clone())).collect();
+        let mods = session.instance.mods_dir();
+        let game = session.instance.config.game_dir.clone();
+        assert_eq!(
+            session.in_game_folder(&mods.join("A/%GAME_DIR%/skse64_loader.exe")),
+            game.join("skse64_loader.exe")
+        );
+        assert_eq!(session.in_game_folder(&mods.join("A/textures/x.dds")), mods.join("A/textures/x.dds"));
+        assert_eq!(
+            got,
+            [
+                ("D3D11.dll", mods.join("B").join("%game_dir%").join("D3D11.dll")),
+                ("enbseries/a.ini", mods.join("A").join("%GAME_DIR%").join("enbseries/a.ini")),
+            ]
+        );
     }
 
     #[test]

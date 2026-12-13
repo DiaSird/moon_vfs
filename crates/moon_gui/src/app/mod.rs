@@ -57,6 +57,9 @@ pub(crate) struct Drag {
     pub ids: Vec<ModId>,
     /// Where they would land if released now.
     pub target: Option<DropTarget>,
+    /// The collapsed separator under the pointer and since when (`egui` input time): held
+    /// there a moment, it opens so the drop can go inside its group.
+    pub hover: Option<(ModId, f64)>,
 }
 
 pub(crate) struct App {

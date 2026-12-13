@@ -15,6 +15,7 @@ pub mod early;
 mod error;
 mod launch;
 pub mod link;
+pub mod root;
 mod tune;
 #[cfg(windows)]
 pub mod usvfs;

@@ -29,6 +29,9 @@ pub(super) struct Row<'a> {
 /// Vertical move (points) before a press on a row becomes a drag: half a row.
 const DRAG_START: f32 = super::ROW_H * 0.5;
 
+/// Seconds a drag rests on a collapsed separator before the separator opens.
+const EXPAND_AFTER: f64 = 0.5;
+
 /// What a row reports back to the grid.
 #[derive(Default)]
 pub(super) struct RowOut {
@@ -75,7 +78,7 @@ impl Row<'_> {
             if !selection.contains(id) {
                 selection.click(id, false, false, visible);
             }
-            *drag = Some(Drag { ids: selection.drag_set(id, list), target: None });
+            *drag = Some(Drag { ids: selection.drag_set(id, list), target: None, hover: None });
         }
         if let Some(state) = drag.as_mut()
             && let Some(pos) = ui.ctx().pointer_latest_pos()
@@ -85,6 +88,24 @@ impl Row<'_> {
             let side = drop_side(pos.y, rect.top(), rect.bottom());
             state.target = Some(DropTarget { row: id, side });
             out.drop_line = Some(if side == moon_core::Side::Before { rect.top() } else { rect.bottom() });
+            // A drag held on a collapsed separator opens it, so its mods can be dropped among.
+            let closed =
+                entry.kind == ModKind::Separator && self.view.collapsed.contains(&id) && !state.ids.contains(&id);
+            if closed {
+                let now = ui.input(|i| i.time);
+                match state.hover {
+                    Some((on, since)) if on == id => {
+                        if now - since >= EXPAND_AFTER {
+                            out.action = Some(Action::ToggleCollapsed(id));
+                            state.hover = None;
+                        }
+                    }
+                    _ => state.hover = Some((id, now)),
+                }
+                ui.ctx().request_repaint();
+            } else {
+                state.hover = None;
+            }
         }
         let dragged = drag.as_ref().is_some_and(|d| d.ids.contains(&id));
 
