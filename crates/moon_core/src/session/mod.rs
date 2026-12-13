@@ -24,7 +24,10 @@ pub use self::{
     manage::validate_name,
 };
 
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use moon_overlay::{ExtraKind, ExtraLink, LayerConflicts, ModFiles, MountPlan, Overlay, scan_dir, scan_dirs};
 use rayon::prelude::*;
@@ -135,9 +138,23 @@ impl Session {
             .filter(|e| e.kind != ModKind::Foreign)
             .map(|e| (e.id, mods_dir.join(&*e.dir_name())))
             .collect();
-        self.metas = entries.into_par_iter().map(|(id, dir)| (id, ModMeta::read(&dir))).collect();
+        self.metas = entries.into_par_iter().map(|(id, dir)| (id, read_or_create_meta(&dir))).collect();
         self.overwrite = Arc::new(scan_dir(&self.instance.overwrite_dir()).unwrap_or_default());
         self.resolve();
+    }
+
+    /// Bring the mod list in line with the mods directory (folders added or removed by hand
+    /// since the profile was loaded): new folders come last, disabled. Returns whether the
+    /// list changed; then it should be saved.
+    ///
+    /// # Errors
+    /// Fails when the mods directory cannot be listed.
+    pub fn sync_installed(&mut self) -> Result<bool> {
+        let installed = self.instance.installed_mods()?;
+        let before: Vec<(ModId, bool)> = self.profile.mods.entries().iter().map(|e| (e.id, e.enabled)).collect();
+        self.profile.mods.reconcile(installed.iter().map(String::as_str));
+        let after = self.profile.mods.entries().iter().map(|e| (e.id, e.enabled));
+        Ok(!before.iter().copied().eq(after))
     }
 
     /// Scan one mod again (after installing or editing its files) and resolve.
@@ -271,6 +288,16 @@ impl Session {
     }
 }
 
+/// A mod's `meta.ini`; a mod folder without one gets an empty one written, as MO2 does, so
+/// the folder is a complete mod from then on. A missing folder writes nothing.
+fn read_or_create_meta(dir: &Path) -> ModMeta {
+    let meta = ModMeta::read(dir);
+    if dir.is_dir() && !dir.join(crate::mod_meta::META_FILE).exists() {
+        let _ = meta.write(dir);
+    }
+    meta
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -319,6 +346,27 @@ mod tests {
         session.edit(|m| m.move_to(&[ids[0]], 1));
         assert_eq!(session.overlay().winner("shared.txt").and_then(|l| session.mod_of_layer(l)), Some(ids[0]));
         assert_eq!(session.plan().layers.len(), 2);
+    }
+
+    #[test]
+    fn refresh_picks_up_folders_added_by_hand_and_writes_their_meta_ini() {
+        let (tmp, home, games) = setup();
+        let instance =
+            Instance::create(&home, &games, "I", InstanceConfig::new("skyrimse", tmp.path().join("game"))).unwrap();
+        add_mod(&instance, "A", &["a.esp"]);
+        let mut session = Session::open(instance, "Default").unwrap();
+        assert!(!session.sync_installed().unwrap());
+
+        // A folder copied in by hand, without a meta.ini.
+        add_mod(&session.instance, "B", &["textures/b.dds"]);
+        assert!(session.sync_installed().unwrap());
+        session.rescan_all();
+        let names: Vec<_> = session.mods().entries().iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["A", "B"]);
+        assert!(session.mod_dir("B").join(crate::mod_meta::META_FILE).is_file());
+        let b = session.mods().find("B").unwrap();
+        assert!(!b.enabled);
+        assert_eq!(session.files(b.id).map(|f| f.len()), Some(1));
     }
 
     #[test]

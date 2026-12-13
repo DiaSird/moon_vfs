@@ -71,7 +71,9 @@ pub fn guess(archive: &Path) -> Guess {
     if let Some(guess) = download_meta::read(archive) {
         return guess;
     }
-    let stem = archive.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+    // A folder's whole name: `My.Mod v1.2` has no extension to cut.
+    let stem = if archive.is_dir() { archive.file_name() } else { archive.file_stem() };
+    let stem = stem.map_or_else(String::new, |s| s.to_string_lossy().into_owned());
     let mut parts: Vec<&str> = stem.split('-').collect();
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     if parts.len() >= 3 && parts.last().is_some_and(|t| digits(t) && t.len() >= 9) {
@@ -126,6 +128,8 @@ pub fn clean_stale(mods_dir: &Path) {
 }
 
 /// Extract `archive` into a temporary folder in `mods_dir`, and look for a FOMOD installer.
+/// A folder (dropped from the file manager) is copied instead, then installs as an archive
+/// does; the folder itself is left as it was.
 ///
 /// # Errors
 /// An extraction or file system error.
@@ -142,7 +146,11 @@ pub fn extract_with(archive: &Path, mods_dir: &Path, progress: moon_archive::Pro
     let tmp = mods_dir.join(format!("{TMP_PREFIX}{}-{nanos}", std::process::id()));
     let mut extracted =
         Extracted { tmp, archive: archive.to_path_buf(), mods_dir: mods_dir.to_path_buf(), fomod: None };
-    moon_archive::extract_with(archive, &extracted.tmp, progress).map_err(|e| Error::Invalid(e.to_string()))?;
+    if archive.is_dir() {
+        crate::copy_dir(archive, &extracted.tmp)?;
+    } else {
+        moon_archive::extract_with(archive, &extracted.tmp, progress).map_err(|e| Error::Invalid(e.to_string()))?;
+    }
     extracted.fomod = fomod::find(&extracted.tmp)?;
     Ok(extracted)
 }
@@ -234,6 +242,25 @@ mod tests {
         assert_eq!((meta.version.as_str(), meta.nexus_id), ("1.1", Some(42)));
         assert!(install(&archive, &mods, &g, OnExisting::Refuse).is_err());
         // Nothing temporary is left behind.
+        assert_eq!(fs::read_dir(&mods).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn installs_a_folder_as_a_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("My.Mod v1.2");
+        fs::create_dir_all(source.join("Data/textures")).unwrap();
+        fs::write(source.join("Data/textures/a.dds"), b"x").unwrap();
+        let mods = dir.path().join("mods");
+        fs::create_dir_all(&mods).unwrap();
+
+        let g = guess(&source);
+        assert_eq!(g.name, "My.Mod v1.2");
+        let installed = install(&source, &mods, &g, OnExisting::Refuse).unwrap();
+        assert!(installed.dir.join("textures/a.dds").is_file());
+        assert_eq!(installed.archive, None);
+        // The folder dropped stays; nothing temporary is left behind.
+        assert!(source.join("Data/textures/a.dds").is_file());
         assert_eq!(fs::read_dir(&mods).unwrap().count(), 1);
     }
 

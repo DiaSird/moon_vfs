@@ -300,7 +300,7 @@ impl App {
                     }
                 }
             }
-            Done::Rescanned(session) => {
+            Done::Rescanned(session, error) => {
                 self.opening = None;
                 self.info(tf(
                     k::status::OPENED,
@@ -313,6 +313,9 @@ impl App {
                 self.selection.retain_existing(session.mods());
                 self.rows.invalidate();
                 self.session = Some(*session);
+                if let Some(e) = error {
+                    self.error(e);
+                }
             }
             Done::Opened(Err(e)) => {
                 self.opening = None;

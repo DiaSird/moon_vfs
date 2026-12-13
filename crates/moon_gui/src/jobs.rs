@@ -28,8 +28,9 @@ use crate::settings::{BackendChoice, GuiSettings};
 #[derive(Debug)]
 pub(crate) enum Done {
     Opened(Result<Box<Session>, String>),
-    /// The open instance's mods were scanned again (Refresh).
-    Rescanned(Box<Session>),
+    /// The open instance's mods were scanned again (Refresh), and why the mod list could not
+    /// be brought in line with the mods directory, if it could not.
+    Rescanned(Box<Session>, Option<String>),
     /// A mod was installed into the mods directory, or the error.
     Installed(Result<moon_core::install::Installed, String>),
     /// A launched program exited: its title and (exit code, whether the profile's own INIs
@@ -308,8 +309,14 @@ impl Jobs {
     /// Scan every mod of the open instance again.
     pub(crate) fn rescan(&mut self, mut session: Session) {
         self.spawn("rescan", move || {
+            // Folders put in (or taken out of) the mods directory by hand join the list.
+            let error = match session.sync_installed() {
+                Ok(true) => session.save().err().map(|e| e.to_string()),
+                Ok(false) => None,
+                Err(e) => Some(e.to_string()),
+            };
             session.rescan_all();
-            Done::Rescanned(Box::new(session))
+            Done::Rescanned(Box::new(session), error)
         });
     }
 
