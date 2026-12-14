@@ -29,8 +29,14 @@ use crate::{
     error::{Error, Result},
 };
 
-/// Default DLL name, looked up next to the manager executable.
+/// Default DLL name in the manager's usvfs directory.
 pub const DLL_NAME: &str = "usvfs_x64.dll";
+
+fn default_dll_in(dir: &Path) -> PathBuf {
+    let packaged = dir.join("usvfs").join(DLL_NAME);
+    let legacy = dir.join(DLL_NAME);
+    if packaged.is_file() || !legacy.is_file() { packaged } else { legacy }
+}
 
 /// Programs never hooked: MO2's default `executable_blacklist`.
 const EXECUTABLE_BLACKLIST: &[&str] = &[
@@ -65,9 +71,10 @@ impl UsvfsBackend {
         Ok(Self { api, instance, connected: false })
     }
 
-    /// `<exe dir>/usvfs_x64.dll`.
+    /// Prefer the packaged DLL and support older portable installations.
     pub fn default_dll() -> Option<PathBuf> {
-        Some(std::env::current_exe().ok()?.parent()?.join(DLL_NAME))
+        let exe = std::env::current_exe().ok()?;
+        Some(default_dll_in(exe.parent()?))
     }
 
     fn link(&self, source_path: &Path, target: &Path, flags: u32) -> Result<()> {
@@ -99,7 +106,12 @@ impl UsvfsBackend {
         }
         Err(Error::Library {
             path: self.api.path.clone(),
-            message: format!("{} is a 32-bit program: put {} next to it", program.display(), missing.join(" and ")),
+            message: format!(
+                "{} is a 32-bit program: put {} in {}",
+                program.display(),
+                missing.join(" and "),
+                dir.display()
+            ),
         })
     }
 
@@ -244,4 +256,25 @@ pub(crate) fn wide(s: &OsStr) -> Vec<u16> {
 pub(crate) fn last_error(call: &'static str) -> Error {
     let code = std::io::Error::last_os_error().raw_os_error().unwrap_or(0) as u32;
     Error::Usvfs { call, code }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn packaged_dll_takes_precedence_over_legacy_layout() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let legacy = root.join(DLL_NAME);
+        let packaged = root.join("usvfs/usvfs_x64.dll");
+        assert_eq!(default_dll_in(root), packaged);
+
+        std::fs::write(&legacy, []).unwrap();
+        assert_eq!(default_dll_in(root), legacy);
+
+        std::fs::create_dir(root.join("usvfs")).unwrap();
+        std::fs::write(&packaged, []).unwrap();
+        assert_eq!(default_dll_in(root), packaged);
+    }
 }

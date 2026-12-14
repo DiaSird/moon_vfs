@@ -25,9 +25,9 @@ const HELP: &str = "\
 Usage: cargo xtask <task>
 
 Tasks:
-  install-bin [-f | --force] <destination>
-                             Build release-no-lto and install the executable.
-                             On Windows, add missing usvfs files beside it.
+  install-bin [-f | --force] <dir>
+                             Build release-no-lto and install the executable in <dir>.
+                             On Windows, add missing binaries under usvfs/.
                              --force stops processes running that exact file first.
   dist [--release] [--usvfs-dir <dir>]
                              Build and pack target/dist/moon_vfs-<version>[-dev]-<os>-<arch>.zip.

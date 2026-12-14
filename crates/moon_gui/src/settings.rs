@@ -70,7 +70,7 @@ pub(crate) struct GuiSettings {
     pub hidden_tabs: Vec<String>,
     pub backend: BackendChoice,
     pub link_mode: LinkMode,
-    /// usvfs-compatible DLL; `None` = `usvfs_x64.dll` next to the executable.
+    /// Custom usvfs-compatible DLL. By default, look in `usvfs/` beside the executable.
     pub usvfs_dll: Option<PathBuf>,
     /// The main window's last place; `None` until it was first closed.
     pub window: Option<WindowGeometry>,

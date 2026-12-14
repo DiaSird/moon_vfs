@@ -4,29 +4,32 @@ use std::{fs, io, path::Path};
 
 use crate::Result;
 
-const USAGE: &str = "Usage: cargo install-bin [-f | --force] <destination>";
+const USAGE: &str = "Usage: cargo install-bin [-f | --force] <dir>";
 
 pub(crate) fn run(args: &[&str]) -> Result<()> {
-    let (dest, force) = match args {
+    let (dir, force) = match args {
         ["--help" | "-h"] => {
             println!("{USAGE}");
             return Ok(());
         }
-        [dest] => (*dest, false),
-        ["--force" | "-f", dest] | [dest, "--force" | "-f"] => (*dest, true),
+        [dir] => (*dir, false),
+        ["--force" | "-f", dir] | [dir, "--force" | "-f"] => (*dir, true),
         _ => return Err(USAGE.into()),
     };
-    if dest.is_empty() || dest.starts_with('-') {
+    if dir.is_empty() || dir.starts_with('-') {
         return Err(USAGE.into());
     }
-    let dest = std::path::absolute(dest).map_err(|e| e.to_string())?;
+    let dir = std::path::absolute(dir).map_err(|e| e.to_string())?;
+    if dir.exists() && !dir.is_dir() {
+        return Err(format!("expected an installation directory: {}", dir.display()));
+    }
+    let dest = dir.join(crate::dist::EXE);
     if dest.is_dir() || dest.is_symlink() {
         return Err(format!("expected an executable file path: {}", dest.display()));
     }
     let source = crate::dist::build_exe("release-no-lto")?;
     if cfg!(windows) {
-        let dir = dest.parent().ok_or("missing destination directory")?;
-        crate::usvfs::install_missing(dir, || crate::usvfs::files(None, &crate::target_dir().join("xtask")))?;
+        crate::usvfs::install_missing(&dir, || crate::usvfs::files(None, &crate::target_dir().join("xtask")))?;
     }
     install(&source, &dest, force).map_err(|e| format!("install {}: {e}", dest.display()))?;
     println!("installed {}", dest.display());

@@ -462,12 +462,13 @@ fn make_backend(
         BackendChoice::Usvfs | BackendChoice::Auto => {
             use moon_deploy::usvfs::UsvfsBackend;
             let dll = dll.or_else(UsvfsBackend::default_dll);
-            match dll.filter(|d| d.is_file()) {
-                Some(dll) => UsvfsBackend::load(&dll, "moon_vfs")
+            match dll {
+                Some(dll) if dll.is_file() => UsvfsBackend::load(&dll, "moon_vfs")
                     .map(|b| Box::new(b) as Box<dyn Backend>)
                     .map_err(|e| e.to_string()),
-                None if choice == BackendChoice::Auto => link(),
-                None => Err(format!("{} not found next to the executable", moon_deploy::usvfs::DLL_NAME)),
+                _ if choice == BackendChoice::Auto => link(),
+                Some(dll) => Err(format!("DLL not found: {}", dll.display())),
+                None => Err("Cannot locate the executable directory for usvfs".into()),
             }
         }
         #[cfg(not(windows))]

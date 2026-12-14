@@ -110,7 +110,7 @@
     "traffic_light_buttons": "信号機ボタン",
     "translation_exported": "翻訳ファイル: {path}",
     "transparent_window": "透明ウィンドウ",
-    "usvfs_next_to_program": "プログラムと同じ場所の usvfs_x64.dll",
+    "usvfs_next_to_program": "自動検出（usvfs/usvfs_x64.dll）",
     "window": "ウィンドウ",
     "window_changes_apply_after_a_restart": "ウィンドウの変更は再起動後に反映。",
     "workarounds": "回避策"

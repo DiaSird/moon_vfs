@@ -7,7 +7,7 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use crate::{Result, root, target_dir, usvfs, workspace_version};
 
-const EXE: &str = if cfg!(windows) { "moon_vfs.exe" } else { "moon_vfs" };
+pub(crate) const EXE: &str = if cfg!(windows) { "moon_vfs.exe" } else { "moon_vfs" };
 
 /// What `dist` builds.
 #[derive(Debug, Default, PartialEq, Eq)]

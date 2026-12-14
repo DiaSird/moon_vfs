@@ -111,7 +111,7 @@
     "traffic_light_buttons": "Traffic-light buttons",
     "translation_exported": "Translation file: {path}",
     "transparent_window": "Transparent window",
-    "usvfs_next_to_program": "usvfs_x64.dll next to the program",
+    "usvfs_next_to_program": "Auto-detect (usvfs/usvfs_x64.dll)",
     "window": "WINDOW",
     "window_changes_apply_after_a_restart": "Window changes apply after a restart.",
     "workarounds": "Workarounds"

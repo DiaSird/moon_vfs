@@ -8,12 +8,14 @@ Run Cargo commands from the workspace root. See [Cargo.toml](../Cargo.toml) for 
 | --- | --- |
 | `cargo run` | Run the GUI in debug mode |
 | `cargo run --release` | Run the optimized GUI with LTO |
-| `cargo install-bin <destination>` | Build with `release-no-lto` and install the executable |
-| `cargo install-bin -f <destination>` | Also stop processes running that exact executable before replacing it |
+| `cargo install-bin <dir>` | Build with `release-no-lto` and install the executable in the specified directory |
+| `cargo install-bin -f <dir>` | Also stop processes running that exact executable before replacing it |
 
-Pass a file path, including the executable name. For example, `cargo install-bin "D:\GAME\moon_vfs\moon_vfs.exe"`. Both `-f` and `--force` wait until the build and staging copy succeed before stopping the running app.
+`cargo install-bin -f "D:\GAME\moon_vfs"` installs `D:\GAME\moon_vfs\moon_vfs.exe` and creates the directory if needed. Both `-f` and `--force` wait until the build and staging copy succeed before stopping the running app.
 
-On Windows, `install-bin` fills in missing usvfs DLLs and proxies from the same pinned release as `cargo xtask dist`. Existing usvfs files are preserved even with `--force`. If all four binaries are present, no download is needed.
+On Windows, `install-bin` and `cargo xtask dist` put the DLLs and proxies in `usvfs/` beside `moon_vfs.exe`. The license goes in `licenses/LICENSE-vfs`. The installer preserves existing files even with `--force` and skips the download when all four binaries are present in `usvfs/`.
+
+A custom DLL path takes precedence. Otherwise the app looks for `usvfs/usvfs_x64.dll` first, then `usvfs_x64.dll` beside the executable for older installations.
 
 ## Checks
 

@@ -1,4 +1,4 @@
-//! The usvfs files shipped beside the executable on Windows: the x64 DLL for 64-bit games, and
+//! The files shipped in `usvfs/` on Windows: the x64 DLL for 64-bit games, and
 //! the x86 DLL with its proxy, which hooks 32-bit games (a 64-bit process cannot load a 32-bit
 //! DLL into them itself).
 
@@ -19,13 +19,17 @@ const SHA256: &str = "3ac34c6c8518f75e2de0e89afef4c61ec5288c093953eb1059231c3eb1
 /// The files of the release that are shipped; its `LICENSE` goes to `licenses/`.
 pub(crate) const FILES: [&str; 4] = ["usvfs_x64.dll", "usvfs_proxy_x64.exe", "usvfs_x86.dll", "usvfs_proxy_x86.exe"];
 
+fn packaged(name: &str) -> String {
+    format!("usvfs/{name}")
+}
+
 fn url() -> String {
     format!("https://github.com/SARDONYX-sard/vfs/releases/download/{VERSION}/vfs-{VERSION}.zip")
 }
 
 /// Keep local builds intact and avoid fetching a release for a complete installation.
 pub(crate) fn install_missing(dir: &Path, load: impl FnOnce() -> Result<Vec<(String, Vec<u8>)>>) -> Result<()> {
-    if FILES.iter().all(|name| dir.join(name).is_file()) {
+    if FILES.iter().all(|name| dir.join(packaged(name)).is_file()) {
         return Ok(());
     }
 
@@ -53,7 +57,7 @@ pub(crate) fn files(dir: Option<&Path>, cache: &Path) -> Result<Vec<(String, Vec
             .iter()
             .map(|name| {
                 let path = dir.join(name);
-                std::fs::read(&path).map(|b| ((*name).to_owned(), b)).map_err(|e| format!("{}: {e}", path.display()))
+                std::fs::read(&path).map(|b| (packaged(name), b)).map_err(|e| format!("{}: {e}", path.display()))
             })
             .collect();
     }
@@ -61,7 +65,7 @@ pub(crate) fn files(dir: Option<&Path>, cache: &Path) -> Result<Vec<(String, Vec
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip)).map_err(|e| format!("vfs zip: {e}"))?;
     let mut out = Vec::new();
     for (name, shipped) in
-        FILES.iter().map(|f| (*f, (*f).to_owned())).chain([("LICENSE", "licenses/LICENSE-vfs".to_owned())])
+        FILES.into_iter().map(|f| (f, packaged(f))).chain([("LICENSE", "licenses/LICENSE-vfs".to_owned())])
     {
         let mut entry = archive.by_name(name).map_err(|e| format!("vfs zip: {name}: {e}"))?;
         let mut bytes = Vec::new();
@@ -113,17 +117,22 @@ mod tests {
     fn install_preserves_local_files_and_skips_loading_when_complete() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        std::fs::write(root.join(FILES[0]), b"local").unwrap();
+        std::fs::create_dir(root.join("usvfs")).unwrap();
+        std::fs::write(root.join("usvfs/usvfs_x64.dll"), b"local").unwrap();
+        std::fs::write(root.join("usvfs_x86.dll"), b"legacy").unwrap();
         install_missing(root, || {
             Ok(FILES
                 .into_iter()
-                .chain(["licenses/LICENSE-vfs"])
-                .map(|name| (name.into(), b"release".to_vec()))
+                .map(packaged)
+                .chain(["licenses/LICENSE-vfs".to_owned()])
+                .map(|name| (name, b"release".to_vec()))
                 .collect())
         })
         .unwrap();
 
-        assert_eq!(std::fs::read(root.join(FILES[0])).unwrap(), b"local");
+        assert_eq!(std::fs::read(root.join("usvfs/usvfs_x64.dll")).unwrap(), b"local");
+        assert_eq!(std::fs::read(root.join("usvfs/usvfs_x86.dll")).unwrap(), b"release");
+        assert_eq!(std::fs::read(root.join("usvfs_x86.dll")).unwrap(), b"legacy");
         assert_eq!(std::fs::read(root.join("licenses/LICENSE-vfs")).unwrap(), b"release");
         install_missing(root, || Err("unexpected download".into())).unwrap();
     }
@@ -136,6 +145,9 @@ mod tests {
         }
         let got = files(Some(dir.path()), dir.path()).unwrap();
         assert_eq!(got.len(), FILES.len());
+        for (path, bytes) in got {
+            assert_eq!(path, format!("usvfs/{}", String::from_utf8(bytes).unwrap()));
+        }
         std::fs::remove_file(dir.path().join(FILES[2])).unwrap();
         assert!(files(Some(dir.path()), dir.path()).is_err());
     }
