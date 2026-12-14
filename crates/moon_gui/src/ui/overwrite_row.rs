@@ -55,7 +55,7 @@ pub(crate) fn overwrite_row(
         out.push(Action::Manage(Manage::OpenPath(dir.clone())));
     }
     let response = response.on_hover_text(dir.display().to_string());
-    response.context_menu(|ui| menu(ui, session, files, out));
+    response.context_menu(egui_glass::frost::menu_contents(|ui| menu(ui, session, files, out)));
 }
 
 fn menu(ui: &mut Ui, session: &Session, files: usize, out: &mut Vec<Action>) {
@@ -75,13 +75,23 @@ fn menu(ui: &mut Ui, session: &Session, files: usize, out: &mut Vec<Action>) {
                 }),
                 Command::MoveOverwrite => {
                     ui.add_enabled_ui(files > 0, |ui| {
-                        ui.menu_button(label, |ui| {
-                            egui::ScrollArea::vertical().max_height(MENU_H).show(ui, |ui| {
-                                for entry in session.mods().entries().iter().filter(|e| e.kind == ModKind::Regular) {
-                                    act(ui, out, &entry.name, true, Action::Manage(Manage::MoveOverwrite(entry.id)));
-                                }
-                            });
-                        });
+                        ui.menu_button(
+                            label,
+                            egui_glass::frost::menu_contents(|ui| {
+                                egui::ScrollArea::vertical().max_height(MENU_H).show(ui, |ui| {
+                                    for entry in session.mods().entries().iter().filter(|e| e.kind == ModKind::Regular)
+                                    {
+                                        act(
+                                            ui,
+                                            out,
+                                            &entry.name,
+                                            true,
+                                            Action::Manage(Manage::MoveOverwrite(entry.id)),
+                                        );
+                                    }
+                                });
+                            }),
+                        );
                     });
                     return;
                 }

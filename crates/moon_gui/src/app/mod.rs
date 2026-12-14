@@ -103,7 +103,8 @@ pub(crate) struct App {
     pub home_move: Option<Option<moon_core::home_mode::HomeMode>>,
     pub theme_editor: Option<Box<crate::ui::theme_editor::ThemeEditor>>,
     /// The background picture: its path and texture, loaded when the path changes.
-    pub background: Option<(String, egui::TextureHandle, egui::TextureHandle)>,
+    pub background:
+        Option<(String, [u32; 3], egui::TextureHandle, egui::TextureHandle, egui::TextureHandle, egui::TextureHandle)>,
     /// Where the next installed or copied mod goes (the row menu's "Install mod above").
     pub install_near: Option<(ModId, moon_core::Side)>,
     /// Installs still to place after the last one (several archives dropped on a row).
@@ -292,10 +293,16 @@ impl eframe::App for App {
         self.poll_links();
 
         let background = self.background_texture();
+        egui_glass::frost::set_menu_picture(
+            &self.ctx,
+            background.as_ref().and_then(|_| self.background.as_ref().map(|(_, _, _, _, _, menu)| menu.clone())),
+        );
         egui_glass::frost::set_picture(
             &self.ctx,
             background.as_ref().and_then(|_| {
-                self.background.as_ref().map(|(_, _, blur)| (blur.clone(), self.settings.background_opacity))
+                self.background.as_ref().map(|(_, _, _, window, panel, _)| {
+                    (window.clone(), panel.clone(), self.settings.background_opacity)
+                })
             }),
         );
         let rect = chrome::paint_window(

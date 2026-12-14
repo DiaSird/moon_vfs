@@ -140,7 +140,7 @@ pub fn paint_window(ctx: &egui::Context, s: &Surface<'_>) -> Rect {
     if let Some((tex, opacity)) = s.image {
         paint::cover_image(&painter, rect, cr, tex, Color32::WHITE.gamma_multiply(opacity.clamp(0.0, 1.0)));
         // A picture is sharp: sampled under a dialog it would show through, not frost.
-        frost = crate::frost::picture(ctx).and_then(|(blur, alpha)| {
+        frost = crate::frost::picture(ctx).and_then(|(blur, _, alpha)| {
             if alpha >= 0.99 { Some((rect, paint::cover_uv(rect, &blur), blur, fill)) } else { None }
         });
     }

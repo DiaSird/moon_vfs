@@ -117,11 +117,11 @@ impl Row<'_> {
         let fade = ctx.animate_bool_with_time(resp.id.with("drag"), dragged, 0.12);
         let base = match (entry.kind, self.stripe) {
             (ModKind::Separator, _) => p.fill2,
-            (_, true) => p.fill,
+            (_, true) => p.fill.gamma_multiply(0.32),
             (_, false) => egui::Color32::TRANSPARENT,
         };
         let base = self.links.tint(&p, id).unwrap_or(base);
-        let fill = lerp(lerp(base, p.fill2, hover), p.accent.gamma_multiply(0.32), selected);
+        let fill = lerp(lerp(base, p.fill2.gamma_multiply(0.65), hover), p.accent.gamma_multiply(0.32), selected);
         ui.painter().rect_filled(rect.shrink2(vec2(2.0, 0.5)), 6, fill);
 
         // --- cells ---------------------------------------------------------------------------
@@ -169,9 +169,11 @@ impl Row<'_> {
             ));
         }
         resp.context_menu(|ui| {
-            if let Some(action) = crate::ui::mod_menu::row(ui, self.session, selection, id, self.mod_actions) {
-                out.action = Some(action);
-            }
+            egui_glass::frost::menu(ui, |ui| {
+                if let Some(action) = crate::ui::mod_menu::row(ui, self.session, selection, id, self.mod_actions) {
+                    out.action = Some(action);
+                }
+            });
         });
         out.action = out.action.or(info);
         out

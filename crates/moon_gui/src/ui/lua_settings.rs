@@ -111,11 +111,14 @@ pub(super) fn field_ui(ui: &mut Ui, field: &Field, values: &mut Values) -> bool 
         }
         (FieldKind::Choice(choices), Value::Text(s)) => {
             ui.label(&field.label);
-            egui::ComboBox::from_id_salt(("lua_setting", &field.id)).selected_text(s.as_str()).show_ui(ui, |ui| {
-                for c in choices {
-                    changed |= ui.selectable_value(s, c.clone(), c).changed();
-                }
-            });
+            egui::ComboBox::from_id_salt(("lua_setting", &field.id)).selected_text(s.as_str()).show_ui(
+                ui,
+                egui_glass::frost::menu_contents(|ui| {
+                    for c in choices {
+                        changed |= ui.selectable_value(s, c.clone(), c).changed();
+                    }
+                }),
+            );
         }
         // A stored value of another kind (the plugin changed the setting's kind): reset.
         (_, value) => {

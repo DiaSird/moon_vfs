@@ -190,7 +190,8 @@ impl Panel for DownloadsPanel {
                     ctx.requests.push(Request::Install(d.path.clone()));
                 }
                 let response = cells.tooltip(response, false, |_| {});
-                response.context_menu(|ui| reread |= menu::menu(ui, ctx, d, &self.list));
+                response
+                    .context_menu(egui_glass::frost::menu_contents(|ui| reread |= menu::menu(ui, ctx, d, &self.list)));
             }
         });
         if reread {

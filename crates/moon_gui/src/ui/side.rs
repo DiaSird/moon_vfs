@@ -3,7 +3,7 @@
 
 use crate::plugin_api::PanelCtx;
 use egui::{Margin, RichText, ScrollArea, vec2};
-use egui_glass::{Button, Palette, widgets};
+use egui_glass::{Button, widgets};
 use moon_i18n::{k, t, tf};
 
 use crate::{
@@ -13,7 +13,6 @@ use crate::{
 
 impl App {
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui) {
-        let p = Palette::get(&self.ctx);
         // Picking a mod leaves the overwrite row.
         self.overwrite_selected &= self.selection.is_empty();
         let Some(session) = &self.session else { return };
@@ -23,8 +22,11 @@ impl App {
             .resizable(true)
             .default_size(available * 0.38)
             .size_range(260.0..=available * 0.6)
-            .frame(egui::Frame::NONE.fill(p.fill).inner_margin(Margin::symmetric(10, 8)))
+            .frame(egui::Frame::NONE.inner_margin(Margin::symmetric(10, 8)))
             .show(ui, |ui| {
+                let rect = ui.available_rect_before_wrap().intersect(ui.clip_rect());
+                egui_glass::frost::paint_surface(ui.painter(), rect, egui::CornerRadius::same(8));
+
                 // --- program + Run ------------------------------------------------------------
                 let exes = &session.instance.config.executables;
                 ui.horizontal(|ui| {
@@ -53,7 +55,7 @@ impl App {
                         .icon(image, vec2(20.0, 20.0))
                         .min_size(vec2(width, 30.0));
                     let response = ui.add(picker).on_hover_text(t(k::run::PROGRAM_TO_RUN_RIGHT_CLICK_ONE_TO_PIN_IT));
-                    egui::Popup::menu(&response).width(width).show(|ui| {
+                    egui::Popup::menu(&response).width(width).show(egui_glass::frost::menu_contents(|ui| {
                         egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
                             for &i in &visible {
                                 let exe = &exes[i];
@@ -69,7 +71,7 @@ impl App {
                                     index = i;
                                     ui.close();
                                 }
-                                row.context_menu(|ui| {
+                                row.context_menu(egui_glass::frost::menu_contents(|ui| {
                                     let pin = if exe.toolbar {
                                         t(k::common::REMOVE_FROM_TOOL_BAR)
                                     } else {
@@ -78,7 +80,7 @@ impl App {
                                     if egui_glass::widgets::menu_item(ui, egui_glass::MenuItem::new(pin)) {
                                         self.actions.push(Action::PinExecutable(i, !exe.toolbar));
                                     }
-                                });
+                                }));
                             }
                         });
                         ui.separator();
@@ -87,7 +89,7 @@ impl App {
                         if egui_glass::widgets::menu_item(ui, edit) {
                             self.actions.push(Action::EditExecutables(index));
                         }
-                    });
+                    }));
                     self.run_index = index;
                     if let Some((title, launched)) = &self.running {
                         // Running: MO2's lock window as a button: what runs, and Stop.
@@ -166,7 +168,7 @@ impl App {
                         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
                         .show(ui, |ui| widgets::segmented(ui, "side_tab", &mut at, &titles, true));
                     // Right-click: show or hide each tab (some never use Plugins or Archives).
-                    bar.inner.context_menu(|ui| {
+                    bar.inner.context_menu(egui_glass::frost::menu_contents(|ui| {
                         for &i in &applies {
                             let id = panels[i].id();
                             let visible = !self.settings.hidden_tabs.iter().any(|h| h == id);
@@ -181,7 +183,7 @@ impl App {
                                 self.actions.push(Action::SaveSettings);
                             }
                         }
-                    });
+                    }));
                 });
                 if at != current {
                     panels[shown[at]].id().clone_into(&mut self.settings.side_tab);

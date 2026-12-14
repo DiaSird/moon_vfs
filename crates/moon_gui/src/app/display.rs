@@ -85,21 +85,30 @@ impl App {
             self.background = None;
             return None;
         }
-        if self.background.as_ref().is_none_or(|(p, _, _)| p != path) {
+        let p = Palette::get(&self.ctx);
+        let strengths = [p.window_blur, p.panel_blur, p.menu_blur].map(|v| v.clamp(0.0, 32.0));
+        let key = strengths.map(f32::to_bits);
+        if self.background.as_ref().is_none_or(|(p, k, ..)| p != path || *k != key) {
             let path = path.to_owned();
             match image::open(&path) {
                 Ok(img) => {
-                    let preview = img.thumbnail(640, 640).blur(12.0).to_rgba8();
-                    let blurred = egui::ColorImage::from_rgba_unmultiplied(
-                        [preview.width() as usize, preview.height() as usize],
-                        preview.as_raw(),
-                    );
-                    let blur = self.ctx.load_texture("background_frost", blurred, egui::TextureOptions::LINEAR);
+                    let preview = img.thumbnail(640, 640);
+                    let make_blur = |strength: f32| {
+                        let rgba = preview.blur(strength).to_rgba8();
+                        let image = egui::ColorImage::from_rgba_unmultiplied(
+                            [rgba.width() as usize, rgba.height() as usize],
+                            rgba.as_raw(),
+                        );
+                        self.ctx.load_texture("background_frost", image, egui::TextureOptions::LINEAR)
+                    };
+                    let window = make_blur(strengths[0]);
+                    let panel = make_blur(strengths[1]);
+                    let menu = make_blur(strengths[2]);
                     let img = img.to_rgba8();
                     let size = [img.width() as usize, img.height() as usize];
                     let image = egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw());
                     let texture = self.ctx.load_texture("background", image, egui::TextureOptions::LINEAR);
-                    self.background = Some((path, texture, blur));
+                    self.background = Some((path, key, texture, window, panel, menu));
                 }
                 Err(e) => {
                     self.error(format!("{path}: {e}"));
@@ -108,7 +117,7 @@ impl App {
                 }
             }
         }
-        self.background.as_ref().map(|(_, t, _)| t.clone())
+        self.background.as_ref().map(|(_, _, t, ..)| t.clone())
     }
 
     fn apply_backdrop(&mut self, frame: &eframe::Frame) {

@@ -98,12 +98,12 @@ impl Panel for ArchivesPanel {
                 cells.small(ui, head.cell(LOADED, rect), plugin, p.text3, false);
                 let response = cells.tooltip(response, false, |_| {});
                 if let Some(id) = archive.origin {
-                    response.context_menu(|ui| {
+                    response.context_menu(egui_glass::frost::menu_contents(|ui| {
                         if ui.add(MenuItem::new(t(k::tree::SELECT_ORIGIN))).clicked() {
                             ctx.requests.push(Request::Select(id));
                             ui.close();
                         }
-                    });
+                    }));
                 }
             }
         });

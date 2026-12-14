@@ -181,18 +181,24 @@ fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &crate::ui::theme_list::Themes
     let mut edit = false;
     ui.horizontal(|ui| {
         let shown = crate::ui::theme_list::label(themes, &s.theme);
-        ComboBox::from_label(t(k::settings::THEME)).selected_text(shown).show_ui(ui, |ui| {
-            if let Some(name) = crate::ui::theme_list::entries(ui, themes, &s.theme) {
-                s.theme = name;
-            }
-        });
+        ComboBox::from_label(t(k::settings::THEME)).selected_text(shown).show_ui(
+            ui,
+            egui_glass::frost::menu_contents(|ui| {
+                if let Some(name) = crate::ui::theme_list::entries(ui, themes, &s.theme) {
+                    s.theme = name;
+                }
+            }),
+        );
         edit = ui.add(egui_glass::Button::new(t(k::theme_editor::TITLE_BUTTON)).small()).clicked();
     });
-    ComboBox::from_label(t(k::settings::BACKDROP)).selected_text(backdrop_label(s.backdrop)).show_ui(ui, |ui| {
-        for b in Backdrop::ALL {
-            ui.selectable_value(&mut s.backdrop, b, backdrop_label(b));
-        }
-    });
+    ComboBox::from_label(t(k::settings::BACKDROP)).selected_text(backdrop_label(s.backdrop)).show_ui(
+        ui,
+        egui_glass::frost::menu_contents(|ui| {
+            for b in Backdrop::ALL {
+                ui.selectable_value(&mut s.backdrop, b, backdrop_label(b));
+            }
+        }),
+    );
     ui.add(Slider::new(&mut s.glass_opacity, 0.0..=2.0).text(t(k::settings::GLASS_OPACITY)));
     ui.horizontal(|ui| {
         ui.label(moon_i18n::t(k::settings::SIZE));
@@ -239,12 +245,15 @@ fn general(ui: &mut Ui, s: &mut GuiSettings, languages: &[String]) -> bool {
     let p = Palette::get(ui.ctx());
     widgets::section_label(ui, t(k::settings::LANGUAGE_HEADING));
     let shown = if s.language == "system" { moon_i18n::t(k::settings::LANGUAGE_SYSTEM) } else { s.language.as_str() };
-    ComboBox::from_label(moon_i18n::t(k::settings::LANGUAGE)).selected_text(shown).show_ui(ui, |ui| {
-        ui.selectable_value(&mut s.language, "system".to_owned(), moon_i18n::t(k::settings::LANGUAGE_SYSTEM));
-        for lang in languages {
-            ui.selectable_value(&mut s.language, lang.clone(), lang.as_str());
-        }
-    });
+    ComboBox::from_label(moon_i18n::t(k::settings::LANGUAGE)).selected_text(shown).show_ui(
+        ui,
+        egui_glass::frost::menu_contents(|ui| {
+            ui.selectable_value(&mut s.language, "system".to_owned(), moon_i18n::t(k::settings::LANGUAGE_SYSTEM));
+            for lang in languages {
+                ui.selectable_value(&mut s.language, lang.clone(), lang.as_str());
+            }
+        }),
+    );
     let export = ui.add(egui_glass::Button::new(t(k::settings::EXPORT_TRANSLATION)).small()).clicked();
     ui.label(RichText::new(t(k::settings::EXPORT_TRANSLATION_HINT)).size(11.5).color(p.text3));
     widgets::section_label(ui, t(k::settings::WINDOW));
@@ -262,16 +271,22 @@ fn general(ui: &mut Ui, s: &mut GuiSettings, languages: &[String]) -> bool {
 
 fn launch(ui: &mut Ui, s: &mut GuiSettings) {
     widgets::section_label(ui, t(k::settings::LAUNCH));
-    ComboBox::from_label(t(k::settings::BACKEND)).selected_text(backend_label(s.backend)).show_ui(ui, |ui| {
-        for b in [BackendChoice::Auto, BackendChoice::Usvfs, BackendChoice::Link] {
-            ui.selectable_value(&mut s.backend, b, backend_label(b));
-        }
-    });
-    ComboBox::from_label(t(k::settings::LINK_MODE)).selected_text(link_label(s.link_mode)).show_ui(ui, |ui| {
-        for m in [LinkMode::Hardlink, LinkMode::Symlink, LinkMode::Copy] {
-            ui.selectable_value(&mut s.link_mode, m, link_label(m));
-        }
-    });
+    ComboBox::from_label(t(k::settings::BACKEND)).selected_text(backend_label(s.backend)).show_ui(
+        ui,
+        egui_glass::frost::menu_contents(|ui| {
+            for b in [BackendChoice::Auto, BackendChoice::Usvfs, BackendChoice::Link] {
+                ui.selectable_value(&mut s.backend, b, backend_label(b));
+            }
+        }),
+    );
+    ComboBox::from_label(t(k::settings::LINK_MODE)).selected_text(link_label(s.link_mode)).show_ui(
+        ui,
+        egui_glass::frost::menu_contents(|ui| {
+            for m in [LinkMode::Hardlink, LinkMode::Symlink, LinkMode::Copy] {
+                ui.selectable_value(&mut s.link_mode, m, link_label(m));
+            }
+        }),
+    );
     ui.horizontal(|ui| {
         let text = s
             .usvfs_dll

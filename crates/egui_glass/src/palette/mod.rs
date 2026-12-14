@@ -54,6 +54,12 @@ macro_rules! palette {
         pub struct Palette {
             /// Dark text on light surfaces, or the reverse.
             pub dark: bool,
+            pub panel_blur: f32,
+            pub window_blur: f32,
+            pub panel_opacity: f32,
+            pub menu_blur: f32,
+            pub menu_opacity: f32,
+            pub menu_radius: u8,
             $(#[doc = $doc] #[serde(with = "hex")] pub $name: Color32,)*
         }
 
@@ -117,6 +123,12 @@ impl Palette {
     pub const fn light() -> Self {
         Self {
             dark: false,
+            panel_blur: 3.0,
+            window_blur: 12.0,
+            panel_opacity: 0.20,
+            menu_blur: 18.0,
+            menu_opacity: 0.72,
+            menu_radius: 10,
             accent: Color32::from_rgb(0x0a, 0x84, 0xff),
             danger: Color32::from_rgb(0xff, 0x45, 0x3a),
             warn: Color32::from_rgb(0xd9, 0x7f, 0x00),
@@ -148,6 +160,12 @@ impl Palette {
     pub const fn dark() -> Self {
         Self {
             dark: true,
+            panel_blur: 3.0,
+            window_blur: 12.0,
+            panel_opacity: 0.20,
+            menu_blur: 18.0,
+            menu_opacity: 0.72,
+            menu_radius: 10,
             accent: Color32::from_rgb(0x0a, 0x84, 0xff),
             danger: Color32::from_rgb(0xff, 0x45, 0x3a),
             warn: Color32::from_rgb(0xff, 0x9f, 0x0a),

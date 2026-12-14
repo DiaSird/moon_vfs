@@ -82,7 +82,7 @@ impl ModFilesPanel {
         if response.clicked() {
             *fold = Some(Fold::Toggle(node));
         }
-        response.context_menu(|ui| {
+        response.context_menu(egui_glass::frost::menu_contents(|ui| {
             let label = if open { t(k::tree::COLLAPSE) } else { t(k::tree::EXPAND) };
             fold_item(ui, label, fold, Fold::Toggle(node));
             tree_menu(ui, fold);
@@ -90,7 +90,7 @@ impl ModFilesPanel {
             let path = moon_overlay::path::join(&dir_of(ctx.session, target), &d.rel);
             item(ui, ctx, t(k::tree::OPEN_FOLDER), Request::OpenPath(path.clone()));
             item(ui, ctx, t(k::tree::REVEAL), Request::Reveal(path));
-        });
+        }));
     }
 }
 
@@ -133,13 +133,13 @@ pub(super) fn file_row(
         let path = moon_overlay::path::join(&dir_of(ctx.session, target), &line.path);
         ctx.requests.push(Request::OpenPath(path));
     }
-    response.context_menu(|ui| {
+    response.context_menu(egui_glass::frost::menu_contents(|ui| {
         path_menu(ui, ctx, target, line);
         if tree {
             ui.separator();
             tree_menu(ui, fold);
         }
-    });
+    }));
 }
 
 /// The per-path menu, as in the mod information window.

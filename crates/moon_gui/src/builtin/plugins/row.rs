@@ -64,12 +64,12 @@ impl PluginsPanel {
         cells.text(ui, head.cell(INDEX, rect), &self.derived.index[i], mono, p.text, true);
         let missing = &self.derived.missing[i];
         // Not the cells' own tooltip (their cut texts): this one shows every cell in full.
-        let response = response.on_hover_ui(|ui| {
+        let response = response.on_hover_ui(egui_glass::frost::tooltip_contents(|ui| {
             if !missing.is_empty() {
                 ui.label(RichText::new(tf(k::plugins::MISSING_MASTERS, &[("masters", missing)])).color(p.danger));
             }
             super::tooltip::show(ui, plugin, &self.derived.origin[i], missing);
-        });
+        }));
 
         if response.clicked() {
             let ctrl = ui.input(|i| i.modifiers.command);
@@ -83,7 +83,7 @@ impl PluginsPanel {
                 ctx.requests.push(Request::Select(origin));
             }
         }
-        response.context_menu(|ui| self.menu(ui, ctx, &key, plugin.origin));
+        response.context_menu(egui_glass::frost::menu_contents(|ui| self.menu(ui, ctx, &key, plugin.origin)));
         if !can_drag {
             return;
         }
@@ -127,10 +127,13 @@ impl PluginsPanel {
         push(self, ui, t(k::plugins::ENABLE_ALL), Request::SetPluginsEnabled(all.clone(), true));
         push(self, ui, t(k::plugins::DISABLE_ALL), Request::SetPluginsEnabled(all, false));
         ui.separator();
-        ui.menu_button(t(k::common::SEND_TO), |ui| {
-            push(self, ui, t(k::common::TOP), Request::MovePlugins(names.clone(), 0));
-            push(self, ui, t(k::common::BOTTOM), Request::MovePlugins(names.clone(), usize::MAX));
-        });
+        ui.menu_button(
+            t(k::common::SEND_TO),
+            egui_glass::frost::menu_contents(|ui| {
+                push(self, ui, t(k::common::TOP), Request::MovePlugins(names.clone(), 0));
+                push(self, ui, t(k::common::BOTTOM), Request::MovePlugins(names.clone(), usize::MAX));
+            }),
+        );
         ui.separator();
         if let Some(origin) = origin
             && let Some(entry) = session.mods().get(origin)

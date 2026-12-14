@@ -55,7 +55,7 @@ impl App {
                 self.actions.push(Action::EditExecutables(self.run_index));
             }
             let tools = tool_button(ui, Icon::Tools, t(k::menu::tools::TOOL_PLUGINS));
-            Popup::menu(&tools).show(|ui| self.tool_plugins_menu(ui));
+            Popup::menu(&tools).show(egui_glass::frost::menu_contents(|ui| self.tool_plugins_menu(ui)));
         }
         if tool(ui, Icon::Settings, t(k::settings::SETTINGS)) {
             self.actions.push(Action::OpenSettings(self.settings_tab));
@@ -83,12 +83,12 @@ impl App {
             if response.clicked() {
                 self.actions.push(Action::Run(i));
             }
-            response.context_menu(|ui| {
+            response.context_menu(egui_glass::frost::menu_contents(|ui| {
                 if ui.add(egui_glass::MenuItem::new(t(k::common::REMOVE_FROM_TOOL_BAR))).clicked() {
                     self.actions.push(Action::PinExecutable(i, false));
                     ui.close();
                 }
-            });
+            }));
         }
     }
 }

@@ -86,7 +86,9 @@ fn render_commands(
             }
         }
         ModMenuItem::Submenu { title, items } => {
-            ui.menu_button(title, |ui| render_commands(ui, menu, items, visible, draw));
+            ui.menu_button(title, |ui| {
+                egui_glass::frost::menu(ui, |ui| render_commands(ui, menu, items, visible, draw));
+            });
         }
     });
 }
@@ -218,11 +220,11 @@ impl RowMenu<'_> {
         let label = command.title();
         let action = match command {
             AllMods => {
-                ui.menu_button(label, |ui| all_mods(ui, session, Some(id), out));
+                ui.menu_button(label, |ui| egui_glass::frost::menu(ui, |ui| all_mods(ui, session, Some(id), out)));
                 return;
             }
             Actions => {
-                ui.menu_button(label, |ui| self.actions(ui, out));
+                ui.menu_button(label, |ui| egui_glass::frost::menu(ui, |ui| self.actions(ui, out)));
                 return;
             }
             NewSeparatorAbove => {
@@ -232,9 +234,11 @@ impl RowMenu<'_> {
             Disable => Action::SetEnabled(self.ids.clone(), false),
             SortSelected => {
                 ui.menu_button(label, |ui| {
-                    let sort = |descending| Action::Manage(Manage::SortByName(self.ids.clone(), descending));
-                    act(ui, out, t(k::mods::SORT_ASCENDING), sort(false));
-                    act(ui, out, t(k::mods::SORT_DESCENDING), sort(true));
+                    egui_glass::frost::menu(ui, |ui| {
+                        let sort = |descending| Action::Manage(Manage::SortByName(self.ids.clone(), descending));
+                        act(ui, out, t(k::mods::SORT_ASCENDING), sort(false));
+                        act(ui, out, t(k::mods::SORT_DESCENDING), sort(true));
+                    });
                 });
                 return;
             }
@@ -316,7 +320,7 @@ impl RowMenu<'_> {
                 }
             }
             ModMenuItem::Submenu { title, items } => {
-                ui.menu_button(title, |ui| self.render_actions(ui, items, out));
+                ui.menu_button(title, |ui| egui_glass::frost::menu(ui, |ui| self.render_actions(ui, items, out)));
             }
         });
     }
@@ -393,22 +397,29 @@ fn color_item(ui: &mut Ui, id: ModId, current: Option<[u8; 3]>, out: &mut Vec<Ac
 fn send_to(ui: &mut Ui, session: &Session, ids: &[ModId], out: &mut Vec<Action>) {
     // A multi-selection can be put in name order among itself.
     ui.menu_button(t(k::common::SEND_TO), |ui| {
-        let send = |to| Action::Manage(Manage::SendTo(ids.to_vec(), to));
-        act(ui, out, t(k::common::TOP), send(SendTo::Top));
-        act(ui, out, t(k::common::BOTTOM), send(SendTo::Bottom));
-        // Offered only when there is a conflict to go to.
-        if session.conflict_bounds(ids).is_some() {
-            act(ui, out, t(k::mods::FIRST_CONFLICT), send(SendTo::FirstConflict));
-            act(ui, out, t(k::mods::LAST_CONFLICT), send(SendTo::LastConflict));
-        }
-        let ask =
-            Dialog::Prompt { title: t(k::mods::SET_PRIORITY), text: String::new(), then: Then::Priority(ids.to_vec()) };
-        act(ui, out, t(k::mods::PRIORITY), Action::Open(ask));
-        ui.menu_button(t(k::mods::SEPARATOR), |ui| {
-            egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
-                for sep in session.mods().entries().iter().filter(|e| e.kind == ModKind::Separator) {
-                    act(ui, out, &sep.name, send(SendTo::Separator(sep.id)));
-                }
+        egui_glass::frost::menu(ui, |ui| {
+            let send = |to| Action::Manage(Manage::SendTo(ids.to_vec(), to));
+            act(ui, out, t(k::common::TOP), send(SendTo::Top));
+            act(ui, out, t(k::common::BOTTOM), send(SendTo::Bottom));
+            // Offered only when there is a conflict to go to.
+            if session.conflict_bounds(ids).is_some() {
+                act(ui, out, t(k::mods::FIRST_CONFLICT), send(SendTo::FirstConflict));
+                act(ui, out, t(k::mods::LAST_CONFLICT), send(SendTo::LastConflict));
+            }
+            let ask = Dialog::Prompt {
+                title: t(k::mods::SET_PRIORITY),
+                text: String::new(),
+                then: Then::Priority(ids.to_vec()),
+            };
+            act(ui, out, t(k::mods::PRIORITY), Action::Open(ask));
+            ui.menu_button(t(k::mods::SEPARATOR), |ui| {
+                egui_glass::frost::menu(ui, |ui| {
+                    egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
+                        for sep in session.mods().entries().iter().filter(|e| e.kind == ModKind::Separator) {
+                            act(ui, out, &sep.name, send(SendTo::Separator(sep.id)));
+                        }
+                    });
+                });
             });
         });
     });

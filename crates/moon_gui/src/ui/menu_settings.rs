@@ -48,11 +48,14 @@ impl App {
 
         ui.label(tf(k::mod_menu::INSTANCE, &[("instance", instance.name())]));
         let previous = editor.menu;
-        ComboBox::from_id_salt("mod_menu_kind").selected_text(editor.menu.title()).show_ui(ui, |ui| {
-            for menu in Menu::ALL {
-                ui.selectable_value(&mut editor.menu, menu, menu.title());
-            }
-        });
+        ComboBox::from_id_salt("mod_menu_kind").selected_text(editor.menu.title()).show_ui(
+            ui,
+            egui_glass::frost::menu_contents(|ui| {
+                for menu in Menu::ALL {
+                    ui.selectable_value(&mut editor.menu, menu, menu.title());
+                }
+            }),
+        );
         if editor.menu != previous {
             editor.selected = None;
             editor.search.clear();

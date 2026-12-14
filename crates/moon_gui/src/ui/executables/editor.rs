@@ -123,13 +123,16 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
                     } else {
                         exe.output_mod.as_str()
                     };
-                    ComboBox::from_id_salt("output_mod").selected_text(shown).width(180.0).show_ui(ui, |ui| {
-                        for name in env.mods {
-                            if ui.selectable_label(exe.output_mod == *name, name.as_str()).clicked() {
-                                exe.output_mod.clone_from(name);
+                    ComboBox::from_id_salt("output_mod").selected_text(shown).width(180.0).show_ui(
+                        ui,
+                        egui_glass::frost::menu_contents(|ui| {
+                            for name in env.mods {
+                                if ui.selectable_label(exe.output_mod == *name, name.as_str()).clicked() {
+                                    exe.output_mod.clone_from(name);
+                                }
                             }
-                        }
-                    });
+                        }),
+                    );
                 }
             });
             cpu_options(ui, exe);
@@ -180,11 +183,14 @@ fn cpu_options(ui: &mut Ui, exe: &mut Executable) {
     };
     ui.horizontal(|ui| {
         ui.label(t(k::executables::PRIORITY));
-        ComboBox::from_id_salt("priority").selected_text(name(exe.priority)).width(140.0).show_ui(ui, |ui| {
-            for p in std::iter::once(None).chain(P::ALL.map(Some)) {
-                ui.selectable_value(&mut exe.priority, p, name(p));
-            }
-        });
+        ComboBox::from_id_salt("priority").selected_text(name(exe.priority)).width(140.0).show_ui(
+            ui,
+            egui_glass::frost::menu_contents(|ui| {
+                for p in std::iter::once(None).chain(P::ALL.map(Some)) {
+                    ui.selectable_value(&mut exe.priority, p, name(p));
+                }
+            }),
+        );
     });
     let cpus = cpu_count();
     let all = if cpus >= 64 { u64::MAX } else { (1u64 << cpus) - 1 };

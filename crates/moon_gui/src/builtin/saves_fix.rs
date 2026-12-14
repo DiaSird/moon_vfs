@@ -93,11 +93,14 @@ impl FixMods {
                         ComboBox::from_id_salt(("fix_mod", i))
                             .width(240.0)
                             .selected_text(name(row.mods[row.chosen]))
-                            .show_ui(ui, |ui| {
-                                for (at, &id) in row.mods.iter().enumerate() {
-                                    ui.selectable_value(&mut row.chosen, at, name(id));
-                                }
-                            })
+                            .show_ui(
+                                ui,
+                                egui_glass::frost::menu_contents(|ui| {
+                                    for (at, &id) in row.mods.iter().enumerate() {
+                                        ui.selectable_value(&mut row.chosen, at, name(id));
+                                    }
+                                }),
+                            )
                             .response
                     }
                 };

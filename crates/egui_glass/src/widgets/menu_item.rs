@@ -7,7 +7,7 @@ use egui::{Align2, Color32, Image, Rect, Response, Sense, TextStyle, Ui, Vec2, W
 use crate::Palette;
 
 /// Height of an entry.
-const HEIGHT: f32 = 26.0;
+const HEIGHT: f32 = 24.0;
 /// Space between the highlight's edge and the text.
 const PAD: f32 = 10.0;
 const ICON: f32 = 16.0;
@@ -76,7 +76,7 @@ impl Widget for MenuItem {
         let glow = ui.ctx().animate_bool_with_time(response.id.with("hover"), hot, 0.06);
         let painter = ui.painter();
         if glow > 0.0 {
-            painter.rect_filled(rect, 6.0, p.accent.gamma_multiply(glow));
+            painter.rect_filled(rect, 6.0, p.accent.gamma_multiply(glow * 0.85));
         }
         let color = match () {
             () if !enabled => p.text3,

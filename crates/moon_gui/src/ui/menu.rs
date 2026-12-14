@@ -21,19 +21,21 @@ impl App {
             self.actions.push(Action::Rescan);
         }
         egui::MenuBar::new().ui(ui, |ui| {
-            ui.menu_button(t(k::menu::file::TITLE), |ui| self.file_menu(ui));
-            ui.menu_button(t(k::menu::view::TITLE), |ui| self.view_menu(ui));
-            ui.menu_button(t(k::menu::tools::TITLE), |ui| self.tools_menu(ui));
+            ui.menu_button(t(k::menu::file::TITLE), |ui| egui_glass::frost::menu(ui, |ui| self.file_menu(ui)));
+            ui.menu_button(t(k::menu::view::TITLE), |ui| egui_glass::frost::menu(ui, |ui| self.view_menu(ui)));
+            ui.menu_button(t(k::menu::tools::TITLE), |ui| egui_glass::frost::menu(ui, |ui| self.tools_menu(ui)));
             if self.session.is_some() {
-                ui.menu_button(t(k::menu::run::TITLE), |ui| self.run_menu(ui));
+                ui.menu_button(t(k::menu::run::TITLE), |ui| egui_glass::frost::menu(ui, |ui| self.run_menu(ui)));
             }
             ui.menu_button(t(k::menu::help::TITLE), |ui| {
-                let page = env!("CARGO_PKG_REPOSITORY");
-                if ui.add(MenuItem::new(t(k::menu::help::PROJECT_PAGE))).on_hover_text(page).clicked() {
-                    let _ = open::that_detached(env!("CARGO_PKG_REPOSITORY"));
-                    ui.close();
-                }
-                ui.label(crate::app_title());
+                egui_glass::frost::menu(ui, |ui| {
+                    let page = env!("CARGO_PKG_REPOSITORY");
+                    if ui.add(MenuItem::new(t(k::menu::help::PROJECT_PAGE))).on_hover_text(page).clicked() {
+                        let _ = open::that_detached(env!("CARGO_PKG_REPOSITORY"));
+                        ui.close();
+                    }
+                    ui.label(crate::app_title());
+                });
             });
         });
     }
@@ -105,7 +107,9 @@ impl App {
                 ui.close();
             }
             self.item(ui, t(k::menu::tools::EXECUTABLES), Action::EditExecutables(self.run_index));
-            ui.menu_button(t(k::menu::tools::TOOL_PLUGINS), |ui| self.tool_plugins_menu(ui));
+            ui.menu_button(t(k::menu::tools::TOOL_PLUGINS), |ui| {
+                egui_glass::frost::menu(ui, |ui| self.tool_plugins_menu(ui));
+            });
             ui.separator();
             for (label, title, then) in [
                 (t(k::menu::tools::NEW_MOD), t(k::dialog::NEW_MOD), Then::NewMod(None)),

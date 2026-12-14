@@ -158,7 +158,7 @@ impl SavesPanel {
             }
             None => cells.tooltip(response, false, |_| {}),
         };
-        response.context_menu(|ui| {
+        response.context_menu(egui_glass::frost::menu_contents(|ui| {
             // Reads the whole save for its plugin list, only when picked.
             if ui.add(MenuItem::new(t(k::saves::FIX_MODS))).clicked() {
                 if let Ok(Some(plugins)) = bethesda_save::read_file(&path, true).map(|h| h.plugins) {
@@ -177,7 +177,7 @@ impl SavesPanel {
                 self.dir = None; // read the folder again
                 ui.close();
             }
-        });
+        }));
     }
 }
 

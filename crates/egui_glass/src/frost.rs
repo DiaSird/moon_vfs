@@ -93,10 +93,102 @@ pub(crate) fn optical_source(ctx: &Context, rect: Rect, radius: CornerRadius) ->
 }
 
 /// Cached blurred custom wallpaper, supplied by the host when its image changes.
-pub fn set_picture(ctx: &Context, picture: Option<(TextureHandle, f32)>) {
+pub fn set_picture(ctx: &Context, picture: Option<(TextureHandle, TextureHandle, f32)>) {
     ctx.data_mut(|d| d.insert_temp(Id::unique("ambient_picture"), picture));
 }
 
-pub(crate) fn picture(ctx: &Context) -> Option<(TextureHandle, f32)> {
-    ctx.data(|d| d.get_temp::<Option<(TextureHandle, f32)>>(Id::unique("ambient_picture"))).flatten()
+pub(crate) fn picture(ctx: &Context) -> Option<(TextureHandle, TextureHandle, f32)> {
+    ctx.data(|d| d.get_temp::<Option<(TextureHandle, TextureHandle, f32)>>(Id::unique("ambient_picture"))).flatten()
+}
+
+/// Paint the same ambient material as a glass window, without a floating shadow.
+/// The texture is sampled in screen coordinates, not stretched to each panel.
+pub fn paint_surface(painter: &Painter, rect: Rect, radius: CornerRadius) {
+    if !rect.is_positive() || !rect.is_finite() {
+        return;
+    }
+
+    let ctx = painter.ctx();
+    let p = Palette::get(ctx);
+    if let Some((_, panel, alpha)) = picture(ctx)
+        && alpha >= 0.99
+        && p.panel_blur > 0.0
+        && let Some(source) = ctx.data(|d| d.get_temp::<Option<Source>>(key())).flatten()
+    {
+        painter.add(RectShape::filled(rect, radius, Color32::WHITE).with_texture(panel.id(), source.sample_uv(rect)));
+        painter.rect_filled(rect, radius, source.glass);
+    }
+    let tint = if p.dark { Color32::BLACK } else { Color32::WHITE };
+    painter.rect_filled(rect, radius, tint.gamma_multiply(p.panel_opacity.clamp(0.0, 1.0)));
+}
+
+pub(crate) fn surface_shape(ctx: &Context, rect: Rect, radius: CornerRadius) -> egui::Shape {
+    let mut shapes = Vec::new();
+    if let Some(source) = optical_source(ctx, rect, radius) {
+        shapes.push(source);
+    }
+    shapes.push(crate::paint::glass_shape(ctx, rect, radius));
+
+    egui::Shape::Vec(shapes)
+}
+
+/// Cached wallpaper for menus, independent of the panel and window materials.
+pub fn set_menu_picture(ctx: &Context, texture: Option<TextureHandle>) {
+    ctx.data_mut(|d| d.insert_temp(Id::unique("ambient_menu_picture"), texture));
+}
+
+/// Paint a menu behind its contents, retaining egui's popup positioning and input handling.
+pub fn menu<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let margin = ui.spacing().menu_margin;
+    material(ui, margin, add)
+}
+
+fn material<R>(ui: &mut egui::Ui, margin: egui::Margin, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let painter = ui.ctx().layer_painter(ui.layer_id());
+    let slot = painter.add(egui::Shape::Noop);
+    let result = add(ui);
+    let rect = Rect::from_min_max(
+        ui.min_rect().min - egui::vec2(f32::from(margin.left), f32::from(margin.top)),
+        ui.min_rect().max + egui::vec2(f32::from(margin.right), f32::from(margin.bottom)),
+    );
+    if !ui.is_sizing_pass() && rect.is_positive() && rect.is_finite() {
+        let ctx = ui.ctx();
+        let p = Palette::get(ctx);
+        let radius = CornerRadius::same(p.menu_radius.min(18));
+        let source = ctx.data(|d| d.get_temp::<Option<Source>>(key())).flatten();
+        let texture = ctx.data(|d| d.get_temp::<Option<TextureHandle>>(Id::unique("ambient_menu_picture"))).flatten();
+        let [r, g, b, _] = p.glass_strong.to_srgba_unmultiplied();
+        let tint = Color32::from_rgb(r, g, b);
+        let mut shapes = Vec::new();
+
+        if let Some(source) = source {
+            let texture = texture.unwrap_or(source.texture.clone());
+            shapes.push(
+                RectShape::filled(rect, radius, Color32::WHITE)
+                    .with_texture(texture.id(), source.sample_uv(rect))
+                    .into(),
+            );
+            shapes.push(RectShape::filled(rect, radius, tint.gamma_multiply(p.menu_opacity.clamp(0.0, 1.0))).into());
+        } else {
+            shapes.push(RectShape::filled(rect, radius, tint).into());
+        }
+
+        let edge = if p.dark { Color32::from_white_alpha(42) } else { Color32::from_black_alpha(35) };
+        shapes.push(RectShape::stroke(rect, radius, Stroke::new(1.0, edge), egui::StrokeKind::Inside).into());
+        painter.set(slot, egui::Shape::Vec(shapes));
+    }
+    result
+}
+
+/// Adapt a popup content closure to the shared glass material.
+pub fn menu_contents<R>(add: impl FnOnce(&mut egui::Ui) -> R) -> impl FnOnce(&mut egui::Ui) -> R {
+    move |ui| menu(ui, add)
+}
+
+/// Apply the menu material to an egui tooltip, retaining its native hover behavior.
+pub fn tooltip_contents<R>(add: impl FnOnce(&mut egui::Ui) -> R) -> impl FnOnce(&mut egui::Ui) -> R {
+    move |ui| {
+        let margin = ui.spacing().window_margin;
+        material(ui, margin, add)
+    }
 }

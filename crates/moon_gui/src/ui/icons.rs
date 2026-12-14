@@ -98,7 +98,7 @@ pub(crate) fn small(icon: Icon) -> Button {
 /// An icon button that opens a menu below it.
 pub(crate) fn menu(ui: &mut Ui, icon: Icon, hover: &str, contents: impl FnOnce(&mut Ui)) -> Response {
     let response = ui.add(small(icon)).on_hover_text(hover);
-    Popup::menu(&response).show(contents);
+    Popup::menu(&response).show(|ui| egui_glass::frost::menu(ui, contents));
     response
 }
 

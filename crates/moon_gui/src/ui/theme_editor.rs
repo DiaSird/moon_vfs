@@ -152,12 +152,15 @@ fn editor_ui(ui: &mut Ui, ed: &mut ThemeEditor, dir: &Path) -> Option<String> {
                 .selected_text(
                     ed.names.get(sel).map_or_else(String::new, |(n, _)| crate::ui::theme_list::label(&ed.names, n)),
                 )
-                .show_ui(ui, |ui| {
-                    let current = ed.names.get(sel).map_or("", |(n, _)| n.as_str()).to_owned();
-                    if let Some(name) = crate::ui::theme_list::entries(ui, &ed.names, &current) {
-                        sel = ed.names.iter().position(|(n, _)| *n == name).unwrap_or(sel);
-                    }
-                });
+                .show_ui(
+                    ui,
+                    egui_glass::frost::menu_contents(|ui| {
+                        let current = ed.names.get(sel).map_or("", |(n, _)| n.as_str()).to_owned();
+                        if let Some(name) = crate::ui::theme_list::entries(ui, &ed.names, &current) {
+                            sel = ed.names.iter().position(|(n, _)| *n == name).unwrap_or(sel);
+                        }
+                    }),
+                );
             let changed = sel != ed.selected;
             ed.selected = sel;
             if changed || ui.add(Button::new(t(k::theme_editor::LOAD)).small()).clicked() {
@@ -196,6 +199,14 @@ fn editor_ui(ui: &mut Ui, ed: &mut ThemeEditor, dir: &Path) -> Option<String> {
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         ui.add(Switch::new(&mut ed.editing.dark, t(k::theme_editor::DARK)));
         ui.add_space(4.0);
+        egui::CollapsingHeader::new("Glass material").default_open(true).show(ui, |ui| {
+            ui.add(egui::Slider::new(&mut ed.editing.panel_blur, 0.0..=32.0).text("Panel blur"));
+            ui.add(egui::Slider::new(&mut ed.editing.window_blur, 0.0..=32.0).text("Window blur"));
+            ui.add(egui::Slider::new(&mut ed.editing.panel_opacity, 0.0..=1.0).text("Panel opacity"));
+            ui.add(egui::Slider::new(&mut ed.editing.menu_blur, 0.0..=32.0).text("Menu blur"));
+            ui.add(egui::Slider::new(&mut ed.editing.menu_opacity, 0.0..=1.0).text("Menu opacity"));
+            ui.add(egui::Slider::new(&mut ed.editing.menu_radius, 0..=18).text("Menu radius"));
+        });
         let mut colors = ed.editing.colors_mut();
         for (at, (title, fields)) in Palette::GROUPS.iter().enumerate() {
             egui::CollapsingHeader::new(*title).default_open(at == 0).show(ui, |ui| {

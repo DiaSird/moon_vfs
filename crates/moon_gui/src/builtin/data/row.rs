@@ -42,7 +42,7 @@ impl DataPanel {
         if response.clicked() {
             *fold = Some(Fold::Toggle(node));
         }
-        response.context_menu(|ui| {
+        response.context_menu(egui_glass::frost::menu_contents(|ui| {
             let label = if n.open { t(k::tree::COLLAPSE) } else { t(k::tree::EXPAND) };
             if menu_item(ui, label) {
                 *fold = Some(Fold::Toggle(node));
@@ -71,7 +71,7 @@ impl DataPanel {
                     ctx.requests.push(Request::Reveal(real));
                 }
             }
-        });
+        }));
     }
 
     pub(super) fn file_row(
@@ -111,17 +111,17 @@ impl DataPanel {
         ui.painter().with_clip_rect(clip).galley(pos2(x, mid - name.size().y / 2.0), name, color);
 
         // Names and origins are cut to fit: the tooltip has them whole.
-        let response = response.on_hover_ui(|ui| {
+        let response = response.on_hover_ui(egui_glass::frost::tooltip_contents(|ui| {
             ui.label(&*it.rel);
             ui.label(RichText::new(layer_name(session, it.winner)).color(p.text3));
             if !it.hidden.is_empty() {
                 let losers: Vec<&str> = it.hidden.iter().map(|&l| layer_name(session, l)).collect();
                 ui.label(RichText::new(tf(k::tree::ALSO_IN, &[("mods", &losers.join(", "))])).color(p.warn));
             }
-        });
+        }));
         let path = source_of(session, it.winner, &it.rel);
         let origin = session.mod_of_layer(it.winner);
-        response.context_menu(|ui| {
+        response.context_menu(egui_glass::frost::menu_contents(|ui| {
             if menu_item(ui, t(k::tree::OPEN)) {
                 ctx.requests.push(Request::OpenPath(path.clone()));
             }
@@ -142,7 +142,7 @@ impl DataPanel {
                 ui.separator();
                 tree_menu(ui, fold);
             }
-        });
+        }));
         // A click picks the mod the file comes from in the list, as MO2's data tab does.
         if response.clicked()
             && let Some(origin) = origin

@@ -104,7 +104,7 @@ impl Widget for Switch<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let p = Palette::get(ui.ctx());
         let galley = self.label.into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, TextStyle::Body);
-        let track = vec2(42.0, 24.0);
+        let track = vec2(36.0, 22.0);
         let gap = if galley.size().x > 0.0 { 8.0 } else { 0.0 };
         let size = vec2(track.x + gap + galley.size().x, track.y.max(galley.size().y));
         let (rect, mut resp) = ui.allocate_exact_size(size, Sense::click());
@@ -117,14 +117,14 @@ impl Widget for Switch<'_> {
             let t = ui.ctx().animate_bool_with_time(resp.id, *self.on, 0.18);
             let tr = egui::Rect::from_min_size(pos2(rect.left(), rect.center().y - track.y / 2.0), track);
             let painter = ui.painter();
-            let fill = crate::paint::lerp(p.fill2, p.accent.gamma_multiply(0.42), t);
+            let fill = crate::paint::lerp(p.control, p.accent, t);
             let enabled = ui.is_enabled();
             let fill = if enabled { fill } else { fill.gamma_multiply(0.4) };
-            painter.rect_filled(tr, CornerRadius::same(12), fill);
-            let knob_x = egui::lerp((tr.left() + 12.0)..=(tr.right() - 12.0), t);
+            painter.rect_filled(tr, CornerRadius::same(11), fill);
+            let knob_x = egui::lerp((tr.left() + 11.0)..=(tr.right() - 11.0), t);
             let c = pos2(knob_x, tr.center().y);
-            painter.circle_filled(c + vec2(0.0, 0.5), 8.5, Color32::from_black_alpha(35));
-            painter.circle_filled(c, 8.0, Color32::from_rgb(235, 241, 247));
+            painter.circle_filled(c + vec2(0.0, 0.5), 9.5, Color32::from_black_alpha(55));
+            painter.circle_filled(c, 9.0, Color32::WHITE);
             let text_color = if enabled { p.text2 } else { p.text3 };
             painter.galley(pos2(tr.right() + gap, rect.center().y - galley.size().y / 2.0), galley, text_color);
         }
@@ -178,7 +178,13 @@ pub fn checkbox(ui: &mut Ui, checked: &mut bool, label: impl Into<WidgetText>) -
     let p = Palette::get(ui.ctx());
     ui.scope(|ui| {
         let visuals = ui.visuals_mut();
-        let fill = if p.dark { Color32::from_white_alpha(26) } else { Color32::from_black_alpha(18) };
+        let fill = if *checked {
+            p.accent
+        } else if p.dark {
+            Color32::from_white_alpha(38)
+        } else {
+            Color32::from_black_alpha(24)
+        };
         for state in [
             &mut visuals.widgets.inactive,
             &mut visuals.widgets.hovered,
@@ -188,7 +194,7 @@ pub fn checkbox(ui: &mut Ui, checked: &mut bool, label: impl Into<WidgetText>) -
             state.bg_fill = fill;
             state.weak_bg_fill = fill;
             state.bg_stroke = Stroke::NONE;
-            state.fg_stroke = Stroke::new(1.3, p.text);
+            state.fg_stroke = Stroke::new(1.6, if *checked { p.on_accent() } else { p.text });
             state.corner_radius = CornerRadius::same(4);
         }
         ui.checkbox(checked, label)

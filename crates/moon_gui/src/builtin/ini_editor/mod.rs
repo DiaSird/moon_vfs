@@ -88,11 +88,11 @@ impl Tool for IniEditor {
             let mut picked = self.selected;
             egui::ComboBox::from_id_salt("ini_file").selected_text(name(&self.files[self.selected])).show_ui(
                 ui,
-                |ui| {
+                egui_glass::frost::menu_contents(|ui| {
                     for (i, file) in self.files.iter().enumerate() {
                         ui.selectable_value(&mut picked, i, name(file));
                     }
-                },
+                }),
             );
             // Switching files drops unsaved edits, as MO2's editor asks first; here the Save
             // button stays highlighted while there are edits.
@@ -113,10 +113,13 @@ impl Tool for IniEditor {
             egui::ComboBox::from_id_salt("ini_keymap")
                 .selected_text(if vim { "Vim" } else { "Normal" })
                 .width(80.0)
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut vim, false, "Normal");
-                    ui.selectable_value(&mut vim, true, "Vim");
-                })
+                .show_ui(
+                    ui,
+                    egui_glass::frost::menu_contents(|ui| {
+                        ui.selectable_value(&mut vim, false, "Normal");
+                        ui.selectable_value(&mut vim, true, "Vim");
+                    }),
+                )
                 .response
                 .on_hover_text(t(k::ini_editor::KEYMAP));
             if vim != ctx.editor_vim {

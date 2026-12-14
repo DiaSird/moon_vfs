@@ -30,7 +30,14 @@ pub(super) fn show(
     let p = Palette::get(ui.ctx());
     let (rect, back) = ui.allocate_exact_size(vec2(ui.available_width(), HEADER_H), Sense::click());
     let painter = ui.painter_at(rect);
-    painter.hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0, p.line));
+    egui_glass::paint::gradient_rect(
+        &painter,
+        rect,
+        egui::CornerRadius { nw: 8, ne: 8, sw: 0, se: 0 },
+        p.fill2.gamma_multiply(0.65),
+        p.fill.gamma_multiply(0.25),
+    );
+    painter.hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0, p.line.gamma_multiply(0.55)));
 
     let columns = registry.columns();
     let shown: Vec<&str> = cols.iter().map(|&(i, _)| columns[i].id()).collect();
@@ -78,14 +85,14 @@ pub(super) fn show(
                 view.click_header(if is_priority { SortBy::Priority } else { SortBy::Column(column.id().to_owned()) });
             }
             reorder = reorder.or_else(|| drag_title(ui, &resp, column.id()));
-            resp.context_menu(|ui| column_menu(ui, registry, view));
+            resp.context_menu(|ui| egui_glass::frost::menu(ui, |ui| column_menu(ui, registry, view)));
         }
         let next = cols.get(at + 1).map(|&(i, w)| (columns[i].id(), w));
         edges.push((cell, column.id(), next));
     }
     // A border between titles, as a table has.
     for cell in cells.iter().skip(1) {
-        painter.vline(cell.left(), rect.y_range().shrink(4.0), Stroke::new(1.0, p.line));
+        painter.vline(cell.left(), rect.y_range().shrink(4.0), Stroke::new(1.0, p.line.gamma_multiply(0.55)));
     }
     // Edges after every title: a later widget wins where two overlap, and an edge reaches into
     // the next title. Registered before it, a drag on the edge's right half moved that column
@@ -99,7 +106,7 @@ pub(super) fn show(
     if let Some((id, pointer_x)) = reorder {
         drop_column(ui, &cells, &shown, id, pointer_x, view, &p);
     }
-    back.context_menu(|ui| column_menu(ui, registry, view));
+    back.context_menu(|ui| egui_glass::frost::menu(ui, |ui| column_menu(ui, registry, view)));
     set_all
 }
 

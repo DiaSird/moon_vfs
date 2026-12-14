@@ -150,15 +150,18 @@ fn follow_order(
         ui.horizontal(|ui| {
             ui.label(t(k::profiles::ORDER_FROM));
             let shown = settings.order_from.as_deref().unwrap_or("—");
-            egui::ComboBox::from_id_salt("order_from").selected_text(shown).width(150.0).show_ui(ui, |ui| {
-                for other in names.iter().filter(|n| *n != name) {
-                    let on = settings.order_from.as_deref() == Some(other.as_str());
-                    if ui.selectable_label(on, other).clicked() && !on {
-                        settings.order_from = Some(other.clone());
-                        edited = true;
+            egui::ComboBox::from_id_salt("order_from").selected_text(shown).width(150.0).show_ui(
+                ui,
+                egui_glass::frost::menu_contents(|ui| {
+                    for other in names.iter().filter(|n| *n != name) {
+                        let on = settings.order_from.as_deref() == Some(other.as_str());
+                        if ui.selectable_label(on, other).clicked() && !on {
+                            settings.order_from = Some(other.clone());
+                            edited = true;
+                        }
                     }
-                }
-            });
+                }),
+            );
         });
         if let Some(from) = settings.order_from.as_deref() {
             let hint = tf(k::profiles::ALL_FOLLOW_HINT, &[("name", from)]);

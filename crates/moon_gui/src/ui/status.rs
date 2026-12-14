@@ -67,7 +67,11 @@ impl App {
                             let response = ui.add(label);
                             // An error stays until read: a click clears it.
                             if status.level == ToastLevel::Error
-                                && response.on_hover_text(t(k::status::CLICK_TO_DISMISS)).clicked()
+                                && response
+                                    .on_hover_ui(egui_glass::frost::tooltip_contents(|ui| {
+                                        ui.label(t(k::status::CLICK_TO_DISMISS));
+                                    }))
+                                    .clicked()
                             {
                                 dismiss = true;
                             }
@@ -116,13 +120,30 @@ fn sync_status(ui: &mut egui::Ui, p: &Palette, follows: &crate::app::follows::Fo
     if !followers.is_empty() {
         ui.separator();
         let n = followers.len().to_string();
-        ui.label(RichText::new(tf(k::status::SYNC_FOLLOWERS, &[("n", &n)])).size(11.5).color(p.accent))
-            .on_hover_text(followers.join(", "));
+        ui.label(RichText::new(tf(k::status::SYNC_FOLLOWERS, &[("n", &n)])).size(11.5).color(p.accent)).on_hover_ui(
+            egui_glass::frost::tooltip_contents(|ui| {
+                ui.vertical(|ui| {
+                    ui.label(RichText::new(tf(k::status::SYNC_FOLLOWERS, &[("n", &n)])).strong().color(p.accent));
+                    ui.separator();
+
+                    ui.spacing_mut().item_spacing.y = 5.0;
+                    for name in &followers {
+                        ui.horizontal_top(|ui| {
+                            ui.label(RichText::new("•").color(p.text3));
+                            ui.add(egui::Label::new(*name).wrap());
+                        });
+                    }
+                });
+            }),
+        );
     }
     if let Some(source) = follows.source_of(open) {
         ui.separator();
-        ui.label(RichText::new(tf(k::status::SYNCED_TO, &[("name", source)])).size(11.5).color(p.ok))
-            .on_hover_text(t(k::profiles::SYNC_ORDER_HINT));
+        ui.label(RichText::new(tf(k::status::SYNCED_TO, &[("name", source)])).size(11.5).color(p.ok)).on_hover_ui(
+            egui_glass::frost::tooltip_contents(|ui| {
+                ui.label(t(k::profiles::SYNC_ORDER_HINT));
+            }),
+        );
     }
 }
 
@@ -136,5 +157,7 @@ fn api_counter(ui: &mut egui::Ui, p: &Palette, limit: moon_nexus::RateLimit) {
     ui.label(
         RichText::new(format!("API  D: {}  H: {}", left(limit.daily), left(limit.hourly))).size(11.5).color(color),
     )
-    .on_hover_text(t(k::status::NEXUS_MODS_REQUESTS_LEFT_TODAY_D_AND_THIS_HOUR_H));
+    .on_hover_ui(egui_glass::frost::tooltip_contents(|ui| {
+        ui.label(t(k::status::NEXUS_MODS_REQUESTS_LEFT_TODAY_D_AND_THIS_HOUR_H));
+    }));
 }

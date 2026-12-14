@@ -85,7 +85,7 @@ impl App {
         let p = Palette::get(ui.ctx());
         ui.horizontal(|ui| {
             let new = ui.add(Button::new(t(k::instances::NEW_INSTANCE)).primary());
-            egui::Popup::menu(&new).show(|ui| self.new_instance_menu(ui));
+            egui::Popup::menu(&new).show(egui_glass::frost::menu_contents(|ui| self.new_instance_menu(ui)));
             if ui.add(Button::new(t(k::common::DETECT_STEAM_GAMES))).clicked() {
                 self.actions.push(Action::DetectSteam);
             }

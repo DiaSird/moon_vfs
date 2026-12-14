@@ -375,17 +375,20 @@ fn glass_frame(ctx: &Context) -> Frame {
 /// Paint the final window bounds into the slot reserved before its content.
 fn paint_material(ctx: &Context, painter: &egui::Painter, slot: egui::layers::ShapeIdx, rect: Rect, modal: bool) {
     let radius = egui::CornerRadius::same(RADIUS);
-    let mut shapes = Vec::new();
-
-    if let Some(source) = crate::frost::optical_source(ctx, rect, radius) {
-        shapes.push(source);
-    }
-    shapes.push(crate::paint::glass_shape(ctx, rect, radius));
+    let mut shapes = vec![crate::frost::surface_shape(ctx, rect, radius)];
 
     if modal {
         let dark = ctx.global_style().visuals.dark_mode;
         let tint = if dark { Color32::from_white_alpha(12) } else { Color32::from_white_alpha(28) };
         shapes.push(egui::epaint::RectShape::filled(rect, radius, tint).into());
+    }
+
+    if !modal {
+        let p = crate::Palette::get(ctx);
+        let edge = if p.dark { egui::Color32::from_white_alpha(38) } else { egui::Color32::from_black_alpha(35) };
+        shapes.push(
+            egui::epaint::RectShape::stroke(rect, radius, Stroke::new(1.0, edge), egui::StrokeKind::Inside).into(),
+        );
     }
 
     painter.set(slot, egui::Shape::Vec(shapes));

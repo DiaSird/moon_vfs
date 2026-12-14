@@ -110,29 +110,44 @@ impl Widget for Button {
             return resp;
         }
         let enabled = ui.is_enabled();
+        if enabled && self.sense != Sense::hover() && resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
         let press = ui.ctx().animate_bool_with_time(resp.id.with("press"), resp.is_pointer_button_down_on(), 0.08);
         let rect = rect.shrink2(rect.size() * 0.02 * press);
         // Fades in and out instead of switching: the pointer crossing a tool bar reads calmer.
-        let hover = ui.ctx().animate_bool_with_time(resp.id.with("hover"), enabled && resp.hovered(), 0.12);
+        let hover = ui.ctx().animate_bool_with_time(
+            resp.id.with("hover"),
+            enabled && self.sense != Sense::hover() && resp.hovered(),
+            0.12,
+        );
         let cr = CornerRadius::same(if self.small { 6 } else { 9 });
         let painter = ui.painter();
         let dim = |c: Color32| if enabled { c } else { c.gamma_multiply(0.4) };
         let fg = if self.danger { p.danger } else { p.text };
         let text_color = match self.variant {
             Variant::Primary => {
-                let fill = p.accent.gamma_multiply(0.24 + 0.12 * hover);
+                let fill = p.accent.gamma_multiply(0.24 + 0.18 * hover + 0.12 * press);
                 painter.rect_filled(rect, cr, dim(fill));
                 fg
             }
             Variant::Ghost => {
                 let t = if self.selected { 1.0 } else { hover };
                 if t > 0.0 {
-                    painter.rect_filled(rect, cr, p.fill2.gamma_multiply(t));
+                    painter.rect_filled(rect, cr, p.control.gamma_multiply((t + 0.25 * press).min(1.0)));
                 }
                 fg
             }
             Variant::Default => {
-                let fill = if self.selected { p.accent.gamma_multiply(0.34) } else { lerp(p.control, p.fill2, hover) };
+                let fill = if self.selected {
+                    p.accent.gamma_multiply(0.34 + 0.18 * hover + 0.12 * press)
+                } else {
+                    lerp(
+                        p.control,
+                        if p.dark { Color32::from_white_alpha(100) } else { Color32::from_black_alpha(65) },
+                        (hover * 0.65 + press * 0.35).min(1.0),
+                    )
+                };
                 painter.rect_filled(rect, cr, dim(fill));
                 fg
             }

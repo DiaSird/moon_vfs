@@ -161,7 +161,7 @@ fn path_menu(
     session: &Session,
     clicked: &mut Vec<Clicked>,
 ) {
-    response.context_menu(|ui| {
+    response.context_menu(egui_glass::frost::menu_contents(|ui| {
         let mut item = |ui: &mut Ui, label: &str, then: Clicked| {
             if ui.add(MenuItem::new(label)).clicked() {
                 clicked.push(then);
@@ -194,5 +194,5 @@ fn path_menu(
             ui.ctx().copy_text(mine.display().to_string());
             ui.close();
         }
-    });
+    }));
 }

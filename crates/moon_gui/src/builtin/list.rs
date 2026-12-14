@@ -136,7 +136,7 @@ pub(super) fn header(ui: &mut Ui, columns: &[Col<'_>], view: &mut ListView, defa
         {
             reorder = Some((column.id, pos.x));
         }
-        resp.context_menu(|ui| menu(ui, columns, view));
+        resp.context_menu(egui_glass::frost::menu_contents(|ui| menu(ui, columns, view)));
     }
     // A border between titles, as a table has.
     for cell in cells.iter().skip(1) {
@@ -165,7 +165,7 @@ pub(super) fn header(ui: &mut Ui, columns: &[Col<'_>], view: &mut ListView, defa
             view.columns.move_to(&shown, id, if to > from { to - 1 } else { to });
         }
     }
-    back.context_menu(|ui| menu(ui, columns, view));
+    back.context_menu(egui_glass::frost::menu_contents(|ui| menu(ui, columns, view)));
     ui.painter().hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0, p.line));
     let sort = view
         .sort
@@ -249,13 +249,13 @@ impl Cells {
         if self.cut.is_empty() && !has_extra {
             return response;
         }
-        response.on_hover_ui(|ui| {
+        response.on_hover_ui(egui_glass::frost::tooltip_contents(|ui| {
             for text in &self.cut {
                 ui.label(text);
             }
             if has_extra {
                 extra(ui);
             }
-        })
+        }))
     }
 }

@@ -13,13 +13,14 @@ impl Palette {
         v.override_text_color = Some(self.text);
         v.weak_text_color = Some(self.text3);
         v.panel_fill = Color32::TRANSPARENT;
-        v.window_fill = self.sheet;
-        v.window_stroke = Stroke::NONE;
+        v.window_fill = self.glass_strong;
+        v.window_stroke =
+            Stroke::new(1.0, if self.dark { Color32::from_white_alpha(38) } else { Color32::from_black_alpha(35) });
         v.window_corner_radius = CornerRadius::same(12);
         v.window_shadow = Shadow { offset: [0, 18], blur: 48, spread: 0, color: self.shadow };
         // Menus and popups float well above the window: a wide, soft shadow and round corners.
         v.popup_shadow = Shadow { offset: [0, 10], blur: 32, spread: 0, color: self.shadow.gamma_multiply(0.8) };
-        v.menu_corner_radius = CornerRadius::same(12);
+        v.menu_corner_radius = CornerRadius::same(self.menu_radius.min(18));
         v.extreme_bg_color = self.fill2;
         v.text_edit_bg_color = Some(self.fill2);
         v.faint_bg_color = self.fill;
@@ -41,14 +42,14 @@ impl Palette {
         w.inactive.weak_bg_fill = self.control;
         w.inactive.bg_stroke = Stroke::NONE;
         w.inactive.fg_stroke = Stroke::new(1.0, self.text);
-        w.hovered.bg_fill = self.fill2;
+        w.hovered.bg_fill = self.control;
         // Also the highlight of egui's own menu entries (submenus): a tint of the accent,
         // like `MenuItem`'s, readable with the normal text color.
         w.hovered.weak_bg_fill = self.accent.gamma_multiply(0.18);
         w.hovered.bg_stroke = Stroke::NONE;
         w.hovered.fg_stroke = Stroke::new(1.5, self.text);
-        w.active.bg_fill = self.fill2;
-        w.active.weak_bg_fill = self.fill2;
+        w.active.bg_fill = self.accent.gamma_multiply(0.45);
+        w.active.weak_bg_fill = self.accent.gamma_multiply(0.30);
         w.active.bg_stroke = Stroke::NONE;
         w.active.fg_stroke = Stroke::new(2.0, self.text);
         w.open.bg_fill = self.fill2;
@@ -69,7 +70,7 @@ impl Palette {
         sp.button_padding = vec2(10.0, 4.0);
         sp.interact_size.y = 24.0;
         sp.menu_margin = Margin::same(5);
-        sp.menu_spacing = 2.0;
+        sp.menu_spacing = 1.0;
         sp.window_margin = Margin::same(14);
         sp.combo_width = 160.0;
         // The hit area of a scroll bar is `bar_width` wide: keep it wide enough to grab,
