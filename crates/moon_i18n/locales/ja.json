@@ -57,6 +57,7 @@
     "yes": "はい"
   },
   "settings": {
+    "vim_navigation": "Vim ナビゲーション",
     "appearance": "外観",
     "apply": "適用",
     "applying_reopens_the_instance": "適用するとインスタンスを開き直す。",
@@ -324,8 +325,12 @@
     "user_id": "ユーザー ID"
   },
   "mod_menu": {
+    "toggle_enabled": "有効・無効を切り替え",
     "quick_actions": "クイック操作",
     "more": "その他の操作",
+    "reset_current": "編集中のメニュー",
+    "reset_all": "すべてのメニュー",
+    "reset_all_confirm": "このインスタンスのすべてのメニューを {preset} の既定値に戻しますか？",
     "reset_compact": "コンパクトな既定値に戻す",
     "reset_classic": "従来の既定値に戻す",
     "quick_open": "開く",

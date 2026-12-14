@@ -50,12 +50,20 @@ impl App {
             if ui.add(icons::small(Icon::Save)).on_hover_text(t(k::mods::BACK_UP_THE_MOD_LIST)).clicked() {
                 self.actions.push(Action::Manage(Manage::Backup(BackupKind::Mods)));
             }
-            if ui.add(icons::small(Icon::Export)).on_hover_text(t(k::mods::EXPORT_TO_CSV)).clicked() {
+            if ui
+                .add(icons::small(Icon::Export))
+                .on_hover_ui(egui_glass::frost::tooltip_contents(|ui| {
+                    ui.label(super::mod_menu::Command::Export.tooltip());
+                }))
+                .clicked()
+            {
                 super::mod_menu::export_csv(session, &mut self.actions);
             }
             if ui
                 .add_enabled(!session.instance.game.nexus_domain.is_empty(), icons::small(Icon::Refresh))
-                .on_hover_text(t(k::mods::CHECK_UPDATES))
+                .on_hover_ui(egui_glass::frost::tooltip_contents(|ui| {
+                    ui.label(super::mod_menu::Command::CheckUpdates.tooltip());
+                }))
                 .clicked()
             {
                 self.actions.push(Action::CheckUpdates(None));

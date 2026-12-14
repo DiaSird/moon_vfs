@@ -76,6 +76,7 @@ pub(crate) struct GuiSettings {
     pub window: Option<WindowGeometry>,
     /// Text editors (the INI editor) use Vim keys instead of plain editing.
     pub editor_vim: bool,
+    pub vim_navigation: bool,
 }
 
 impl Default for GuiSettings {
@@ -103,6 +104,7 @@ impl Default for GuiSettings {
             usvfs_dll: None,
             window: None,
             editor_vim: false,
+            vim_navigation: false,
         }
     }
 }

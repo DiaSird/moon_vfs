@@ -96,6 +96,20 @@ impl App {
             actions: &mut self.actions,
             mod_actions: &mod_actions,
             overwrite_picked: self.overwrite_selected,
+            vim_navigation: self.settings.vim_navigation,
+            keyboard_blocked: self.dialog.is_some()
+                || self.fomod.is_some()
+                || self.place_ask.is_some()
+                || self.show_settings
+                || self.instance_manager.is_some()
+                || self.new_game.is_some()
+                || self.mod_info.is_some()
+                || self.executables.is_some()
+                || self.theme_editor.is_some()
+                || self.tool.is_some()
+                || self.lua.as_ref().is_some_and(|lua| {
+                    !lua.asks.is_empty() || !lua.permission_asks.is_empty() || lua.mod_action.is_some()
+                }),
         }
         .show(ui);
     }

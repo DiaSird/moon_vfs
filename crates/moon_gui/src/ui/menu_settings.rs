@@ -15,6 +15,7 @@ struct Editor {
     reveal_selection: bool,
     search: String,
     confirm_apply: bool,
+    confirm_reset: Option<bool>,
 }
 
 #[derive(Clone)]
@@ -68,7 +69,9 @@ impl App {
             editor.selected = None;
         }
         // Reserve space for the headings, editing controls and reset button.
-        let height = (ui.available_height() - if editor.confirm_apply { 250.0 } else { 195.0 }).max(64.0);
+        let height = (ui.available_height()
+            - if editor.confirm_apply || editor.confirm_reset.is_some() { 250.0 } else { 195.0 })
+        .max(64.0);
         let changed = ui.columns(2, |columns| {
             let (left, right) = columns.split_at_mut(1);
             let moved = editor.contents(&mut left[0], &mut items, &actions, height);
@@ -77,11 +80,45 @@ impl App {
         });
         editor.reveal_selection = changed;
 
-        let compact = ui.add(Button::new(t(k::mod_menu::RESET_COMPACT)).ghost()).clicked();
-        let classic = ui.add(Button::new(t(k::mod_menu::RESET_CLASSIC)).ghost()).clicked();
-        let reset = compact || classic;
-        if ui.add(Button::new(t(k::mod_menu::APPLY_ALL)).ghost()).clicked() {
-            editor.confirm_apply = true;
+        let mut reset = None;
+        let mut reset_all = None;
+        ui.horizontal(|ui| {
+            let response = ui.add(Button::new(format!("{} ▾", t(k::mod_menu::RESET))).ghost());
+            egui::Popup::menu(&response).show(egui_glass::frost::menu_contents(|ui| {
+                for (all, heading) in [(false, k::mod_menu::RESET_CURRENT), (true, k::mod_menu::RESET_ALL)] {
+                    if all {
+                        ui.separator();
+                    }
+                    widgets::section_label(ui, t(heading));
+                    for (compact, label) in [(true, "Compact"), (false, "Classic")] {
+                        if ui.button(label).clicked() {
+                            if all {
+                                editor.confirm_reset = Some(compact);
+                                editor.confirm_apply = false;
+                            } else {
+                                reset = Some(compact);
+                            }
+                            ui.close();
+                        }
+                    }
+                }
+            }));
+            if ui.add(Button::new(t(k::mod_menu::APPLY_ALL)).ghost()).clicked() {
+                editor.confirm_apply = true;
+                editor.confirm_reset = None;
+            }
+        });
+        if let Some(compact) = editor.confirm_reset {
+            ui.label(tf(k::mod_menu::RESET_ALL_CONFIRM, &[("preset", if compact { "Compact" } else { "Classic" })]));
+            ui.horizontal(|ui| {
+                if ui.add(Button::new(t(k::mod_menu::RESET))).clicked() {
+                    reset_all = Some(compact);
+                    editor.confirm_reset = None;
+                }
+                if ui.add(Button::new(t(k::mod_menu::CANCEL_APPLY)).ghost()).clicked() {
+                    editor.confirm_reset = None;
+                }
+            });
         }
         let mut apply = false;
         if editor.confirm_apply {
@@ -112,27 +149,33 @@ impl App {
         } else {
             Vec::new()
         };
-        if reset {
+        if reset.is_some() || reset_all.is_some() {
             editor.selected = None;
+            editor.reveal_selection = false;
         }
         ui.data_mut(|data| data.insert_temp(id, editor));
 
-        if (changed || reset)
+        if let Some(compact) = reset_all {
+            let layouts: Vec<_> =
+                Menu::ALL.into_iter().map(|menu| (menu.key(), preset_layout(menu, compact))).collect();
+            if let Some(session) = &mut self.session
+                && let Err(error) = session.instance.set_mod_menu_layouts(&layouts)
+            {
+                self.error(error.to_string());
+            }
+        } else if (changed || reset.is_some())
             && let Some(session) = &mut self.session
             && let Err(error) = session.instance.set_mod_menu_layout(
                 menu.key(),
-                if reset && menu == Menu::Actions {
-                    None
-                } else if reset {
-                    Some(menu.default_items(compact))
-                } else {
-                    Some(items)
+                match reset {
+                    Some(compact) => preset_layout(menu, compact),
+                    None => Some(items),
                 },
             )
         {
             self.error(error.to_string());
         }
-        if apply && !changed && !reset {
+        if apply && !changed && reset.is_none() && reset_all.is_none() {
             let result = self.home.instance_names().map(|names| {
                 let mut errors = Vec::new();
                 for name in names.into_iter().filter(|name| name != &source_name) {
@@ -151,6 +194,10 @@ impl App {
             }
         }
     }
+}
+
+fn preset_layout(menu: Menu, compact: bool) -> Option<Vec<ModMenuItem>> {
+    (menu != Menu::Actions).then(|| menu.default_items(compact))
 }
 
 impl Editor {

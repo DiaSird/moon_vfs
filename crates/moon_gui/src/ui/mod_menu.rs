@@ -174,7 +174,7 @@ pub(crate) fn all_mods(ui: &mut Ui, session: &Session, near: Option<ModId>, out:
                 Refresh => Action::Rescan,
                 CheckUpdates => Action::CheckUpdates(None),
                 Export => {
-                    if ui.add(MenuItem::new(label)).clicked() {
+                    if ui.add(MenuItem::new(label).trailing(command.shortcut().unwrap_or_default())).clicked() {
                         ui.close();
                         export_csv(session, out);
                     }
@@ -182,7 +182,7 @@ pub(crate) fn all_mods(ui: &mut Ui, session: &Session, near: Option<ModId>, out:
                 }
                 _ => return,
             };
-            act(ui, out, label, action);
+            row_act(ui, out, command, false, action);
         },
     );
 }
@@ -244,11 +244,29 @@ impl RowMenu<'_> {
         }
     }
 
+    fn simple_action(&self, command: Command) -> Option<Action> {
+        use Command::*;
+        let id = self.entry.id;
+        Some(match command {
+            Rename | RenameSeparator => prompt(t(k::mods::RENAME_TITLE), self.entry.name.clone(), Then::Rename(id)),
+            Reinstall => Action::ModTool(ModTool::Reinstall(id)),
+            Remove | RemoveSeparator => remove_action(&self.ids, &self.entry.name),
+            Backup => Action::ModTool(ModTool::Backup(id)),
+            OpenFolder => Action::Manage(Manage::OpenPath(self.session.mod_dir(&self.entry.dir_name()))),
+            Information => Action::ModInfo(id),
+            _ => return None,
+        })
+    }
+
     fn draw(&self, ui: &mut Ui, command: Command, quick: bool, out: &mut Vec<Action>) {
         use Command::*;
         let session = self.session;
         let id = self.entry.id;
         let label = command.title();
+        if let Some(action) = self.simple_action(command) {
+            row_act(ui, out, command, quick, action);
+            return;
+        }
         let action = match command {
             AllMods | AllModsCompact => {
                 ui.menu_button(label, |ui| {
@@ -294,17 +312,7 @@ impl RowMenu<'_> {
                 send_to(ui, session, &self.ids, out);
                 return;
             }
-            Rename | RenameSeparator => prompt(t(k::mods::RENAME_TITLE), self.entry.name.clone(), Then::Rename(id)),
-            Reinstall => Action::ModTool(ModTool::Reinstall(id)),
-            Remove | RemoveSeparator => {
-                let action = remove_action(&self.ids, &self.entry.name);
-                row_act(ui, out, command, quick, action);
-                return;
-            }
-            Backup => Action::ModTool(ModTool::Backup(id)),
             RestoreHidden => Action::Manage(Manage::RestoreHidden(self.ids.clone())),
-            OpenFolder => Action::Manage(Manage::OpenPath(session.mod_dir(&self.entry.dir_name()))),
-            Information => Action::ModInfo(id),
             CheckSelected => Action::CheckUpdates(Some(self.ids.clone())),
             Website | Nexus => {
                 if let Some(url) = self.url(command) {
@@ -376,6 +384,57 @@ impl RowMenu<'_> {
     }
 }
 
+pub(super) fn shortcut_action(session: &Session, selection: &Selection, command: Command, out: &mut Vec<Action>) {
+    use Command::*;
+    match command {
+        Export => {
+            export_csv(session, out);
+            return;
+        }
+        CheckUpdates => {
+            if !session.instance.game.nexus_domain.is_empty() {
+                out.push(Action::CheckUpdates(None));
+            }
+            return;
+        }
+        ToggleEnabled => {
+            let entries: Vec<_> = selection
+                .ids()
+                .iter()
+                .filter_map(|&id| session.mods().get(id))
+                .filter(|e| e.kind == ModKind::Regular)
+                .collect();
+            if !entries.is_empty() {
+                let enabled = !entries.iter().all(|e| e.enabled);
+                out.push(Action::SetEnabled(entries.iter().map(|e| e.id).collect(), enabled));
+            }
+            return;
+        }
+        _ => {}
+    }
+    let Some(&id) = selection.ids().last() else { return };
+    let Some(entry) = session.mods().get(id) else { return };
+    let command = match (entry.kind, command) {
+        (ModKind::Regular, c) => c,
+        (ModKind::Separator, Rename) => RenameSeparator,
+        (ModKind::Separator, Remove) => RemoveSeparator,
+        (ModKind::Foreign, OpenFolder) => OpenFolder,
+        _ => return,
+    };
+    if command != Remove && command != RemoveSeparator && selection.ids().len() != 1 {
+        return;
+    }
+    if matches!(command, Remove | RemoveSeparator)
+        && selection.ids().iter().any(|&id| session.mods().get(id).is_none_or(|e| e.kind != entry.kind))
+    {
+        return;
+    }
+    let row = RowMenu { session, entry, ids: selection.ids().to_vec(), mod_actions: &[] };
+    if let Some(action) = row.simple_action(command) {
+        out.push(action);
+    }
+}
+
 fn has_lua_action(item: &ModMenuItem, actions: &[(String, String)]) -> bool {
     match item {
         ModMenuItem::Command(key) => lua_action(actions, key).is_some(),
@@ -405,7 +464,8 @@ fn remove_action(ids: &[ModId], name: &str) -> Action {
 fn row_act(ui: &mut Ui, out: &mut Vec<Action>, command: Command, quick: bool, action: Action) {
     if let Some(icon) = command.quick_icon().filter(|_| quick) {
         let palette = egui_glass::Palette::get(ui.ctx());
-        let color = if command == Command::Remove { palette.danger } else { palette.text };
+        let color =
+            if matches!(command, Command::Remove | Command::RemoveSeparator) { palette.danger } else { palette.text };
         let galley =
             ui.painter().layout_no_wrap(command.quick_label().to_owned(), egui::FontId::proportional(10.0), color);
         let width = (galley.size().x + 6.0).max(28.0);
@@ -417,14 +477,21 @@ fn row_act(ui: &mut Ui, out: &mut Vec<Action>, command: Command, quick: bool, ac
         let pos = egui::pos2(center.x - galley.size().x / 2.0, response.rect.top() + 21.0);
         ui.painter().galley(pos, galley, color);
         let response = response.on_hover_ui(egui_glass::frost::tooltip_contents(|ui| {
-            ui.label(command.title());
+            ui.label(command.tooltip());
         }));
         if response.clicked() {
             out.push(action);
             ui.close();
         }
     } else {
-        act(ui, out, command.title(), action);
+        let mut item = MenuItem::new(command.title());
+        if let Some(key) = command.shortcut() {
+            item = item.trailing(key);
+        }
+        if ui.add(item).clicked() {
+            out.push(action);
+            ui.close();
+        }
     }
 }
 

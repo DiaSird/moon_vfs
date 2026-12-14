@@ -256,6 +256,7 @@ fn general(ui: &mut Ui, s: &mut GuiSettings, languages: &[String]) -> bool {
     );
     let export = ui.add(egui_glass::Button::new(t(k::settings::EXPORT_TRANSLATION)).small()).clicked();
     ui.label(RichText::new(t(k::settings::EXPORT_TRANSLATION_HINT)).size(11.5).color(p.text3));
+    ui.add(Switch::new(&mut s.vim_navigation, t(k::settings::VIM_NAVIGATION)));
     widgets::section_label(ui, t(k::settings::WINDOW));
     ui.add(Switch::new(&mut s.transparent, t(k::settings::TRANSPARENT_WINDOW)));
     if ui.add(Switch::new(&mut s.custom_title_bar, t(k::settings::CUSTOM_TITLE_BAR))).changed() {

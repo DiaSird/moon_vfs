@@ -58,6 +58,7 @@
     "yes": "Yes"
   },
   "settings": {
+    "vim_navigation": "Vim Navigation",
     "appearance": "APPEARANCE",
     "apply": "Apply",
     "applying_reopens_the_instance": "Applying reopens the instance.",
@@ -325,8 +326,12 @@
     "user_id": "User ID"
   },
   "mod_menu": {
+    "toggle_enabled": "Toggle enabled",
     "quick_actions": "Quick actions",
     "more": "More actions",
+    "reset_current": "Current menu",
+    "reset_all": "All menus",
+    "reset_all_confirm": "Restore all menus in this instance to the {preset} defaults?",
     "reset_compact": "Restore compact default",
     "reset_classic": "Restore classic default",
     "quick_open": "Open",

@@ -10,6 +10,7 @@ use moon_core::{ModId, ModList};
 pub struct Selection {
     ids: Vec<ModId>,
     anchor: Option<ModId>,
+    cursor: Option<ModId>,
 }
 
 impl Selection {
@@ -25,19 +26,26 @@ impl Selection {
         &self.ids
     }
 
+    pub fn cursor(&mut self) -> Option<ModId> {
+        self.cursor.filter(|id| self.contains(*id))
+    }
+
     pub fn clear(&mut self) {
         self.ids.clear();
         self.anchor = None;
+        self.cursor = None;
     }
 
     /// Select every id of `visible` (Ctrl+A), in display order.
     pub fn select_all(&mut self, visible: &[ModId]) {
         self.ids = visible.to_vec();
         self.anchor = visible.first().copied();
+        self.cursor = self.anchor;
     }
 
     /// Handle a click on `id`. `visible` is the displayed order of ids.
     pub fn click(&mut self, id: ModId, ctrl: bool, shift: bool, visible: &[ModId]) {
+        self.cursor = Some(id);
         match (shift, self.anchor) {
             (true, Some(anchor)) => {
                 let range = range_between(visible, anchor, id);

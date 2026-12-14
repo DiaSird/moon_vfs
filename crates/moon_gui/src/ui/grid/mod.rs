@@ -7,6 +7,7 @@
 
 mod file_drop;
 mod header;
+mod keyboard;
 mod links;
 mod row;
 mod separator;
@@ -42,6 +43,7 @@ pub(crate) struct RowsCache {
     file_target: Option<moon_grid::DropTarget>,
     /// The rows' scroll offset and view height of the last frame: what is in view.
     shown: (f32, f32),
+    keyboard: keyboard::Keyboard,
 }
 
 impl RowsCache {
@@ -121,36 +123,32 @@ pub(crate) struct Grid<'a> {
     pub mod_actions: &'a [(String, String)],
     /// The overwrite row (under the list) is the selection.
     pub overwrite_picked: bool,
+    pub keyboard_blocked: bool,
+    pub vim_navigation: bool,
 }
 
 impl Grid<'_> {
     pub(crate) fn show(self, ui: &mut Ui) {
-        let Self { session, registry, view, selection, drag, cache, actions, mod_actions, overwrite_picked } = self;
+        let Self {
+            session,
+            registry,
+            view,
+            selection,
+            drag,
+            cache,
+            actions,
+            mod_actions,
+            overwrite_picked,
+            keyboard_blocked,
+            vim_navigation,
+        } = self;
         let cols = column_layout(registry, view, ui.available_width() - links::GUTTER);
         cache.refresh(session, view, registry);
         let all_enabled = all_enabled(session, cache.visible_ids());
         if let Some(enabled) = header::show(ui, registry, &cols, view, links::GUTTER, all_enabled) {
             actions.push(Action::Manage(crate::app::Manage::SetAllVisible(enabled)));
         }
-        // Ctrl+A selects every visible row, unless a text field has the keyboard.
-        if !ui.ctx().egui_wants_keyboard_input() && ui.input(|i| i.modifiers.command && i.key_pressed(egui::Key::A)) {
-            selection.select_all(cache.visible_ids());
-        }
-        // F2 renames the one selected mod or separator, as in MO2 (foreign content has no
-        // folder to rename).
-        if !overwrite_picked
-            && !ui.ctx().egui_wants_keyboard_input()
-            && ui.input(|i| i.key_pressed(egui::Key::F2))
-            && let [id] = selection.ids()
-            && let Some(entry) = session.mods().get(*id)
-            && entry.kind != moon_core::ModKind::Foreign
-        {
-            actions.push(Action::Open(crate::ui::dialogs::Dialog::Prompt {
-                title: moon_i18n::t(moon_i18n::k::mods::RENAME_TITLE),
-                text: entry.name.clone(),
-                then: crate::ui::dialogs::Then::Rename(*id),
-            }));
-        }
+        keyboard::handle(ui, session, view, selection, cache, actions, keyboard_blocked, vim_navigation);
         let picked = match selection.ids() {
             _ if overwrite_picked => Some(links::Pick::Overwrite),
             [one] => Some(links::Pick::Mod(*one)),
@@ -222,6 +220,7 @@ impl Grid<'_> {
             state.hover = None;
         }
         cache.shown = (body.state.clamped_offset().y, body.inner_rect.height());
+        cache.keyboard.area = Some(body.inner_rect);
         let fade = ui.ctx().animate_bool_with_time(Id::unique("conflict_links"), picked.is_some(), 0.15);
         if fade > 0.0 {
             let area = body.inner_rect;

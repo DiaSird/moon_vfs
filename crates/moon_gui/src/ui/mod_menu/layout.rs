@@ -87,6 +87,28 @@ impl Menu {
                 },
             ];
         }
+        if self == Self::Separator && compact {
+            use Command::*;
+            let command = |c: Command| ModMenuItem::command(c.key());
+            return vec![
+                command(AllModsCompact),
+                command(InstallInside),
+                command(NewModInside),
+                command(Divider),
+                command(SortSelected),
+                command(SendTo),
+                command(Divider),
+                command(Color),
+                ModMenuItem::Submenu {
+                    title: "@more".into(),
+                    items: [CollapseAll, CollapseOthers, ExpandAll, ResetColor].into_iter().map(command).collect(),
+                },
+                command(Divider),
+                ModMenuItem::QuickActions {
+                    quick_actions: [RenameSeparator, RemoveSeparator].into_iter().map(command).collect(),
+                },
+            ];
+        }
         self.defaults()
             .iter()
             .filter(|&&command| {
@@ -99,7 +121,7 @@ impl Menu {
     }
 
     pub(crate) fn command(self, key: &str) -> Option<Command> {
-        if self == Self::Mod && key == Command::AllModsCompact.key() {
+        if matches!(self, Self::Mod | Self::Separator) && key == Command::AllModsCompact.key() {
             return Some(Command::AllModsCompact);
         }
         if key == Command::Divider.key() {
@@ -119,7 +141,7 @@ impl Menu {
     pub(crate) fn catalog(self, actions: &[(String, String)]) -> Vec<String> {
         let mut keys = vec![Command::Divider.key().to_owned()];
         keys.extend(self.defaults().iter().filter(|&&c| c != Command::Divider).map(|c| c.key().to_owned()));
-        if self == Self::Mod {
+        if matches!(self, Self::Mod | Self::Separator) {
             keys.push(Command::AllModsCompact.key().to_owned());
         }
         if self == Self::Actions {
@@ -215,14 +237,39 @@ impl Menu {
 }
 
 impl Command {
+    pub(in crate::ui) const SHORTCUTS: &'static [(Self, egui::Modifiers, egui::Key, &'static str)] = &[
+        (Self::OpenFolder, egui::Modifiers::CTRL, egui::Key::Enter, "Ctrl+Enter"),
+        (Self::Rename, egui::Modifiers::NONE, egui::Key::F2, "F2"),
+        (Self::Reinstall, egui::Modifiers::CTRL, egui::Key::R, "Ctrl+R"),
+        (Self::Backup, egui::Modifiers { shift: true, ..egui::Modifiers::CTRL }, egui::Key::B, "Ctrl+Shift+B"),
+        (Self::Information, egui::Modifiers::ALT, egui::Key::Enter, "Alt+Enter"),
+        (Self::Remove, egui::Modifiers::NONE, egui::Key::Delete, "Delete"),
+        (Self::Export, egui::Modifiers { shift: true, ..egui::Modifiers::CTRL }, egui::Key::E, "Ctrl+Shift+E"),
+        (Self::CheckUpdates, egui::Modifiers { shift: true, ..egui::Modifiers::CTRL }, egui::Key::U, "Ctrl+Shift+U"),
+        (Self::ToggleEnabled, egui::Modifiers::NONE, egui::Key::Space, "Space"),
+    ];
+
+    pub(in crate::ui) fn shortcut(self) -> Option<&'static str> {
+        let command = match self {
+            Self::RenameSeparator => Self::Rename,
+            Self::RemoveSeparator => Self::Remove,
+            _ => self,
+        };
+        Self::SHORTCUTS.iter().find(|(c, ..)| *c == command).map(|(_, _, _, label)| *label)
+    }
+
+    pub(in crate::ui) fn tooltip(self) -> String {
+        self.shortcut().map_or_else(|| self.title().to_owned(), |key| format!("{} ({key})", self.title()))
+    }
+
     pub(super) fn quick_label(self) -> &'static str {
         t(match self {
             Self::OpenFolder => k::mod_menu::QUICK_OPEN,
-            Self::Rename => k::mod_menu::QUICK_RENAME,
+            Self::Rename | Self::RenameSeparator => k::mod_menu::QUICK_RENAME,
             Self::Reinstall => k::mod_menu::QUICK_REINSTALL,
             Self::Backup => k::mod_menu::QUICK_BACKUP,
             Self::Information => k::mod_menu::QUICK_INFO,
-            Self::Remove => k::mod_menu::QUICK_REMOVE,
+            Self::Remove | Self::RemoveSeparator => k::mod_menu::QUICK_REMOVE,
             _ => return self.title(),
         })
     }
@@ -230,11 +277,15 @@ impl Command {
     pub(super) fn quick_icon(self) -> Option<egui::ImageSource<'static>> {
         Some(match self {
             Self::OpenFolder => egui::include_image!("../../../../../assets/icons/quick_folder.svg"),
-            Self::Rename => egui::include_image!("../../../../../assets/icons/quick_rename.svg"),
+            Self::Rename | Self::RenameSeparator => {
+                egui::include_image!("../../../../../assets/icons/quick_rename.svg")
+            }
             Self::Reinstall => egui::include_image!("../../../../../assets/icons/quick_reinstall.svg"),
             Self::Backup => egui::include_image!("../../../../../assets/icons/quick_backup.svg"),
             Self::Information => egui::include_image!("../../../../../assets/icons/quick_info.svg"),
-            Self::Remove => egui::include_image!("../../../../../assets/icons/quick_remove.svg"),
+            Self::Remove | Self::RemoveSeparator => {
+                egui::include_image!("../../../../../assets/icons/quick_remove.svg")
+            }
             _ => return None,
         })
     }
@@ -272,6 +323,7 @@ macro_rules! commands {
 }
 
 commands! {
+    ToggleEnabled => "toggle_enabled", k::mod_menu::TOGGLE_ENABLED;
     Divider => "divider", k::mod_menu::DIVIDER;
     AllMods => "all_mods", k::mods::ALL_MODS;
     AllModsCompact => "all_mods_compact", k::mods::ALL_MODS;
@@ -341,18 +393,20 @@ mod tests {
         let fresh = InstanceConfig::new("example", "game");
         assert!(!legacy.compact_mod_menu);
         assert!(fresh.compact_mod_menu);
-        let classic = Menu::Mod.items(&legacy, &[]);
-        let compact = Menu::Mod.items(&fresh, &[]);
-        assert!(matches!(compact.last(), Some(ModMenuItem::QuickActions { .. })));
-        let mut a = Vec::new();
-        let mut b = Vec::new();
-        flatten(&classic, &mut a);
-        flatten(&compact, &mut b);
-        a.sort();
-        b.sort();
-        assert_eq!(a, b);
-        let encoded = serde_json::to_string(&compact).unwrap();
-        assert_eq!(serde_json::from_str::<Vec<ModMenuItem>>(&encoded).unwrap(), compact);
+        for menu in [Menu::Mod, Menu::Separator] {
+            let classic = menu.items(&legacy, &[]);
+            let compact = menu.items(&fresh, &[]);
+            assert!(matches!(compact.last(), Some(ModMenuItem::QuickActions { .. })));
+            let mut a = Vec::new();
+            let mut b = Vec::new();
+            flatten(&classic, &mut a);
+            flatten(&compact, &mut b);
+            a.sort();
+            b.sort();
+            assert_eq!(a, b);
+            let encoded = serde_json::to_string(&compact).unwrap();
+            assert_eq!(serde_json::from_str::<Vec<ModMenuItem>>(&encoded).unwrap(), compact);
+        }
     }
 
     #[test]
