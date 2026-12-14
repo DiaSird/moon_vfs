@@ -280,22 +280,19 @@ impl GlassWindow {
     ///
     /// The child's measured size is not propagated to the parent.
     fn show_body<R>(&self, ui: &mut Ui, rect: Rect, add: impl FnOnce(&mut Ui) -> R) -> R {
+        let rect = rect.intersect(ui.clip_rect());
+        ui.allocate_rect(rect, Sense::hover());
+
         let mut body =
             ui.new_child(UiBuilder::new().id_salt("body").max_rect(rect).layout(Layout::top_down(Align::Min)));
 
-        body.set_clip_rect(rect.intersect(ui.clip_rect()));
+        body.set_clip_rect(rect);
 
-        let inner = if self.scroll {
+        if self.scroll {
             egui::ScrollArea::vertical().auto_shrink(false).show(&mut body, add).inner
         } else {
             add(&mut body)
-        };
-
-        // Allocate the original bounds, not the child's measured size.
-        // This prevents content growth from feeding back into window size.
-        ui.allocate_rect(rect, Sense::hover());
-
-        inner
+        }
     }
 
     /// Shows content that determines its own height.

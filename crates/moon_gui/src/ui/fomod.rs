@@ -79,25 +79,50 @@ impl FomodWindow {
             ui.label(RichText::new(t(k::fomod::THIS_INSTALLER_S_REQUIREMENTS_ARE_NOT_MET_IT_MAY)).color(p.warn));
         }
 
-        // Bottom up: the buttons first, at the window's bottom whatever the page holds; the
-        // page takes what is left above them (its own scroll areas, never past the buttons).
-        ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
-            // Room for the buttons' shadow above the window's bottom edge.
-            ui.add_space(4.0);
+        // Anchor the footer to the visible body, not the parent's expandable layout.
+        let rect = ui.available_rect_before_wrap().intersect(ui.clip_rect());
+        ui.scope_builder(egui::UiBuilder::new().max_rect(rect).layout(Layout::bottom_up(Align::Min)), |ui| {
+            ui.set_clip_rect(rect);
+            ui.add_space(ui.spacing().item_spacing.y);
             let step = self.buttons(ui);
             ui.separator();
-            ui.with_layout(Layout::top_down(Align::Min), |ui| {
-                ui.columns(2, |cols| {
-                    ScrollArea::vertical()
-                        .id_salt("fomod_groups")
-                        .auto_shrink(false)
-                        .show(&mut cols[0], |ui| self.page(ui, &p));
-                    self.details(&mut cols[1], &p);
-                });
-            });
+
+            let page = ui.available_rect_before_wrap().intersect(rect);
+            if page.is_positive() {
+                self.page_columns(ui, page, &p);
+            }
+
             step
         })
         .inner
+    }
+
+    fn page_columns(&mut self, ui: &mut Ui, rect: egui::Rect, p: &Palette) {
+        let gap = ui.spacing().item_spacing.x;
+        let width = ((rect.width() - gap) * 0.5).max(0.0);
+        let left = egui::Rect::from_min_size(rect.min, egui::vec2(width, rect.height()));
+        let right = egui::Rect::from_min_max(egui::pos2(rect.right() - width, rect.top()), rect.max);
+
+        for (index, column) in [left, right].into_iter().enumerate() {
+            let mut child = ui.new_child(
+                egui::UiBuilder::new()
+                    .id_salt(("fomod_column", index))
+                    .max_rect(column)
+                    .layout(Layout::top_down(Align::Min)),
+            );
+            child.set_clip_rect(column);
+
+            if index == 0 {
+                ScrollArea::vertical()
+                    .id_salt("fomod_groups")
+                    .max_height(column.height())
+                    .max_width(column.width())
+                    .auto_shrink(false)
+                    .show(&mut child, |ui| self.page(ui, p));
+            } else {
+                self.details(&mut child, p);
+            }
+        }
     }
 
     /// Cancel on the left; Back and Next (or Install) on the right.
@@ -222,29 +247,36 @@ impl FomodWindow {
             })
         });
         let Some(choice) = focus.and_then(|(g, c)| groups.get(g)?.choices.get(c)) else { return };
-        ScrollArea::vertical().id_salt("fomod_details").show(ui, |ui| {
-            let dark = ui.visuals().dark_mode;
-            Frame::new()
-                .corner_radius(14)
-                .inner_margin(12)
-                .fill(if dark { Color32::from_white_alpha(9) } else { Color32::from_black_alpha(5) })
-                .show(ui, |ui| {
-                    ui.set_min_width(ui.available_width());
-                    ui.label(RichText::new(&choice.name).size(17.0).strong());
-                    let text =
-                        if choice.description.is_empty() { t(k::fomod::NO_DESCRIPTION) } else { &choice.description };
-                    ui.label(RichText::new(text).color(p.text2));
-                    if let Some(path) = choice.image.as_deref().and_then(|i| fomod.file(i)) {
-                        ui.add_space(6.0);
-                        ui.add(
-                            egui::Image::from_uri(uri(&path))
-                                .max_width(ui.available_width())
-                                .max_height(300.0)
-                                .corner_radius(9),
-                        );
-                    }
-                });
-        });
+        ScrollArea::vertical()
+            .id_salt("fomod_details")
+            .max_height(ui.available_height())
+            .max_width(ui.available_width())
+            .show(ui, |ui| {
+                let dark = ui.visuals().dark_mode;
+                Frame::new()
+                    .corner_radius(14)
+                    .inner_margin(12)
+                    .fill(if dark { Color32::from_white_alpha(9) } else { Color32::from_black_alpha(5) })
+                    .show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        ui.label(RichText::new(&choice.name).size(17.0).strong());
+                        let text = if choice.description.is_empty() {
+                            t(k::fomod::NO_DESCRIPTION)
+                        } else {
+                            &choice.description
+                        };
+                        ui.label(RichText::new(text).color(p.text2));
+                        if let Some(path) = choice.image.as_deref().and_then(|i| fomod.file(i)) {
+                            ui.add_space(6.0);
+                            ui.add(
+                                egui::Image::from_uri(uri(&path))
+                                    .max_width(ui.available_width())
+                                    .max_height(300.0)
+                                    .corner_radius(9),
+                            );
+                        }
+                    });
+            });
     }
 }
 

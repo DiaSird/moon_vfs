@@ -122,41 +122,48 @@ impl Tool for IniEditor {
             if vim != ctx.editor_vim {
                 ctx.requests.push(Request::EditorVim(vim));
             }
-            ui.label(RichText::new(self.files[self.selected].display().to_string()).small().color(p.text3));
+            let path = self.files[self.selected].display().to_string();
+            ui.add(egui::Label::new(RichText::new(&path).small().color(p.text3)).truncate()).on_hover_text(path);
         });
         if let Some(error) = &self.error {
             ui.colored_label(p.danger, error);
         }
         let keymap = if ctx.editor_vim { Keymap::Vim } else { Keymap::Normal };
-        // The mode line under the text: `-- INSERT --`, a pending count, a recording.
-        let status_h = if ctx.editor_vim { 22.0 } else { 0.0 };
-        let size = egui::vec2(ui.available_width(), (ui.available_height() - status_h).max(80.0));
+        // Measure the status line first instead of guessing its height.
         let output = ui
-            .allocate_ui(size, |ui| {
-                // The editor scrolls to its cursor through the enclosing scroll area, and is as
-                // wide as its longest line: without one it neither followed the cursor nor
-                // kept to the room given.
-                egui::ScrollArea::both()
-                    .id_salt("ini_editor_scroll")
-                    .auto_shrink(false)
-                    .show(ui, |ui| {
-                        CodeEditor::new("ini_editor", &mut self.text)
-                            .language(&language::Ini)
-                            .keymap(keymap)
-                            .minimap(true)
-                            .show(ui, &mut self.state)
-                    })
-                    .inner
+            .with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+                if ctx.editor_vim {
+                    egui_code_editor::status_line(ui, &self.state, keymap, &self.text);
+                }
+
+                let rect = ui.available_rect_before_wrap().intersect(ui.clip_rect());
+                ui.scope_builder(
+                    egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::top_down(egui::Align::Min)),
+                    |ui| {
+                        ui.set_clip_rect(rect);
+                        egui::ScrollArea::both()
+                            .id_salt("ini_editor_scroll")
+                            .auto_shrink(false)
+                            .max_height(rect.height())
+                            .max_width(rect.width())
+                            .show(ui, |ui| {
+                                CodeEditor::new("ini_editor", &mut self.text)
+                                    .language(&language::Ini)
+                                    .keymap(keymap)
+                                    .show(ui, &mut self.state)
+                            })
+                            .inner
+                    },
+                )
+                .inner
             })
             .inner;
+
         self.dirty |= output.changed;
         // The plain keymap leaves Ctrl+S to the host; Vim's `:w` comes as a command.
         let ctrl_s = egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::S);
         let shortcut = output.response.has_focus() && ui.input_mut(|i| i.consume_shortcut(&ctrl_s));
         let save = (shortcut || output.command == Some(EditorCommand::Save)) && self.dirty;
-        if ctx.editor_vim {
-            egui_code_editor::status_line(ui, &self.state, keymap, &self.text);
-        }
         if save {
             self.save(ctx);
         }
