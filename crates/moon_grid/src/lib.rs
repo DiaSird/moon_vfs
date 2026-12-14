@@ -23,5 +23,5 @@ pub use self::{
     drop::{DropTarget, can_drag, drop_side},
     list_view::{ListView, ListViews, SortKey},
     selection::Selection,
-    view::{GridMode, SortBy, SortValue, ViewState, visible_rows},
+    view::{EnabledFilter, GridMode, SortBy, SortValue, VersionFilter, ViewState, visible_rows},
 };

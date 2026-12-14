@@ -95,7 +95,8 @@ impl RowsCache {
     }
 
     fn refresh(&mut self, session: &Session, view: &ViewState, registry: &Registry) {
-        if self.view.as_ref().is_some_and(|v| v.same_rows(view)) {
+        if view.version_filter == moon_grid::VersionFilter::All && self.view.as_ref().is_some_and(|v| v.same_rows(view))
+        {
             return;
         }
         let list = session.mods();
@@ -104,6 +105,26 @@ impl RowsCache {
             let ctx = RowCtx { entry, priority, session, collapsed: false };
             registry.column(column).and_then(|c| c.sort_value(&ctx)).unwrap_or(SortValue::Int(0))
         });
+        if view.version_filter != moon_grid::VersionFilter::All {
+            use moon_grid::VersionFilter as F;
+            use std::cmp::Ordering;
+            self.rows.retain(|&i| {
+                let comparison = session
+                    .meta(list.entries()[i].id)
+                    .and_then(|m| moon_core::version::compare(&m.newest_version, &m.version));
+                matches!(
+                    (view.version_filter, comparison),
+                    (F::Older, Some(Ordering::Greater))
+                        | (F::Latest, Some(Ordering::Equal))
+                        | (F::Newer, Some(Ordering::Less))
+                        | (F::Unknown, None)
+                )
+            });
+        }
+        let ids: Vec<_> = self.rows.iter().map(|&i| list.entries()[i].id).collect();
+        if self.view.as_ref().is_some_and(|v| v.same_rows(view)) && self.ids == ids {
+            return;
+        }
         self.ids.clear();
         self.ids.extend(self.rows.iter().map(|&i| list.entries()[i].id));
         self.view = Some(view.clone());

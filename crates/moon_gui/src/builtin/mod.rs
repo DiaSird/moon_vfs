@@ -32,6 +32,7 @@ impl Plugin for Builtin {
             Box::new(columns::Files),
             Box::new(columns::Priority),
             Box::new(columns::Version),
+            Box::new(columns::LatestVersion),
         ]
     }
 

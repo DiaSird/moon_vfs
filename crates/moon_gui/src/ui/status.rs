@@ -20,95 +20,108 @@ const FADE: Duration = Duration::from_secs(2);
 impl App {
     pub(super) fn status_bar(&mut self, ui: &mut egui::Ui) {
         let p = Palette::get(&self.ctx);
+        let error = self.status.as_ref().is_some_and(|s| s.level == ToastLevel::Error);
         egui::Panel::bottom("status")
-            .exact_size(26.0)
+            .exact_size(if error { 52.0 } else { 26.0 })
             .show_separator_line(false)
             .frame(egui::Frame::NONE.inner_margin(Margin::symmetric(12, 0)))
             .show(ui, |ui| {
-                ui.horizontal_centered(|ui| {
-                    let busy_message = self.status.as_ref().is_some_and(|s| s.level == ToastLevel::Busy);
-                    if self.jobs.is_busy() && !busy_message {
-                        widgets::dot(ui, p.accent, true);
-                    }
-                    // An archive being extracted (an install): how far, as a bar and a number.
-                    if let Some(percent) = self.jobs.extract_percent() {
-                        #[expect(clippy::cast_precision_loss, reason = "0..=100")]
-                        let bar =
-                            egui::ProgressBar::new(percent as f32 / 100.0).desired_width(80.0).desired_height(6.0);
-                        ui.add(bar);
-                        ui.label(RichText::new(format!("{percent}%")).size(12.0).color(p.text2));
-                    }
-                    let mut dismiss = false;
-                    if let Some(status) = &self.status {
-                        let alpha = match status.level {
-                            ToastLevel::Error | ToastLevel::Busy => 1.0,
-                            ToastLevel::Info | ToastLevel::Success => {
-                                let left = LIFE.saturating_sub(status.at.elapsed()).as_secs_f32();
-                                (left / FADE.as_secs_f32()).min(1.0)
-                            }
-                        };
-                        if alpha > 0.0 {
-                            let (icon, text) = match status.level {
-                                ToastLevel::Error => (p.danger, p.danger),
-                                ToastLevel::Success => (p.ok, p.text),
-                                ToastLevel::Info | ToastLevel::Busy => (p.accent, p.text),
+                ui.allocate_ui_with_layout(
+                    egui::vec2(ui.available_width(), 26.0),
+                    Layout::left_to_right(Align::Center),
+                    |ui| {
+                        let busy_message = self.status.as_ref().is_some_and(|s| s.level == ToastLevel::Busy);
+                        if self.jobs.is_busy() && !busy_message {
+                            widgets::dot(ui, p.accent, true);
+                        }
+                        // An archive being extracted (an install): how far, as a bar and a number.
+                        if let Some(percent) = self.jobs.extract_percent() {
+                            #[expect(clippy::cast_precision_loss, reason = "0..=100")]
+                            let bar =
+                                egui::ProgressBar::new(percent as f32 / 100.0).desired_width(80.0).desired_height(6.0);
+                            ui.add(bar);
+                            ui.label(RichText::new(format!("{percent}%")).size(12.0).color(p.text2));
+                        }
+                        let mut dismiss = false;
+                        if let Some(status) = &self.status {
+                            let alpha = match status.level {
+                                ToastLevel::Error | ToastLevel::Busy => 1.0,
+                                ToastLevel::Info | ToastLevel::Success => {
+                                    let left = LIFE.saturating_sub(status.at.elapsed()).as_secs_f32();
+                                    (left / FADE.as_secs_f32()).min(1.0)
+                                }
                             };
-                            ui.spacing_mut().item_spacing.x = 6.0;
-                            if status.level == ToastLevel::Busy {
-                                ui.add(egui::Spinner::new().size(13.0).color(icon));
-                            } else {
-                                widgets::notice_icon_sized(ui, status.level, icon.gamma_multiply(alpha), 14.0);
+                            if alpha > 0.0 {
+                                let (icon, text) = match status.level {
+                                    ToastLevel::Error => (p.danger, p.danger),
+                                    ToastLevel::Success => (p.ok, p.text),
+                                    ToastLevel::Info | ToastLevel::Busy => (p.accent, p.text),
+                                };
+                                ui.spacing_mut().item_spacing.x = 6.0;
+                                if status.level == ToastLevel::Busy {
+                                    ui.add(egui::Spinner::new().size(13.0).color(icon));
+                                } else {
+                                    widgets::notice_icon_sized(ui, status.level, icon.gamma_multiply(alpha), 14.0);
+                                }
+                                let label = egui::Label::new(
+                                    RichText::new(&status.text).size(12.0).color(text.gamma_multiply(alpha)),
+                                )
+                                .truncate()
+                                .sense(egui::Sense::click());
+                                let response = ui.add(label);
+                                // An error stays until read: a click clears it.
+                                if status.level == ToastLevel::Error
+                                    && response
+                                        .on_hover_ui(egui_glass::frost::tooltip_contents(|ui| {
+                                            ui.label(t(k::status::CLICK_TO_DISMISS));
+                                        }))
+                                        .clicked()
+                                {
+                                    dismiss = true;
+                                }
+                                if alpha < 1.0 {
+                                    ui.ctx().request_repaint();
+                                } else if matches!(status.level, ToastLevel::Info | ToastLevel::Success) {
+                                    ui.ctx().request_repaint_after(
+                                        LIFE.saturating_sub(FADE).saturating_sub(status.at.elapsed()),
+                                    );
+                                }
                             }
-                            let label = egui::Label::new(
-                                RichText::new(&status.text).size(12.0).color(text.gamma_multiply(alpha)),
-                            )
-                            .truncate()
-                            .sense(egui::Sense::click());
-                            let response = ui.add(label);
-                            // An error stays until read: a click clears it.
-                            if status.level == ToastLevel::Error
-                                && response
-                                    .on_hover_ui(egui_glass::frost::tooltip_contents(|ui| {
-                                        ui.label(t(k::status::CLICK_TO_DISMISS));
-                                    }))
-                                    .clicked()
-                            {
-                                dismiss = true;
-                            }
-                            if alpha < 1.0 {
-                                ui.ctx().request_repaint();
-                            } else if matches!(status.level, ToastLevel::Info | ToastLevel::Success) {
-                                ui.ctx().request_repaint_after(
-                                    LIFE.saturating_sub(FADE).saturating_sub(status.at.elapsed()),
+                        }
+                        if dismiss {
+                            self.status = None;
+                        }
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if let Some(session) = &self.session {
+                                let enabled = session.mods().active_layers().count();
+                                ui.label(
+                                    RichText::new(tf(
+                                        k::status::COUNTS,
+                                        &[
+                                            ("active", &enabled.to_string()),
+                                            ("mods", &session.mods().len().to_string()),
+                                            ("files", &session.overlay().len().to_string()),
+                                        ],
+                                    ))
+                                    .size(11.5)
+                                    .color(p.text3),
                                 );
+                                sync_status(ui, &p, &self.follows, &session.profile.name);
                             }
-                        }
-                    }
-                    if dismiss {
-                        self.status = None;
-                    }
+                            if let Some(client) = &self.nexus.client {
+                                api_counter(ui, &p, client.rate_limit());
+                            }
+                        });
+                    },
+                );
+                if error && self.status.is_some() {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if let Some(session) = &self.session {
-                            let enabled = session.mods().active_layers().count();
-                            ui.label(
-                                RichText::new(tf(
-                                    k::status::COUNTS,
-                                    &[
-                                        ("active", &enabled.to_string()),
-                                        ("mods", &session.mods().len().to_string()),
-                                        ("files", &session.overlay().len().to_string()),
-                                    ],
-                                ))
-                                .size(11.5)
-                                .color(p.text3),
-                            );
-                            sync_status(ui, &p, &self.follows, &session.profile.name);
-                        }
-                        if let Some(client) = &self.nexus.client {
-                            api_counter(ui, &p, client.rate_limit());
+                        if ui.add(egui_glass::Button::new(t(k::status::VIEW_LOG)).small()).clicked() {
+                            self.log.open = true;
+                            self.log.scroll_latest = true;
                         }
                     });
-                });
+                }
             });
     }
 }

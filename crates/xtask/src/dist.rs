@@ -38,14 +38,19 @@ impl<'a> Options<'a> {
     }
 }
 
-pub(crate) fn build_exe(profile: &str) -> Result<std::path::PathBuf> {
-    crate::run("cargo", &["build", "--profile", profile, "--locked", "-p", "moon_gui", "--bin", "moon_vfs"])?;
+pub(crate) fn build_exe(profile: &str, locked: bool) -> Result<std::path::PathBuf> {
+    let args: &[&str] = if locked {
+        &["build", "--profile", profile, "--locked", "-p", "moon_gui", "--bin", "moon_vfs"]
+    } else {
+        &["build", "--profile", profile, "-p", "moon_gui", "--bin", "moon_vfs"]
+    };
+    crate::run("cargo", args)?;
     Ok(target_dir().join(profile).join(EXE))
 }
 
 pub(crate) fn run(options: &Options<'_>) -> Result<()> {
     let version = workspace_version()?;
-    let exe = build_exe(options.profile())?;
+    let exe = build_exe(options.profile(), true)?;
     let target = target_dir();
     let mut files = vec![(EXE.to_owned(), read(&exe)?)];
     // The usvfs hooks are Windows-only; elsewhere links or copies deploy the mods.

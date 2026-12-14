@@ -31,12 +31,34 @@ pub enum SortValue {
     Text(String),
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EnabledFilter {
+    #[default]
+    All,
+    Active,
+    Inactive,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum VersionFilter {
+    #[default]
+    All,
+    Older,
+    Latest,
+    Unknown,
+    Newer,
+}
+
 /// What the user chose to see. Persisted with the GUI settings.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ViewState {
     pub mode: GridMode,
     /// Case-insensitive substring of the mod name; empty = no filter.
     pub filter: String,
+    #[serde(default)]
+    pub enabled_filter: EnabledFilter,
+    #[serde(default)]
+    pub version_filter: VersionFilter,
     pub sort: SortBy,
     pub ascending: bool,
     /// Column order, widths and hidden columns.
@@ -57,13 +79,24 @@ impl ViewState {
     pub fn same_rows(&self, other: &Self) -> bool {
         self.mode == other.mode
             && self.filter == other.filter
+            && self.enabled_filter == other.enabled_filter
+            && self.version_filter == other.version_filter
             && self.sort == other.sort
             && self.ascending == other.ascending
             && self.collapsed == other.collapsed
     }
 
     pub fn is_filtered(&self) -> bool {
-        !self.filter.trim().is_empty()
+        !self.filter.trim().is_empty() || self.has_details()
+    }
+
+    pub fn has_details(&self) -> bool {
+        self.enabled_filter != EnabledFilter::All || self.version_filter != VersionFilter::All
+    }
+
+    pub fn clear_details(&mut self) {
+        self.enabled_filter = EnabledFilter::All;
+        self.version_filter = VersionFilter::All;
     }
 
     /// A header click: the same column flips direction, another column starts ascending.
@@ -81,6 +114,7 @@ impl ViewState {
         self.sort = SortBy::Priority;
         self.ascending = true;
         self.filter.clear();
+        self.clear_details();
     }
 
     pub fn toggle_collapsed(&mut self, separator: ModId) {
@@ -104,11 +138,21 @@ pub fn visible_rows(
 ) -> Vec<usize> {
     let needle = view.filter.trim();
     let entries = list.entries();
-    let mut rows: Vec<usize> = if needle.is_empty() {
+    let mut rows: Vec<usize> = if !view.is_filtered() {
         unfolded(entries, view)
     } else {
         // A filter shows matches even inside collapsed groups: the user is looking for them.
-        (0..entries.len()).filter(|&i| contains_ignore_case(&entries[i].name, needle)).collect()
+        (0..entries.len())
+            .filter(|&i| {
+                contains_ignore_case(&entries[i].name, needle)
+                    && (!view.has_details() || entries[i].kind == ModKind::Regular)
+                    && match view.enabled_filter {
+                        EnabledFilter::All => true,
+                        EnabledFilter::Active => entries[i].is_active_layer(),
+                        EnabledFilter::Inactive => !entries[i].enabled,
+                    }
+            })
+            .collect()
     };
 
     match &view.sort {

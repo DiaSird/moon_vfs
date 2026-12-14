@@ -13,60 +13,134 @@ use crate::{
     },
 };
 
-/// An icon button with a hover text: the tool bar shows icons only, like MO2.
-fn tool_button(ui: &mut Ui, icon: Icon, hover: &str) -> egui::Response {
-    ui.add(Button::image(icon.image(), TOOL).min_size(vec2(40.0, 34.0))).on_hover_text(hover)
-}
+const TOOLS: &[(Icon, moon_i18n::Key)] = &[
+    (Icon::Instance, k::toolbar::INSTANCE_MANAGER),
+    (Icon::Install, k::toolbar::INSTALL_MOD),
+    (Icon::Nexus, k::menu::file::VISIT_NEXUS),
+    (Icon::Profiles, k::toolbar::PROFILES),
+    (Icon::Refresh, k::toolbar::REFRESH_MODS),
+    (Icon::Executables, k::executables::EXECUTABLES),
+    (Icon::Tools, k::menu::tools::TOOL_PLUGINS),
+    (Icon::Settings, k::settings::SETTINGS),
+];
 
-fn tool(ui: &mut Ui, icon: Icon, hover: &str) -> bool {
-    tool_button(ui, icon, hover).clicked()
-}
+#[derive(Clone)]
+struct ToolbarDrag(String);
 
 impl App {
     pub(super) fn toolbar(&mut self, ui: &mut Ui) {
         let p = Palette::get(&self.ctx);
-        ui.spacing_mut().item_spacing.x = 6.0;
-        if tool(ui, Icon::Instance, t(k::toolbar::INSTANCE_MANAGER)) {
-            self.actions.push(Action::InstanceManager);
-        }
-        if let Some(session) = &self.session {
-            let nexus = session.instance.game.nexus_domain.clone();
-            let downloads = session.instance.downloads_dir();
-            if tool(ui, Icon::Install, t(k::toolbar::INSTALL_MOD))
-                && let Some(file) = crate::ui::mod_menu::pick_archive_in(&downloads)
-            {
-                self.actions.push(Action::ModTool(ModTool::Install(file)));
+        let edit_id = ui.unique_id().with("toolbar_edit");
+        let mut editing = ui.data(|d| d.get_temp::<bool>(edit_id).unwrap_or(false));
+        let old = (self.settings.toolbar_order.clone(), self.settings.toolbar_hidden.clone());
+        let mut order = old.0.clone();
+        order.retain(|id| TOOLS.iter().any(|(icon, _)| icon.name() == id));
+        for (icon, _) in TOOLS {
+            if !order.iter().any(|id| id == icon.name()) {
+                order.push(icon.name().into());
             }
-            if !nexus.is_empty() {
-                let url = format!("https://www.nexusmods.com/{nexus}");
-                // The address on hover: a link should say where it goes.
-                let hover = format!("{}\n{url}", t(k::menu::file::VISIT_NEXUS));
-                if tool(ui, Icon::Nexus, &hover) {
-                    let _ = open::that_detached(url);
+        }
+        let mut hidden = old.1.clone();
+        let nexus = self.session.as_ref().map(|s| s.instance.game.nexus_domain.clone()).unwrap_or_default();
+        ui.spacing_mut().item_spacing.x = 6.0;
+        for id in order.clone() {
+            let Some(&(icon, key)) = TOOLS.iter().find(|(icon, _)| icon.name() == id) else { continue };
+            if hidden.contains(&id)
+                || (self.session.is_none() && !matches!(icon, Icon::Instance | Icon::Settings))
+                || (icon == Icon::Nexus && nexus.is_empty())
+            {
+                continue;
+            }
+            let mut button = Button::image(icon.image(), TOOL).min_size(vec2(40.0, 34.0));
+            if editing {
+                button = button.sense(egui::Sense::click_and_drag());
+            }
+            let response = ui.add(button).on_hover_text(t(key));
+            if editing {
+                response.dnd_set_drag_payload(ToolbarDrag(id.clone()));
+                if let Some(payload) = response.dnd_release_payload::<ToolbarDrag>()
+                    && payload.0 != id
+                {
+                    let after =
+                        ui.input(|i| i.pointer.interact_pos()).is_some_and(|pos| pos.x > response.rect.center().x);
+                    order.retain(|x| x != &payload.0);
+                    if let Some(index) = order.iter().position(|x| x == &id) {
+                        order.insert(index + usize::from(after), payload.0.clone());
+                    }
+                }
+                if response.dnd_hover_payload::<ToolbarDrag>().is_some() {
+                    let x =
+                        if ui.input(|i| i.pointer.interact_pos()).is_some_and(|pos| pos.x > response.rect.center().x) {
+                            response.rect.right()
+                        } else {
+                            response.rect.left()
+                        };
+                    ui.painter().vline(x, response.rect.y_range(), egui::Stroke::new(2.0, p.accent));
+                }
+            } else if icon == Icon::Tools {
+                Popup::menu(&response).show(egui_glass::frost::menu_contents(|ui| self.tool_plugins_menu(ui)));
+            } else if response.clicked() {
+                match icon {
+                    Icon::Instance => self.actions.push(Action::InstanceManager),
+                    Icon::Install => {
+                        if let Some(session) = &self.session
+                            && let Some(file) = crate::ui::mod_menu::pick_archive_in(&session.instance.downloads_dir())
+                        {
+                            self.actions.push(Action::ModTool(ModTool::Install(file)));
+                        }
+                    }
+                    Icon::Nexus => {
+                        let _ = open::that_detached(format!("https://www.nexusmods.com/{nexus}"));
+                    }
+                    Icon::Profiles => self.dialog = Some(Dialog::Profiles { selected: None, options: None }),
+                    Icon::Refresh => self.actions.push(Action::Rescan),
+                    Icon::Executables => self.actions.push(Action::EditExecutables(self.run_index)),
+                    Icon::Settings => self.actions.push(Action::OpenSettings(self.settings_tab)),
+                    _ => {}
                 }
             }
-            if tool(ui, Icon::Profiles, t(k::toolbar::PROFILES)) {
-                self.dialog = Some(Dialog::Profiles { selected: None, options: None });
-            }
-            if tool(ui, Icon::Refresh, t(k::toolbar::REFRESH_MODS)) {
-                self.actions.push(Action::Rescan);
-            }
-            if tool(ui, Icon::Executables, t(k::executables::EXECUTABLES)) {
-                self.actions.push(Action::EditExecutables(self.run_index));
-            }
-            let tools = tool_button(ui, Icon::Tools, t(k::menu::tools::TOOL_PLUGINS));
-            Popup::menu(&tools).show(egui_glass::frost::menu_contents(|ui| self.tool_plugins_menu(ui)));
+            response.context_menu(egui_glass::frost::menu_contents(|ui| {
+                if ui.add(egui_glass::MenuItem::new(t(k::toolbar::HIDE_BUTTON))).clicked() {
+                    hidden.push(id.clone());
+                    ui.close();
+                }
+                toolbar_menu(ui, &mut editing, &mut order, &mut hidden);
+            }));
         }
-        if tool(ui, Icon::Settings, t(k::settings::SETTINGS)) {
-            self.actions.push(Action::OpenSettings(self.settings_tab));
+        // A recovery target only when all available tools are hidden.
+        if !order.iter().any(|id| {
+            !hidden.contains(id)
+                && TOOLS.iter().any(|(icon, _)| {
+                    icon.name() == id
+                        && (self.session.is_some() || matches!(icon, Icon::Instance | Icon::Settings))
+                        && (*icon != Icon::Nexus || !nexus.is_empty())
+                })
+        }) {
+            let recovery = ui.add(crate::ui::icons::small(Icon::Menu)).on_hover_text(t(k::toolbar::CUSTOMIZE));
+            Popup::menu(&recovery)
+                .show(egui_glass::frost::menu_contents(|ui| toolbar_menu(ui, &mut editing, &mut order, &mut hidden)));
+            recovery.context_menu(egui_glass::frost::menu_contents(|ui| {
+                toolbar_menu(ui, &mut editing, &mut order, &mut hidden);
+            }));
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            // MO2 puts the pinned programs at the right, apart from the manager's own tools.
             self.pinned_programs(ui);
             if self.jobs.is_busy() {
                 ui.label(RichText::new(t(k::toolbar::RUNNING)).size(11.5).color(p.text2));
             }
+            let (_, blank) = ui.allocate_exact_size(vec2(ui.available_width().max(0.0), 34.0), egui::Sense::click());
+            blank.context_menu(egui_glass::frost::menu_contents(|ui| {
+                toolbar_menu(ui, &mut editing, &mut order, &mut hidden);
+            }));
         });
+        ui.data_mut(|d| d.insert_temp(edit_id, editing));
+        if old != (order.clone(), hidden.clone()) {
+            self.settings.toolbar_order = order;
+            self.settings.toolbar_hidden = hidden;
+            if let Err(e) = self.settings.save(&self.home) {
+                self.error(e);
+            }
+        }
     }
 
     /// Programs pinned to the tool bar (MO2's executable shortcuts): their icon, one click runs.
@@ -90,5 +164,29 @@ impl App {
                 }
             }));
         }
+    }
+}
+
+fn toolbar_menu(ui: &mut Ui, editing: &mut bool, order: &mut Vec<String>, hidden: &mut Vec<String>) {
+    ui.checkbox(editing, t(k::toolbar::EDIT_ORDER));
+    ui.menu_button(t(k::toolbar::VISIBLE_BUTTONS), |ui| {
+        egui_glass::frost::menu(ui, |ui| {
+            for (icon, key) in TOOLS {
+                let mut visible = !hidden.iter().any(|id| id == icon.name());
+                if ui.checkbox(&mut visible, t(*key)).changed() {
+                    if visible {
+                        hidden.retain(|id| id != icon.name());
+                    } else {
+                        hidden.push(icon.name().into());
+                    }
+                }
+            }
+        });
+    });
+    if ui.add(egui_glass::MenuItem::new(t(k::toolbar::RESET_LAYOUT))).clicked() {
+        *order = TOOLS.iter().map(|(icon, _)| icon.name().into()).collect();
+        hidden.clear();
+        *editing = false;
+        ui.close();
     }
 }

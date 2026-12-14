@@ -257,6 +257,48 @@ impl Column for Version {
     }
 }
 
+/// Latest known published version, from the cached mod metadata.
+#[derive(Debug)]
+pub(super) struct LatestVersion;
+
+impl Column for LatestVersion {
+    fn id(&self) -> &'static str {
+        "latest_version"
+    }
+
+    fn title(&self) -> &str {
+        t(k::mods::COL_LATEST_VERSION)
+    }
+
+    fn width(&self) -> f32 {
+        110.0
+    }
+
+    fn cell(&self, ui: &mut Ui, row: &RowCtx<'_>) -> Option<RowAction> {
+        let meta = row.session.meta(row.entry.id).filter(|m| !m.newest_version.trim().is_empty())?;
+        let p = Palette::get(ui.ctx());
+        let color = if meta.update_available() { p.warn } else { p.text2 };
+        ui.add(
+            egui::Label::new(egui::RichText::new(&meta.newest_version).small().color(color))
+                .selectable(false)
+                .truncate(),
+        )
+        .on_hover_text(&meta.newest_version);
+        None
+    }
+
+    fn sortable(&self) -> bool {
+        true
+    }
+
+    fn sort_value(&self, row: &RowCtx<'_>) -> Option<SortValue> {
+        row.session
+            .meta(row.entry.id)
+            .filter(|m| !m.newest_version.trim().is_empty())
+            .map(|m| SortValue::Text(m.newest_version.clone()))
+    }
+}
+
 /// Text at the right edge of the cell, vertically centred (numbers line up).
 fn right_aligned(ui: &mut Ui, text: &str, color: Color32) {
     let rect = ui.max_rect();

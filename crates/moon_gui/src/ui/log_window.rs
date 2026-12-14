@@ -9,6 +9,8 @@ use moon_i18n::{k, t};
 
 use crate::app::App;
 
+mod writer;
+
 /// Lines kept: a long session with many installs stays small.
 const KEEP: usize = 2000;
 
@@ -25,18 +27,27 @@ pub(crate) struct Log {
     lines: VecDeque<LogLine>,
     start: Instant,
     pub open: bool,
-}
-
-impl Default for Log {
-    fn default() -> Self {
-        Self { lines: VecDeque::new(), start: Instant::now(), open: false }
-    }
+    pub scroll_latest: bool,
+    writer: Option<writer::Writer>,
 }
 
 impl Log {
+    pub(crate) fn new(home: &moon_core::AppHome) -> Self {
+        Self {
+            lines: VecDeque::new(),
+            start: Instant::now(),
+            open: false,
+            scroll_latest: false,
+            writer: writer::Writer::start(home.root().join("logs")),
+        }
+    }
+
     pub(crate) fn push(&mut self, level: ToastLevel, text: &str) {
         if text.is_empty() {
             return;
+        }
+        if let Some(writer) = &self.writer {
+            writer.push(level, text);
         }
         if self.lines.len() == KEEP {
             self.lines.pop_front();
@@ -81,6 +92,7 @@ impl App {
                 ui.label(RichText::new(t(k::log::EMPTY)).color(p.text3));
                 return;
             }
+            let latest = std::mem::take(&mut log.scroll_latest);
             ScrollArea::vertical().auto_shrink(false).stick_to_bottom(true).show(ui, |ui| {
                 for line in &log.lines {
                     let color = match line.level {
@@ -92,6 +104,9 @@ impl App {
                         ui.label(RichText::new(log.stamp(line.at)).monospace().small().color(p.text3));
                         ui.label(RichText::new(&line.text).color(color));
                     });
+                }
+                if latest {
+                    ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
                 }
             });
         });

@@ -1,4 +1,18 @@
 {
+  "advanced_filter": {
+    "title": "詳細フィルター",
+    "enabled": "有効状態",
+    "all": "すべて",
+    "active": "有効のみ",
+    "inactive": "無効のみ",
+    "version": "バージョン",
+    "older": "アップデートあり",
+    "latest": "最新版",
+    "newer": "公開版より新しい",
+    "unknown": "バージョン不明",
+    "reset": "リセット",
+    "apply": "適用"
+  },
   "menu": {
     "file": {
       "title": "ファイル",
@@ -371,6 +385,7 @@
     "clear_overwrite_q": "Overwrite の {n} ファイルをごみ箱へ移動する？",
     "clear_the_filter_and_sort_by_priority_to_drag_ro": "フィルタを消して優先度順にすると行をドラッグ可能",
     "col_mod_name": "Mod 名",
+    "col_latest_version": "最新バージョン",
     "col_version": "バージョン",
     "collapse_all": "すべて折りたたむ",
     "collapse_others": "他を折りたたむ",
@@ -472,6 +487,11 @@
     "title": "タイトル"
   },
   "toolbar": {
+    "hide_button": "このボタンを非表示",
+    "customize": "ツールバーをカスタマイズ",
+    "edit_order": "ボタンの位置を編集",
+    "visible_buttons": "表示するボタン",
+    "reset_layout": "既定の配置に戻す",
     "add_game_tip": "ゲームを追加",
     "change_instance": "インスタンスを切り替え",
     "export_to_mo2": "MO2 へ書き出す",
@@ -493,6 +513,7 @@
     "stop": "停止"
   },
   "status": {
+    "view_log": "ログを見る",
     "all_follow": "全プロファイルが {name} の順番に従うようにしました",
     "already_ordered_like": "既に {name} と同じ順番です",
     "already_sorted": "ソート済み: LOOT は今の順序を維持",

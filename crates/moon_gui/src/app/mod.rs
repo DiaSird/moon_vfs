@@ -164,6 +164,7 @@ impl App {
         let mut registry = Registry::default();
         registry.register(&crate::builtin::Builtin);
 
+        let log = crate::ui::log_window::Log::new(&home);
         let mut app = Self {
             jobs: Jobs::new(ctx.clone()),
             ctx,
@@ -184,7 +185,7 @@ impl App {
             sorting: false,
             nexus: nexus::Nexus::default(),
             downloads: downloads::Downloads::default(),
-            log: crate::ui::log_window::Log::default(),
+            log,
             fomod: None,
             place_ask: None,
             home_move: None,

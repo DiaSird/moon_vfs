@@ -27,7 +27,7 @@ pub(crate) fn run(args: &[&str]) -> Result<()> {
     if dest.is_dir() || dest.is_symlink() {
         return Err(format!("expected an executable file path: {}", dest.display()));
     }
-    let source = crate::dist::build_exe("release-no-lto")?;
+    let source = crate::dist::build_exe("release-no-lto", false)?;
     if cfg!(windows) {
         crate::usvfs::install_missing(&dir, || crate::usvfs::files(None, &crate::target_dir().join("xtask")))?;
     }

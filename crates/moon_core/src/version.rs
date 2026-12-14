@@ -26,6 +26,12 @@ fn numbers(version: &str) -> Vec<u64> {
     out
 }
 
+/// Compare readable versions; missing or unparseable versions are unknown.
+pub fn compare(candidate: &str, installed: &str) -> Option<Ordering> {
+    let (c, i) = (numbers(candidate.trim()), numbers(installed.trim()));
+    (!c.is_empty() && !i.is_empty()).then(|| c.cmp(&i))
+}
+
 /// Whether `candidate` is a newer version than `installed`. Unknown versions are never
 /// newer: a false "update available" is worse than a missed one.
 pub fn is_newer(candidate: &str, installed: &str) -> bool {

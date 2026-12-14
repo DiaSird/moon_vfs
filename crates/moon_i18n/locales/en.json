@@ -1,4 +1,18 @@
 {
+  "advanced_filter": {
+    "title": "Advanced filters",
+    "enabled": "Enabled state",
+    "all": "All",
+    "active": "Active only",
+    "inactive": "Inactive only",
+    "version": "Version",
+    "older": "Update available",
+    "latest": "Latest version",
+    "newer": "Newer than remote",
+    "unknown": "Unknown version",
+    "reset": "Reset",
+    "apply": "Apply"
+  },
   "_note": "English texts: the fallback for every language, and the source of the typed keys (moon_i18n::k). Keys group by screen; copy this file to <home>/locales/<language>.json to translate (an edit shows while the program runs).",
   "menu": {
     "file": {
@@ -372,6 +386,7 @@
     "clear_overwrite_q": "Move the {n} files of the overwrite to the recycle bin?",
     "clear_the_filter_and_sort_by_priority_to_drag_ro": "Clear the filter and sort by priority to drag rows",
     "col_mod_name": "Mod name",
+    "col_latest_version": "Latest Version",
     "col_version": "Version",
     "collapse_all": "Collapse all",
     "collapse_others": "Collapse others",
@@ -473,6 +488,11 @@
     "title": "Title"
   },
   "toolbar": {
+    "hide_button": "Hide this button",
+    "customize": "Customize toolbar",
+    "edit_order": "Edit button positions",
+    "visible_buttons": "Visible buttons",
+    "reset_layout": "Reset layout",
     "add_game_tip": "Add game",
     "change_instance": "Change instance",
     "export_to_mo2": "Export to MO2",
@@ -494,6 +514,7 @@
     "stop": "Stop"
   },
   "status": {
+    "view_log": "View log",
     "all_follow": "Every profile now follows the order of {name}",
     "already_ordered_like": "Already in the order of {name}",
     "already_sorted": "Already sorted: LOOT keeps the current order",

@@ -38,7 +38,7 @@ impl ColumnLayout {
         let at = match self.0.iter().position(|c| c.id == id) {
             Some(at) => at,
             None => {
-                self.0.push(ColumnState { id: id.to_owned(), width: None, hidden: false });
+                self.0.push(ColumnState { id: id.to_owned(), width: None, hidden: id == "latest_version" });
                 self.0.len() - 1
             }
         };
@@ -51,7 +51,7 @@ impl ColumnLayout {
             self.0.iter().filter(|c| !c.hidden).filter_map(|c| ids.iter().position(|id| *id == c.id)).collect();
         // Not after all listed ones: resizing or hiding lists just that column, and the others
         // must not jump ahead of it.
-        for i in (0..ids.len()).filter(|&i| self.get(ids[i]).is_none()) {
+        for i in (0..ids.len()).filter(|&i| self.get(ids[i]).is_none() && !self.is_hidden(ids[i])) {
             let at = (0..i).rev().find_map(|p| out.iter().position(|&o| o == p)).map_or(0, |pos| pos + 1);
             out.insert(at, i);
         }
@@ -76,7 +76,7 @@ impl ColumnLayout {
     }
 
     pub fn is_hidden(&self, id: &str) -> bool {
-        self.get(id).is_some_and(|c| c.hidden)
+        self.get(id).map_or(id == "latest_version", |c| c.hidden)
     }
 
     /// `ids`: every column, in default order.
@@ -92,7 +92,11 @@ impl ColumnLayout {
         let mut next: Vec<ColumnState> = order
             .iter()
             .map(|c| {
-                self.get(c).cloned().unwrap_or_else(|| ColumnState { id: (*c).to_owned(), width: None, hidden: false })
+                self.get(c).cloned().unwrap_or_else(|| ColumnState {
+                    id: (*c).to_owned(),
+                    width: None,
+                    hidden: self.is_hidden(c),
+                })
             })
             .collect();
         // Hidden (and unknown) columns keep their state, after the shown ones.
@@ -122,6 +126,19 @@ mod tests {
         // A column that no longer exists is skipped; a new one follows its default neighbour.
         let newer = ["enabled", "name", "priority", "version"];
         assert_eq!(layout.order(&newer), [0, 2, 3, 1]);
+    }
+
+    #[test]
+    fn latest_version_is_opt_in_even_for_existing_layouts() {
+        let ids = ["name", "version", "latest_version"];
+        let mut layout = ColumnLayout::default();
+        assert_eq!(layout.order(&ids), [0, 1]);
+        layout.set_width(&ids, "version", 100.0);
+        assert!(layout.is_hidden("latest_version"));
+        layout.set_hidden(&ids, "latest_version", false);
+        assert_eq!(layout.order(&ids), [0, 1, 2]);
+        layout.set_hidden(&ids, "latest_version", true);
+        assert_eq!(layout.order(&ids), [0, 1]);
     }
 
     #[test]

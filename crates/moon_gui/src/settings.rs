@@ -61,6 +61,8 @@ pub(crate) struct GuiSettings {
     pub background_enabled: bool,
     pub background_opacity: f32,
     pub view: ViewState,
+    pub toolbar_order: Vec<String>,
+    pub toolbar_hidden: Vec<String>,
     /// Columns and sort of the side panel lists, by list id.
     pub lists: moon_grid::ListViews,
     pub last_instance: Option<String>,
@@ -95,6 +97,8 @@ impl Default for GuiSettings {
             ui_scale: UI_SCALES[1].1,
             language: "system".into(),
             view: ViewState::new(),
+            toolbar_order: Vec::new(),
+            toolbar_hidden: Vec::new(),
             lists: moon_grid::ListViews::new(),
             last_instance: None,
             side_tab: String::new(),
