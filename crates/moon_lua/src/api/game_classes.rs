@@ -42,6 +42,7 @@ pub(super) const ALL: &[Class] = &[
                 "Where saves are: `moon.path.GAME_DOCUMENTS .. \"/Saves\"`; `*` `?` match the folder written last.",
             ),
             p("save_ext", "string?", "File extension of a save, without the dot. Default: any file."),
+            p("save_glob", "string?", "File name glob including the extension. Overrides save_ext when set."),
             p("force_load", "moon.ForceLoad[]?", "Libraries loaded into a program as soon as the VFS hooks it."),
             p("plugins", "table?", "How a Bethesda game loads plugins: `plugins` of the TOML game format."),
             p("parless", "boolean?", "Mods are read through Parless (the Yakuza / Like a Dragon games)."),

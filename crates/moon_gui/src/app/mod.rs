@@ -290,7 +290,6 @@ impl eframe::App for App {
         self.apply_display(frame);
         self.poll_jobs();
         self.poll_links();
-        self.track_window();
 
         let background = self.background_texture();
         let rect = chrome::paint_window(
@@ -328,6 +327,7 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.track_window();
         let _ = self.settings.save(&self.home);
     }
 }

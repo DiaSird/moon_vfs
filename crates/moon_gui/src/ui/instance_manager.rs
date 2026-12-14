@@ -62,17 +62,18 @@ impl InstanceManager {
 }
 
 impl App {
-    pub(crate) fn instance_manager_window(&mut self) {
+    pub(crate) fn instance_manager_window(&mut self, title_bar_size: egui::Rect) {
         let Some(mut manager) = self.instance_manager.take() else { return };
         let mut open = true;
         // Switching closes the window from inside it: a flag apart from the title bar's.
         let mut keep = true;
         let ctx = self.ctx.clone();
-        egui_glass::GlassWindow::new("instance_manager", t(k::instances::MANAGER))
-            .size(760.0, 0.0)
-            .tall()
+        let window = egui_glass::GlassWindow::new("instance_manager", t(k::instances::MANAGER))
             .scroll()
-            .show(&ctx, &mut open, |ui| self.manager_body(ui, &mut manager, &mut keep));
+            .modal(0.8)
+            .backdrop_rect(title_bar_size);
+        window.show(&ctx, &mut open, |ui| self.manager_body(ui, &mut manager, &mut keep));
+
         if open && keep {
             self.instance_manager = Some(manager);
         }

@@ -17,6 +17,7 @@ pub(crate) struct GameForm {
     documents_dir: String,
     saves_dir: String,
     save_ext: String,
+    save_glob: String,
     /// Process pattern, and the libraries one per line.
     force_load: Vec<(String, String)>,
     /// The folders the templates give, worked out when they change: a pattern reads folders
@@ -39,6 +40,7 @@ impl GameForm {
             documents_dir: def.documents_dir.clone(),
             saves_dir: def.saves_dir.clone(),
             save_ext: def.save_ext.clone(),
+            save_glob: def.save_glob.clone(),
             force_load: def.force_load.iter().map(|f| (f.process.clone(), f.libraries.join("\n"))).collect(),
             preview: None,
         }
@@ -49,6 +51,7 @@ impl GameForm {
         self.documents_dir.trim().clone_into(&mut def.documents_dir);
         self.saves_dir.trim().clone_into(&mut def.saves_dir);
         self.save_ext.trim().trim_start_matches('.').clone_into(&mut def.save_ext);
+        self.save_glob.trim().clone_into(&mut def.save_glob);
         def.force_load = self
             .force_load
             .iter()
@@ -92,6 +95,18 @@ impl GameForm {
         let hint = if self.saves_dir.trim().is_empty() { default_saves.as_str() } else { "" };
         let field = Field { label: t(k::game_form::SAVES), hint, default: shipped.as_ref().map(|s| &*s.saves_dir) };
         open = open.or(path_field(ui, &field, &mut self.saves_dir, saves.as_deref()));
+        ui.horizontal(|ui| {
+            ui.label(t(k::game_form::SAVE_GLOB));
+            ui.add(TextEdit::singleline(&mut self.save_glob).hint_text("001*Slot.bin"));
+            if let Some(s) = &shipped {
+                default_button(ui, &mut self.save_glob, &s.save_glob);
+            }
+        });
+        if self.valid_save_glob() {
+            ui.small(t(k::game_form::SAVE_GLOB_HINT));
+        } else {
+            ui.colored_label(p.danger, t(k::game_form::INVALID_SAVE_GLOB));
+        }
         ui.horizontal(|ui| {
             ui.label(t(k::game_form::SAVE_EXT));
             ui.add(TextEdit::singleline(&mut self.save_ext).hint_text("ess").desired_width(80.0));
@@ -156,9 +171,10 @@ impl App {
         let mut edited = game.clone();
         form.apply(&mut edited);
         let changed = edited != *game;
+        let can_apply = changed && form.valid_save_glob();
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            if ui.add_enabled(changed, egui_glass::Button::new(t(k::settings::APPLY)).primary()).clicked() {
+            if ui.add_enabled(can_apply, egui_glass::Button::new(t(k::settings::APPLY)).primary()).clicked() {
                 self.actions.push(Action::SaveGame(Box::new(edited)));
             }
             if ui.add_enabled(changed, egui_glass::Button::new(t(k::settings::REVERT)).ghost()).clicked() {
@@ -179,10 +195,15 @@ impl App {
 }
 
 impl GameForm {
+    pub(crate) fn valid_save_glob(&self) -> bool {
+        let glob = self.save_glob.trim();
+        !glob.contains(['/', '\\']) && glob::Pattern::new(glob).is_ok()
+    }
+
     /// Whether both hold the same values (the folders worked out aside).
     fn same_fields(&self, other: &Self) -> bool {
-        (&self.documents_dir, &self.saves_dir, &self.save_ext, &self.force_load)
-            == (&other.documents_dir, &other.saves_dir, &other.save_ext, &other.force_load)
+        (&self.documents_dir, &self.saves_dir, &self.save_ext, &self.save_glob, &self.force_load)
+            == (&other.documents_dir, &other.saves_dir, &other.save_ext, &other.save_glob, &other.force_load)
     }
 }
 

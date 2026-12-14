@@ -45,7 +45,7 @@ impl App {
         self.nexus.handler = None; // MO2 or Vortex may have taken the links since
     }
 
-    pub(super) fn settings_window(&mut self) {
+    pub(super) fn settings_window(&mut self, client: egui::Rect) {
         if !self.show_settings {
             return;
         }
@@ -61,7 +61,9 @@ impl App {
         let mut edit_theme = false;
         // A handle of its own: the tabs borrow `self` mutably.
         let ctx = self.ctx.clone();
-        egui_glass::GlassWindow::new("settings", t(k::settings::SETTINGS)).modal(0.8).show(&ctx, &mut open, |ui| {
+        let settings =
+            egui_glass::GlassWindow::new("settings", t(k::settings::SETTINGS)).modal(0.8).backdrop_rect(client);
+        settings.show(&ctx, &mut open, |ui| {
             ui.scope(|ui| {
                 let mut bar = egui::style::ScrollStyle::solid();
                 bar.bar_width = 4.0;
@@ -248,7 +250,9 @@ fn general(ui: &mut Ui, s: &mut GuiSettings, languages: &[String]) -> bool {
     ui.label(RichText::new(t(k::settings::EXPORT_TRANSLATION_HINT)).size(11.5).color(p.text3));
     widgets::section_label(ui, t(k::settings::WINDOW));
     ui.add(Switch::new(&mut s.transparent, t(k::settings::TRANSPARENT_WINDOW)));
-    ui.add(Switch::new(&mut s.custom_title_bar, t(k::settings::CUSTOM_TITLE_BAR)));
+    if ui.add(Switch::new(&mut s.custom_title_bar, t(k::settings::CUSTOM_TITLE_BAR))).changed() {
+        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Decorations(!s.custom_title_bar));
+    }
     let mut mac = s.window_controls == WindowControls::Mac;
     if ui.add(Switch::new(&mut mac, t(k::settings::TRAFFIC_LIGHT_BUTTONS))).changed() {
         s.window_controls = if mac { WindowControls::Mac } else { WindowControls::Windows };

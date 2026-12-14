@@ -112,7 +112,7 @@
     "transparent_window": "透明ウィンドウ",
     "usvfs_next_to_program": "自動検出（usvfs/usvfs_x64.dll）",
     "window": "ウィンドウ",
-    "window_changes_apply_after_a_restart": "ウィンドウの変更は再起動後に反映。",
+    "window_changes_apply_after_a_restart": "透明化の変更は再起動後に反映されます。",
     "workarounds": "回避策"
   },
   "plugins": {
@@ -720,6 +720,9 @@
     "placeholders": "%GAME_PATH% %GAME_DOCUMENTS% %DOCUMENTS% %USERPROFILE% %LOCALAPPDATA% %APPDATA% %STEAM% — * と ? でフォルダに一致 (最後に書き込まれたものを使う)。",
     "remove": "削除",
     "save_ext": "セーブファイルの拡張子",
+    "save_glob": "セーブファイル名（glob）",
+    "save_glob_hint": "拡張子を含むファイル名に一致します。* は任意の文字列、? は1文字、[0-9] は数字1桁。空欄のときだけ下の拡張子を使います。",
+    "invalid_save_glob": "ファイル名のパターンが無効です。フォルダーを含めずに入力してください。",
     "saved": "{name} の定義を保存した",
     "saves": "セーブフォルダ (空なら Steam Cloud のフォルダ)",
     "unresolved": "このコンピューターにない場所を使っている"

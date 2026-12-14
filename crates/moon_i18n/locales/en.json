@@ -113,7 +113,7 @@
     "transparent_window": "Transparent window",
     "usvfs_next_to_program": "Auto-detect (usvfs/usvfs_x64.dll)",
     "window": "WINDOW",
-    "window_changes_apply_after_a_restart": "Window changes apply after a restart.",
+    "window_changes_apply_after_a_restart": "Transparency changes take effect after a restart.",
     "workarounds": "Workarounds"
   },
   "plugins": {
@@ -721,6 +721,9 @@
     "placeholders": "%GAME_PATH% %GAME_DOCUMENTS% %DOCUMENTS% %USERPROFILE% %LOCALAPPDATA% %APPDATA% %STEAM% — * and ? match folders (the one written last is used).",
     "remove": "Remove",
     "save_ext": "Save file extension",
+    "save_glob": "Save filename (glob)",
+    "save_glob_hint": "Include the extension. * matches any text, ? one character and [0-9] one digit. Leave blank to use the extension below.",
+    "invalid_save_glob": "Invalid glob. Enter a filename pattern without a folder.",
     "saved": "Saved the definition of {name}",
     "saves": "Saves folder (empty: the Steam Cloud folder)",
     "unresolved": "Uses a folder unknown on this computer"

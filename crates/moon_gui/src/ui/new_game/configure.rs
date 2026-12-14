@@ -96,7 +96,7 @@ impl Configure {
 
     /// Whether "Next" may be pressed.
     pub(super) fn can_continue(&self) -> bool {
-        !self.name.trim().is_empty()
+        !self.name.trim().is_empty() && self.more.valid_save_glob()
     }
 
     pub(super) fn is_unchanged_known(&self) -> bool {

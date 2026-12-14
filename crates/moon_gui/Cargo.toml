@@ -27,6 +27,7 @@ egui_extras.workspace       = true
 egui_glass.workspace        = true
 egui_code_editor.workspace  = true
 exe_icon.workspace          = true
+glob.workspace              = true
 image.workspace             = true
 moon_archive.workspace      = true
 moon_core.workspace         = true

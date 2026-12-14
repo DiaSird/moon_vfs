@@ -97,6 +97,9 @@ pub struct GameDef {
     /// File extension of a save, without the dot (`ess`). Empty: any file.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub save_ext: String,
+    /// Optional file name glob (including extension). Takes precedence over `save_ext`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub save_glob: String,
     /// The game reads mods through Parless, Shin Ryu Mod Manager's loader (the Yakuza / Like a
     /// Dragon games): `data_dir` is one mod folder below the program's `mods` folder, and the
     /// `YakuzaParless.mlo` Parless reads is written for each run (see `parless`).
@@ -204,6 +207,7 @@ impl From<&moon_game_db::Game> for GameDef {
             documents_dir: g.documents_dir.into(),
             saves_dir: g.saves_dir.into(),
             save_ext: g.save_ext.into(),
+            save_glob: String::new(),
             parless: false,
             force_load: Vec::new(),
         }

@@ -40,6 +40,9 @@ struct Save {
 pub(super) struct SavesPanel {
     /// The folder the list was read from.
     dir: Option<PathBuf>,
+    save_ext: String,
+    save_glob: String,
+    depth: usize,
     saves: Vec<Save>,
     filter: String,
     /// The screenshot and plugins of the last hovered save.
@@ -70,12 +73,17 @@ fn depth(game: &moon_core::GameDef) -> usize {
     if game.saves_dir.trim().is_empty() { 3 } else { 0 }
 }
 
-/// The saves in `dir` and its subfolders down to `depth` levels with extension `ext` (any
-/// file when empty), newest first.
-fn read_saves(dir: &Path, depth: usize, ext: &str) -> Vec<Save> {
-    let mut saves: Vec<Save> = files_below(dir, depth)
+/// Match file names before opening any save headers.
+fn read_saves(dir: &Path, game: &moon_core::GameDef) -> Result<Vec<Save>, glob::PatternError> {
+    let pattern = (!game.save_glob.is_empty()).then(|| glob::Pattern::new(&game.save_glob)).transpose()?;
+    let options = glob::MatchOptions { case_sensitive: false, ..glob::MatchOptions::new() };
+    let ext = &game.save_ext;
+    let mut saves: Vec<Save> = files_below(dir, depth(game))
         .into_iter()
-        .filter(|p| ext.is_empty() || p.extension().is_some_and(|x| x.eq_ignore_ascii_case(ext)))
+        .filter(|path| match &pattern {
+            Some(glob) => path.file_name().is_some_and(|name| glob.matches_path_with(Path::new(name), options)),
+            None => ext.is_empty() || path.extension().is_some_and(|x| x.eq_ignore_ascii_case(ext)),
+        })
         .map(|path| {
             let modified = std::fs::metadata(&path)
                 .and_then(|m| m.modified())
@@ -88,7 +96,7 @@ fn read_saves(dir: &Path, depth: usize, ext: &str) -> Vec<Save> {
         })
         .collect();
     saves.sort_by_key(|s| std::cmp::Reverse(s.modified));
-    saves
+    Ok(saves)
 }
 
 /// Files in `dir` and in its subfolders down to `depth` levels.
@@ -198,7 +206,11 @@ impl Panel for SavesPanel {
             ui.label(RichText::new(t(k::saves::UNKNOWN_DIR)).color(p.text3));
             return;
         };
-        let mut refresh = self.dir.as_ref() != Some(&dir);
+        let game = &ctx.session.instance.game;
+        let mut refresh = self.dir.as_ref() != Some(&dir)
+            || self.save_ext != game.save_ext
+            || self.save_glob != game.save_glob
+            || self.depth != depth(game);
         ui.horizontal(|ui| {
             let icon = crate::ui::icons::Icon::Refresh.image();
             refresh |= ui.add(Button::new(t(k::saves::REFRESH)).icon(icon, vec2(14.0, 14.0)).small()).clicked();
@@ -212,8 +224,15 @@ impl Panel for SavesPanel {
             });
         });
         if refresh {
-            let game = &ctx.session.instance.game;
-            self.saves = read_saves(&dir, depth(game), &game.save_ext);
+            let Ok(saves) = read_saves(&dir, game) else {
+                ui.colored_label(p.danger, t(k::game_form::INVALID_SAVE_GLOB));
+                return;
+            };
+            self.saves = saves;
+            self.detail = None;
+            self.save_ext.clone_from(&game.save_ext);
+            self.save_glob.clone_from(&game.save_glob);
+            self.depth = depth(game);
             self.dir = Some(dir.clone());
         }
         egui_glass::widgets::search_field(ui, &mut self.filter, t(k::saves::FILTER), ui.available_width());
@@ -332,13 +351,31 @@ mod tests {
         for f in ["a.sav", "Backup/b.sav", "c.txt"] {
             std::fs::write(dir.path().join(f), "").unwrap();
         }
-        let named = moon_core::GameDef { saves_dir: "%GAME_PATH%/Saves".into(), ..Default::default() };
+        let cloud = moon_core::GameDef { save_ext: "sav".into(), ..Default::default() };
+        let named = moon_core::GameDef { saves_dir: "%GAME_PATH%/Saves".into(), ..cloud.clone() };
         let names = |game: &moon_core::GameDef| -> Vec<String> {
-            let mut n: Vec<String> = read_saves(dir.path(), depth(game), "sav").into_iter().map(|s| s.name).collect();
+            let mut n: Vec<String> = read_saves(dir.path(), game).unwrap().into_iter().map(|s| s.name).collect();
             n.sort();
             n
         };
         assert_eq!(names(&named), ["a"]);
-        assert_eq!(names(&moon_core::GameDef::default()), ["a", "b"], "the Steam Cloud folder is searched below");
+        assert_eq!(names(&cloud), ["a", "b"], "the Steam Cloud folder is searched below");
+    }
+
+    #[test]
+    fn glob_matches_the_whole_file_name_including_extension() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["001A_slot.BIN", "002Slot.bin", "001Slot.bin.bak", "001Slot.sav"] {
+            std::fs::write(dir.path().join(name), "").unwrap();
+        }
+        let mut game =
+            moon_core::GameDef { save_ext: "sav".into(), save_glob: "001*Slot.bin".into(), ..Default::default() };
+        let saves = read_saves(dir.path(), &game).unwrap();
+        assert_eq!(saves.len(), 1);
+        assert_eq!(saves[0].name, "001A_slot");
+        game.save_glob = "00[1-3]??Slot.bin".into();
+        assert_eq!(read_saves(dir.path(), &game).unwrap().len(), 1);
+        game.save_glob = "[".into();
+        assert!(read_saves(dir.path(), &game).is_err());
     }
 }

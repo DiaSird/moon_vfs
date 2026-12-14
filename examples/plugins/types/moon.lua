@@ -667,6 +667,7 @@ function Test.run(spec) end
 ---@field documents_dir string? The game's folder of INIs and saves: `moon.path.DOCUMENTS .. "/My Games/MyGame"`.
 ---@field saves_dir string? Where saves are: `moon.path.GAME_DOCUMENTS .. "/Saves"`; `*` `?` match the folder written last.
 ---@field save_ext string? File extension of a save, without the dot. Default: any file.
+---@field save_glob string? File name glob including the extension. Overrides save_ext when set.
 ---@field force_load moon.ForceLoad[]? Libraries loaded into a program as soon as the VFS hooks it.
 ---@field plugins table? How a Bethesda game loads plugins: `plugins` of the TOML game format.
 ---@field parless boolean? Mods are read through Parless (the Yakuza / Like a Dragon games).

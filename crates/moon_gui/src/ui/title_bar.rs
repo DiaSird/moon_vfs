@@ -6,15 +6,16 @@ use egui_glass::{Palette, WindowControls, chrome};
 use crate::app::App;
 
 impl App {
-    pub(super) fn title_bar(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn title_bar(&mut self, ui: &mut egui::Ui) -> egui::Rect {
         let p = Palette::get(&self.ctx);
-        if self.settings.custom_title_bar {
+        let client = if self.settings.custom_title_bar {
             let mac = self.settings.window_controls == WindowControls::Mac;
-            egui::Panel::top("title_bar")
+            let title = egui::Panel::top("title_bar")
                 .exact_size(34.0)
                 .show_separator_line(false)
                 .frame(egui::Frame::NONE.inner_margin(Margin { left: if mac { 14 } else { 12 }, ..Margin::ZERO }))
                 .show(ui, |ui| {
+                    let ui = &mut chrome::frame_ui(ui, ui.max_rect());
                     // Everything but the buttons moves the window: labels sense nothing.
                     chrome::drag_region(ui, ui.max_rect());
                     ui.horizontal_centered(|ui| {
@@ -40,7 +41,10 @@ impl App {
                         }
                     });
                 });
-        }
+            chrome::client_rect(&self.ctx, title.response.rect.bottom())
+        } else {
+            self.ctx.content_rect()
+        };
         egui::Panel::top("menu_bar")
             .show_separator_line(false)
             .frame(egui::Frame::NONE.inner_margin(Margin::symmetric(8, 2)))
@@ -50,10 +54,9 @@ impl App {
             .show_separator_line(false)
             .frame(egui::Frame::NONE.inner_margin(Margin::symmetric(12, 0)))
             .show(ui, |ui| {
-                if self.settings.custom_title_bar {
-                    chrome::drag_region(ui, ui.max_rect());
-                }
+                chrome::drag_region(ui, ui.max_rect());
                 ui.horizontal_centered(|ui| self.toolbar(ui));
             });
+        client
     }
 }

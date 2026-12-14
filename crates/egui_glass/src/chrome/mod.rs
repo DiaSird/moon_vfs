@@ -6,8 +6,17 @@ mod title_bar;
 
 use egui::{Color32, CornerRadius, Rect, Stroke};
 
-pub use self::{resize::resize_edges, title_bar::*};
+pub use self::{
+    resize::{client_rect, resize_edges},
+    title_bar::*,
+};
 use super::{Palette, paint};
+
+/// Keep window controls interactive while a modal blocks the application below them.
+pub fn frame_ui(ui: &mut egui::Ui, rect: Rect) -> egui::Ui {
+    let layer = ui.ctx().memory(|memory| memory.top_modal_layer()).unwrap_or(ui.layer_id());
+    ui.new_child(egui::UiBuilder::new().layer_id(layer).max_rect(rect))
+}
 
 /// What is behind the glass.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

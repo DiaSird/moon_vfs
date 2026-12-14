@@ -49,6 +49,7 @@ pub(super) fn games() -> Vec<GameDef> {
             documents_dir: my_games(id).map_or_else(String::new, |d| format!("%DOCUMENTS%/My Games/{d}")),
             saves_dir: saves_dir(id).into(),
             save_ext: if id.starts_with("fallout") { "fos" } else { "ess" }.into(),
+            save_glob: String::new(),
             nexus_domain: nexus(id).0.into(),
             nexus_id: nexus(id).1,
             parless: false,
