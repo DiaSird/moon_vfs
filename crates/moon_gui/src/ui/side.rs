@@ -69,6 +69,7 @@ impl App {
                                 let row = ui.add(item);
                                 if row.clicked() {
                                     index = i;
+                                    self.actions.push(Action::SelectProgram(i));
                                     ui.close();
                                 }
                                 row.context_menu(egui_glass::frost::menu_contents(|ui| {

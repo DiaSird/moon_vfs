@@ -26,6 +26,7 @@ pub(crate) enum Action {
     Drop(Vec<ModId>, DropTarget),
     /// Run an executable of the instance by its index.
     Run(usize),
+    SelectProgram(usize),
     /// List the Steam games without an instance in the instance manager.
     DetectSteam,
     /// Open the instance manager.
@@ -207,6 +208,7 @@ impl App {
                 }
             }
             Action::Run(index) => self.run(index),
+            Action::SelectProgram(index) => self.select_program(index),
             Action::DetectSteam => self.detect_steam(),
             Action::InstanceManager => self.open_instance_manager(),
             Action::Instances(op) => self.instance_op(op),
@@ -300,6 +302,7 @@ impl App {
                     self.paths_first_run = true;
                     self.actions.push(Action::OpenSettings(crate::ui::settings_window::tab::PATHS));
                 }
+                self.run_index = session.instance.config.selected_program_index();
                 self.session = Some(*session);
                 self.refresh_follows();
                 self.restore_collapsed();
@@ -311,7 +314,7 @@ impl App {
                     let exes = self.session.as_ref().map(|s| &s.instance.config.executables);
                     match exes.and_then(|e| e.iter().position(|x| x.title == title)) {
                         Some(index) => {
-                            self.run_index = index;
+                            self.actions.push(Action::SelectProgram(index));
                             self.actions.push(Action::Run(index));
                         }
                         None => self.error(tf(k::status::NO_PROGRAM_NAMED, &[("title", &title)])),
@@ -330,6 +333,7 @@ impl App {
                 ));
                 self.selection.retain_existing(session.mods());
                 self.rows.invalidate();
+                self.run_index = session.instance.config.selected_program_index();
                 self.session = Some(*session);
                 if let Some(e) = error {
                     self.error(e);
@@ -409,14 +413,33 @@ impl App {
         self.info(tf(k::game_form::SAVED, &[("name", &name)]));
     }
 
+    /// Persist a run-pane selection without reopening the instance.
+    fn select_program(&mut self, index: usize) {
+        let Some(session) = &mut self.session else { return };
+        let config = &mut session.instance.config;
+        let Some(exe) = config.executables.get(index).filter(|exe| !exe.hidden) else { return };
+        self.run_index = index;
+        let title = Some(exe.title.clone());
+        if config.selected_program == title {
+            return;
+        }
+        let previous = std::mem::replace(&mut config.selected_program, title);
+        if let Err(e) = session.instance.save() {
+            session.instance.config.selected_program = previous;
+            self.error(e.to_string());
+        }
+    }
+
     /// Store the instance configuration; reopen the instance when its paths changed.
     fn save_instance(&mut self, config: moon_core::InstanceConfig) {
         let Some(session) = &mut self.session else { return };
         let mut same_paths = session.instance.config.clone();
         same_paths.executables.clone_from(&config.executables);
+        same_paths.selected_program.clone_from(&config.selected_program);
         let reopen = same_paths != config;
         let old_profiles = session.instance.profiles_dir();
         session.instance.config = config;
+        self.run_index = session.instance.config.selected_program_index();
         // A profiles folder chosen after creation (the first-run paths step) is often an MO2
         // one: its profiles are imported as at creation, not left unseen behind `Default`.
         let mut imported = None;

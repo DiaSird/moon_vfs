@@ -112,6 +112,9 @@ pub struct InstanceConfig {
     pub selected_profile: String,
     #[serde(default)]
     pub executables: Vec<Executable>,
+    /// Last program selected in the run pane.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selected_program: Option<String>,
     /// Lua plugin IDs omitted from the default Actions submenu.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     hidden_mod_actions: BTreeSet<String>,
@@ -155,10 +158,18 @@ impl InstanceConfig {
             downloads_dir: defaults::downloads(),
             selected_profile: defaults::profile(),
             executables: Vec::new(),
+            selected_program: None,
             hidden_mod_actions: BTreeSet::new(),
             compact_mod_menu: true,
             mod_menu_layouts: BTreeMap::new(),
         }
+    }
+
+    /// Resolve the saved selection, falling back to the first visible program.
+    pub fn selected_program_index(&self) -> usize {
+        self.selected_program.as_ref().and_then(|title| {
+            self.executables.iter().position(|exe| !exe.hidden && &exe.title == title)
+        }).or_else(|| self.executables.iter().position(|exe| !exe.hidden)).unwrap_or(0)
     }
 
     /// Whether a plugin action is included in the default Actions submenu.
