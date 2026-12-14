@@ -129,6 +129,16 @@
     "usvfs_next_to_program": "Auto-detect (usvfs/usvfs_x64.dll)",
     "window": "WINDOW",
     "window_changes_apply_after_a_restart": "Transparency changes take effect after a restart.",
+    "backend_hint": "Choose how mod files are exposed to the game.",
+    "backend_auto_hint": "On Windows, use USVFS if its DLL exists; otherwise use link deployment.",
+    "backend_usvfs_hint": "Expose mods through process hooks. Requires the USVFS DLL on Windows.",
+    "backend_link_hint": "Temporarily deploy mod files into the game directory and remove the deployment after exit.",
+    "link_mode_hint": "Used for link deployment, special game-root deployment, and temporary placement of files needed at launch.",
+    "hard_links_hint": "Share file contents on the same volume. Fast and space-efficient, but editing the deployed file edits the source mod. Falls back to copying on failure.",
+    "symbolic_links_hint": "Create a link pointing to the source file. May require permissions and game support. Falls back to copying if link creation fails.",
+    "copies_hint": "Create independent copies. Uses extra space and time, but edits to the copy do not affect the source mod.",
+    "usvfs_dll": "USVFS DLL",
+    "usvfs_dll_hint": "Choose the USVFS DLL to use. Reset restores automatic detection.",
     "workarounds": "Workarounds"
   },
   "plugins": {

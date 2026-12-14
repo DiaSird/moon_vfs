@@ -272,28 +272,46 @@ fn general(ui: &mut Ui, s: &mut GuiSettings, languages: &[String]) -> bool {
 
 fn launch(ui: &mut Ui, s: &mut GuiSettings) {
     widgets::section_label(ui, t(k::settings::LAUNCH));
-    ComboBox::from_label(t(k::settings::BACKEND)).selected_text(backend_label(s.backend)).show_ui(
-        ui,
-        egui_glass::frost::menu_contents(|ui| {
-            for b in [BackendChoice::Auto, BackendChoice::Usvfs, BackendChoice::Link] {
-                ui.selectable_value(&mut s.backend, b, backend_label(b));
-            }
-        }),
-    );
-    ComboBox::from_label(t(k::settings::LINK_MODE)).selected_text(link_label(s.link_mode)).show_ui(
-        ui,
-        egui_glass::frost::menu_contents(|ui| {
-            for m in [LinkMode::Hardlink, LinkMode::Symlink, LinkMode::Copy] {
-                ui.selectable_value(&mut s.link_mode, m, link_label(m));
-            }
-        }),
-    );
+    ui.horizontal(|ui| {
+        launch_label(ui, t(k::settings::BACKEND), t(k::settings::BACKEND_HINT));
+        ComboBox::from_id_salt("launch_backend")
+            .width(220.0)
+            .selected_text(backend_label(s.backend))
+            .show_ui(
+                ui,
+                egui_glass::frost::menu_contents(|ui| {
+                    for b in [BackendChoice::Auto, BackendChoice::Usvfs, BackendChoice::Link] {
+                        ui.selectable_value(&mut s.backend, b, backend_label(b)).on_hover_text(backend_hint(b));
+                    }
+                }),
+            )
+            .response
+            .on_hover_text(backend_hint(s.backend));
+    });
+    ui.horizontal(|ui| {
+        launch_label(ui, t(k::settings::LINK_MODE), t(k::settings::LINK_MODE_HINT));
+        ComboBox::from_id_salt("launch_link_mode")
+            .width(220.0)
+            .selected_text(link_label(s.link_mode))
+            .show_ui(
+                ui,
+                egui_glass::frost::menu_contents(|ui| {
+                    for m in [LinkMode::Hardlink, LinkMode::Symlink, LinkMode::Copy] {
+                        ui.selectable_value(&mut s.link_mode, m, link_label(m)).on_hover_text(link_hint(m));
+                    }
+                }),
+            )
+            .response
+            .on_hover_text(link_hint(s.link_mode));
+    });
     ui.horizontal(|ui| {
         let text = s
             .usvfs_dll
             .as_ref()
             .map_or_else(|| t(k::settings::USVFS_NEXT_TO_PROGRAM).to_owned(), |p| p.display().to_string());
-        ui.label(text);
+        launch_label(ui, t(k::settings::USVFS_DLL), t(k::settings::USVFS_DLL_HINT));
+        ui.add_sized([220.0, 22.0], egui::Label::new(&text).truncate().halign(egui::Align::Min))
+            .on_hover_text(format!("{}\n{}", text, t(k::settings::USVFS_DLL_HINT)));
         if ui.add(egui_glass::Button::new(t(k::common::BROWSE)).small()).clicked()
             && let Some(file) = rfd::FileDialog::new().add_filter("DLL", &["dll"]).pick_file()
         {
@@ -327,5 +345,25 @@ fn link_label(m: LinkMode) -> &'static str {
         LinkMode::Hardlink => t(k::settings::HARD_LINKS),
         LinkMode::Symlink => t(k::settings::SYMBOLIC_LINKS),
         LinkMode::Copy => t(k::settings::COPIES),
+    }
+}
+
+fn launch_label(ui: &mut Ui, label: &str, hint: &str) {
+    ui.add_sized([110.0, 22.0], egui::Label::new(label).halign(egui::Align::Min)).on_hover_text(hint);
+}
+
+fn backend_hint(b: BackendChoice) -> &'static str {
+    match b {
+        BackendChoice::Auto => t(k::settings::BACKEND_AUTO_HINT),
+        BackendChoice::Usvfs => t(k::settings::BACKEND_USVFS_HINT),
+        BackendChoice::Link => t(k::settings::BACKEND_LINK_HINT),
+    }
+}
+
+fn link_hint(m: LinkMode) -> &'static str {
+    match m {
+        LinkMode::Hardlink => t(k::settings::HARD_LINKS_HINT),
+        LinkMode::Symlink => t(k::settings::SYMBOLIC_LINKS_HINT),
+        LinkMode::Copy => t(k::settings::COPIES_HINT),
     }
 }

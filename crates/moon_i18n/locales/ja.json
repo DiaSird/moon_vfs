@@ -128,6 +128,16 @@
     "usvfs_next_to_program": "自動検出（usvfs/usvfs_x64.dll）",
     "window": "ウィンドウ",
     "window_changes_apply_after_a_restart": "透明化の変更は再起動後に反映されます。",
+    "backend_hint": "Mod をゲームから見えるようにする仕組みを選択します。",
+    "backend_auto_hint": "Windows では USVFS DLL が存在すれば使用し、なければリンク配置を使用します。",
+    "backend_usvfs_hint": "プロセスをフックして Mod を仮想化します。Windows では DLL が必要です。",
+    "backend_link_hint": "Mod ファイルをゲームフォルダーに一時配置し、終了後に解除します。",
+    "link_mode_hint": "リンク配置、ゲームルートへの特殊配置、起動時に必要なファイルの一時配置に使用する方式です。",
+    "hard_links_hint": "同じドライブ上で実体を共有します。高速で追加容量が不要ですが、配置先の編集は元の Mod にも反映されます。失敗時はコピーします。",
+    "symbolic_links_hint": "元のファイルを参照するリンクを作成します。権限やゲームの対応状況に注意してください。作成に失敗した場合はコピーします。",
+    "copies_hint": "ファイルの独立したコピーを作成します。追加容量と時間が必要ですが、コピー先の編集は元の Mod に反映されません。",
+    "usvfs_dll": "USVFS DLL",
+    "usvfs_dll_hint": "使用する USVFS DLL を指定します。リセットすると自動検出に戻ります。",
     "workarounds": "回避策"
   },
   "plugins": {
