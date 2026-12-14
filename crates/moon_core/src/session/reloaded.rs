@@ -78,7 +78,7 @@ impl Session {
     /// The `AppConfig.json` of the program for a run: its `EnabledMods` in this profile's
     /// load order. Empty when Reloaded-II is not set up.
     pub(super) fn reloaded_files(&self) -> Vec<(PathBuf, Vec<u8>)> {
-        LoaderConfig::load().map(|loader| self.reloaded_files_for(&loader)).unwrap_or_default()
+        self.instance.reloaded_loader().map(|loader| self.reloaded_files_for(&loader)).unwrap_or_default()
     }
 
     /// [`Self::reloaded_files`] with Reloaded-II's configuration `loader`.
@@ -102,7 +102,7 @@ impl Session {
         if !self.instance.game.reloaded {
             return None;
         }
-        let Some(loader) = LoaderConfig::load() else {
+        let Some(loader) = self.instance.reloaded_loader() else {
             let path = LoaderConfig::path().unwrap_or_default();
             return Some(format!(
                 "{} not found: Reloaded-II's loader is not set up; install Reloaded-II (its loader loads the mods) and start it once",
@@ -128,7 +128,7 @@ impl Session {
         if !self.instance.game.reloaded {
             return Vec::new();
         }
-        let own = LoaderConfig::load().map(|loader| own_mods(&loader.mods_dir)).unwrap_or_default();
+        let own = self.instance.reloaded_loader().map(|loader| own_mods(&loader.mods_dir)).unwrap_or_default();
         self.reloaded_warnings_with(&own)
     }
 
@@ -158,7 +158,7 @@ impl Session {
     pub fn force_load(&self) -> Vec<ForceLoad> {
         let mut rules = self.instance.game.force_load.clone();
         if self.instance.game.reloaded
-            && let Some(loader) = LoaderConfig::load()
+            && let Some(loader) = self.instance.reloaded_loader()
         {
             rules.extend(self.injection(&loader));
         }
@@ -191,7 +191,11 @@ impl Session {
         if !self.instance.game.reloaded {
             return Err(fail(format!("{} is not modded through Reloaded-II", self.instance.game.name)));
         }
-        let loader = LoaderConfig::load().ok_or_else(|| fail("Reloaded-II is not set up".to_owned()))?;
+        let loader = self.instance.reloaded_loader().ok_or_else(|| {
+            fail(
+                "Reloaded-II was not found: set its folder as the mod loader folder in the instance's paths".to_owned(),
+            )
+        })?;
         let program = self.reloaded_program().ok_or_else(|| fail("the game has no program".to_owned()))?;
         let plan = moon_reloaded::import::plan(&loader, &program);
         let mods_dir = self.instance.mods_dir();

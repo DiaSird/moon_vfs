@@ -17,13 +17,14 @@ use moon_core::{Instance, Session};
 use moon_deploy::{Backend, LaunchSpec, link::LinkBackend};
 use moon_overlay::{MountPlan, Overlay};
 
+mod backend;
 mod early;
 mod install;
-mod reloaded;
+mod loader;
 
 pub(crate) use install::{FomodReady, InstallLayout, PlaceAsk};
 
-use crate::settings::{BackendChoice, GuiSettings};
+use crate::settings::GuiSettings;
 
 /// A finished job.
 #[derive(Debug)]
@@ -32,8 +33,8 @@ pub(crate) enum Done {
     /// The open instance's mods were scanned again (Refresh), and why the mod list could not
     /// be brought in line with the mods directory, if it could not.
     Rescanned(Box<Session>, Option<String>),
-    /// The open game's mods were taken from Reloaded-II: how many, or why it stopped.
-    ReloadedImported(Box<Session>, Result<usize, String>),
+    /// The open game's mods were taken from its mod loader: how many, or why it stopped.
+    LoaderImported(Box<Session>, Result<usize, String>),
     /// A mod was installed into the mods directory, or the error.
     Installed(Result<moon_core::install::Installed, String>),
     /// A launched program exited: its title and (exit code, whether the profile's own INIs
@@ -46,6 +47,8 @@ pub(crate) enum Done {
         result: Result<(Option<i32>, bool), String>,
         /// The CPU affinity or priority could not be set: the program ran without them.
         tune_error: Option<String>,
+        /// Not fatal: what the run left out (Flagrum mod files that cannot be built).
+        notes: Vec<String>,
     },
     /// LOOT sorted the load order: the plugin names in their new order, or the error.
     Sorted(Result<Vec<String>, String>),
@@ -138,6 +141,8 @@ pub(crate) struct Launch {
     /// Mods' `%GAME_DIR%/` files, placed in the game folder for the run, and where what the game
     /// writes there is kept (see `moon_deploy::root`).
     pub root: (Vec<moon_overlay::PlannedFile>, PathBuf),
+    /// A Flagrum game's mods to build before mounting (see `loader::build_flagrum`).
+    pub flagrum: Option<moon_core::session::FlagrumRun>,
 }
 
 /// A program started by Run, shared with the job waiting for it: what is running, and the
@@ -349,7 +354,9 @@ impl Jobs {
                 force_load,
                 game_dir,
                 root: (root_files, root_save),
+                flagrum,
             } = launch;
+            let mut notes = Vec::new();
             let mut backend_name = "";
             let mut tune_error = None;
             let mut exit = None;
@@ -366,11 +373,12 @@ impl Jobs {
                 // program is looked at; taken away when this closure returns, also on errors.
                 let mut root = moon_deploy::root::RootDeploy::new(state_dir.join("root"), link_mode);
                 root.mount(&game_dir, root_files, root_save, &plan.target).map_err(|e| e.to_string())?;
-                let mut backend = make_backend(choice, link_mode, dll, &state_dir)?;
+                let mut backend = backend::make(choice, link_mode, dll, &state_dir)?;
                 backend_name = backend.name();
                 // The link backend leaves the documents folder alone: say so, the game would
                 // otherwise read other INIs than MO2 gives it, silently.
                 let skipped = backend.name() == "link" && !plan.extra.is_empty();
+                let overlay = loader::build_flagrum(flagrum.as_ref(), overlay, &mut notes)?;
                 backend.mount(&plan, &overlay).map_err(|e| e.to_string())?;
                 // Hooks come too late for the proxy DLLs the loader reads at start: usvfs loads
                 // them once hooked; a DLL that cannot makes them real files for the run (left
@@ -438,7 +446,7 @@ impl Jobs {
             if let (Some((host, snap)), Some(exit_code)) = (lua, exit) {
                 host.event(moon_lua::Event::AfterRun { run: lua_run(&spec), exit_code }, snap);
             }
-            Done::Exited { title, backend: backend_name, result, tune_error }
+            Done::Exited { title, backend: backend_name, result, tune_error, notes }
         });
     }
 }
@@ -459,35 +467,4 @@ fn apply_run(spec: &mut LaunchSpec, run: moon_lua::Run) {
     spec.args = run.args.into_iter().map(Into::into).collect();
     spec.env = run.env.into_iter().map(|(k, v)| (k.into(), v.into())).collect();
     spec.cwd = (!run.cwd.is_empty()).then(|| PathBuf::from(run.cwd));
-}
-
-#[allow(clippy::needless_pass_by_value)]
-fn make_backend(
-    choice: BackendChoice,
-    link_mode: moon_deploy::link::LinkMode,
-    dll: Option<PathBuf>,
-    state_dir: &std::path::Path,
-) -> Result<Box<dyn Backend>, String> {
-    let link = || Ok(Box::new(LinkBackend::new(state_dir, link_mode)) as Box<dyn Backend>);
-    match choice {
-        BackendChoice::Link => link(),
-        #[cfg(windows)]
-        BackendChoice::Usvfs | BackendChoice::Auto => {
-            use moon_deploy::usvfs::UsvfsBackend;
-            let dll = dll.or_else(UsvfsBackend::default_dll);
-            match dll {
-                Some(dll) if dll.is_file() => UsvfsBackend::load(&dll, "moon_vfs")
-                    .map(|b| Box::new(b) as Box<dyn Backend>)
-                    .map_err(|e| e.to_string()),
-                _ if choice == BackendChoice::Auto => link(),
-                Some(dll) => Err(format!("DLL not found: {}", dll.display())),
-                None => Err("Cannot locate the executable directory for usvfs".into()),
-            }
-        }
-        #[cfg(not(windows))]
-        BackendChoice::Usvfs | BackendChoice::Auto => {
-            let _ = dll;
-            link()
-        }
-    }
 }

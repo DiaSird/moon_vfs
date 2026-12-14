@@ -8,6 +8,9 @@
 // The Reloaded-II games written with reference to Reloaded-II (GPL-3.0,
 // https://github.com/Reloaded-Project/Reloaded-II):
 // - source/Reloaded.Mod.Loader.IO/Config/ApplicationConfig.cs (programs named by their file)
+//
+// The Flagrum game written with reference to Flagrum (GPL-3.0, https://github.com/Kizari/Flagrum):
+// - src/Flagrum.Application/Services/ProfileService.cs (the game's `datas` folder)
 
 //! Built-in game definitions.
 //!
@@ -58,10 +61,12 @@ pub(super) fn games() -> Vec<GameDef> {
             nexus_id: nexus(id).1,
             parless: false,
             reloaded: false,
+            flagrum: false,
             force_load: Vec::new(),
         })
         .chain(PARLESS_GAMES.iter().map(|&(id, name, app, exe)| parless_game(id, name, app, exe)))
         .chain(RELOADED_GAMES.iter().map(|&(id, name, app, exe)| reloaded_game(id, name, app, exe)))
+        .chain(std::iter::once(flagrum_game()))
         .collect()
 }
 
@@ -102,11 +107,26 @@ fn parless_game(id: &str, name: &str, app: u32, exe: &str) -> GameDef {
 /// the one Reloaded-II is set up for (its file name is the program's id there).
 #[rustfmt::skip]
 const RELOADED_GAMES: &[(&str, &str, u32, &str)] = &[
-    ("finalfantasyxv",  "Final Fantasy XV Windows Edition", 637_650,   "ffxv_s.exe"),
     ("finalfantasyxvi", "Final Fantasy XVI",                2_515_020, "ffxvi.exe"),
     ("persona3reload",  "Persona 3 Reload",                 2_161_700, "P3R.exe"),
     ("persona5royal",   "Persona 5 Royal",                  1_687_950, "P5R.exe"),
 ];
+
+/// Final Fantasy XV Windows Edition, modded through Flagrum: its mods are built into the
+/// archives Flagrum writes below `datas`.
+fn flagrum_game() -> GameDef {
+    let name = "Final Fantasy XV Windows Edition";
+    GameDef {
+        id: "finalfantasyxv".into(),
+        name: name.into(),
+        steam_ids: vec![637_650],
+        data_dir: "datas".into(),
+        mo2_names: vec![name.into()],
+        executables: vec![ExecutableDef { title: name.into(), binary: "ffxv_s.exe".into() }],
+        flagrum: true,
+        ..GameDef::default()
+    }
+}
 
 fn reloaded_game(id: &str, name: &str, app: u32, exe: &str) -> GameDef {
     GameDef {

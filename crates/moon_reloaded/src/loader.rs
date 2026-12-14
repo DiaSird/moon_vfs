@@ -28,6 +28,8 @@ pub const CONFIG_FILE: &str = "ReloadedII.json";
 /// A file next to the launcher that keeps every folder next to it (portable mode).
 pub const PORTABLE_FILE: &str = "portable.txt";
 /// The default `Apps` folder, relative to the launcher.
+/// The launcher's file name.
+pub const LAUNCHER_FILE: &str = "Reloaded-II.exe";
 const DEFAULT_APPS: &str = "Apps";
 /// The default `Mods` folder, relative to the launcher.
 const DEFAULT_MODS: &str = "Mods";
@@ -126,10 +128,44 @@ impl LoaderConfig {
         Some(Self { launcher, apps_dir, mods_dir, bootstrapper })
     }
 
+    /// Reloaded-II installed in `dir` (the folder of `Reloaded-II.exe` and its `Loader`
+    /// folder), wherever that is. The user's configuration is used when its launcher is the
+    /// one in `dir` (its mods and programs folders are kept); otherwise, or with a
+    /// `ReloadedII.json` in `dir` itself, the folders next to the launcher as in portable
+    /// mode. `None` when `dir` holds no Reloaded-II.
+    pub fn from_dir(dir: &Path) -> Option<Self> {
+        let launcher = dir.join(LAUNCHER_FILE);
+        if !launcher.is_file() && !dir.join("Loader").is_dir() {
+            return None;
+        }
+        if let Some(own) = Self::read(&dir.join(CONFIG_FILE)) {
+            return Some(own);
+        }
+        if let Some(user) = Self::load()
+            && user.launcher_dir().is_some_and(|d| same_dir(d, dir))
+        {
+            return Some((*user).clone());
+        }
+        let loader = |arch: &str| dir.join("Loader").join(arch).join("Bootstrapper").join(crate::bootstrap::DLL_FILE);
+        Some(Self {
+            launcher,
+            apps_dir: dir.join(DEFAULT_APPS),
+            mods_dir: dir.join(DEFAULT_MODS),
+            bootstrapper: [loader("x86"), loader("x64")],
+        })
+    }
+
     /// The launcher's folder, where Reloaded-II keeps the loader (`Loader/x64/...`).
     pub fn launcher_dir(&self) -> Option<&Path> {
         self.launcher.parent().filter(|p| !p.as_os_str().is_empty())
     }
+}
+
+/// Whether `a` and `b` are the same folder (compared as Windows does: case and separators
+/// ignored).
+fn same_dir(a: &Path, b: &Path) -> bool {
+    let norm = |p: &Path| p.to_string_lossy().replace('/', "\\").trim_end_matches('\\').to_lowercase();
+    norm(a) == norm(b)
 }
 
 /// `path` written with `\` the way a Reloaded-II config stores it (JSON escapes it again).
@@ -150,6 +186,24 @@ mod tests {
             "ShowConsole": true,
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn an_install_folder_gives_its_own_loader_and_folders() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("Reloaded II");
+        assert_eq!(LoaderConfig::from_dir(&dir), None, "no Reloaded-II there");
+        std::fs::create_dir_all(dir.join("Loader")).unwrap();
+        let loader = LoaderConfig::from_dir(&dir).unwrap();
+        assert_eq!((loader.mods_dir, loader.apps_dir), (dir.join("Mods"), dir.join("Apps")));
+        assert_eq!(loader.bootstrapper[1], dir.join("Loader/x64/Bootstrapper").join(crate::bootstrap::DLL_FILE));
+
+        // A configuration of its own in the folder wins.
+        let mods = tmp.path().join("Elsewhere");
+        std::fs::create_dir_all(&mods).unwrap();
+        std::fs::write(dir.join(CONFIG_FILE), json(Path::new(""), &mods, &mods)).unwrap();
+        assert_eq!(LoaderConfig::from_dir(&dir).unwrap().mods_dir, mods);
+        assert!(same_dir(Path::new("D:/A/b/"), Path::new(r"d:\a\B")));
     }
 
     #[test]

@@ -5,7 +5,7 @@
 // - source/Reloaded.Mod.Loader/Loader.cs (how the loader picks the program's mods)
 
 //! [Reloaded-II](https://github.com/Reloaded-Project/Reloaded-II) support: the mod loader of
-//! Persona 3 Reload, Persona 5 Royal, Final Fantasy XV / XVI and many more.
+//! Persona 3 Reload, Persona 5 Royal, Final Fantasy XVI and many more.
 //!
 //! Reloaded-II's own loader (`Reloaded.Mod.Loader.dll`, a .NET runtime injected into the game
 //! by its bootstrapper) still loads the mods; this crate is what a mod manager needs around it

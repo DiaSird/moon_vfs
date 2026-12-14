@@ -2636,6 +2636,7 @@ version = "0.0.0"
 dependencies = [
  "dirs 7.0.0",
  "moon_archive",
+ "moon_flagrum",
  "moon_fomod",
  "moon_game_db",
  "moon_overlay",
@@ -2651,6 +2652,7 @@ dependencies = [
  "toml",
  "trash",
  "zip",
+ "zstd",
 ]
 
 [[package]]
@@ -2665,6 +2667,17 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "moon_flagrum"
+version = "0.0.0"
+dependencies = [
+ "dirs 7.0.0",
+ "rustc-hash 2.1.4",
+ "sha2",
+ "tempfile",
+ "zstd",
 ]
 
 [[package]]

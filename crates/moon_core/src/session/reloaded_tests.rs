@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Runs of the Reloaded-II games: Persona 5 Royal, Final Fantasy XVI, Persona 3 Reload and
-//! Final Fantasy XV, each with the folders Reloaded-II and the game would have.
+//! Runs of the Reloaded-II games: Persona 5 Royal, Final Fantasy XVI and Persona 3 Reload,
+//! each with the folders Reloaded-II and the game would have (Final Fantasy XV is modded
+//! through Flagrum: see `flagrum_tests`).
 
 use std::path::{Path, PathBuf};
 
@@ -195,11 +196,11 @@ fn persona_3_reload_with_the_asi_loader_and_a_folder_of_mods() {
 }
 
 #[test]
-fn final_fantasy_xv_without_the_bootstrapper_cannot_run() {
-    let setup = setup("finalfantasyxv", &[("Mod", true, &[("ModConfig.json", "ffxv.mod", &[])])]);
+fn final_fantasy_xvi_without_the_bootstrapper_cannot_run() {
+    let setup = setup("finalfantasyxvi", &[("Mod", true, &[("ModConfig.json", "ffxvi.mod", &[])])]);
     let (path, config) = app_config(&setup);
-    assert_eq!(path, setup.loader.apps_dir.join("ffxv_s.exe").join("AppConfig.json"));
-    assert_eq!(config["EnabledMods"], json!(["ffxv.mod"]));
+    assert_eq!(path, setup.loader.apps_dir.join("ffxvi.exe").join("AppConfig.json"));
+    assert_eq!(config["EnabledMods"], json!(["ffxvi.mod"]));
 
     std::fs::remove_file(&setup.loader.bootstrapper[1]).unwrap();
     assert_eq!(setup.session.injection(&setup.loader), None);

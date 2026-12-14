@@ -152,7 +152,15 @@ impl App {
             );
             ui.add_space(4.0);
         }
-        let form = self.paths_form.get_or_insert_with(|| PathsForm::new(&session.instance.config));
+        let form = self.paths_form.get_or_insert_with(|| {
+            let (config, game) = (&session.instance.config, &session.instance.game);
+            let form = PathsForm::new(config);
+            match (game.reloaded, game.flagrum) {
+                (true, _) => form.with_loader("Reloaded-II", config),
+                (_, true) => form.with_loader("Flagrum", config),
+                _ => form,
+            }
+        });
         form.ui(ui, session.instance.dir());
         ui.add_space(8.0);
         let changed = {

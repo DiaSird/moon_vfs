@@ -36,7 +36,8 @@ pub(crate) enum Action {
     /// Read game definitions from MO2's game plugins.
     ImportMo2Games,
     /// Take the open game's mods out of Reloaded-II's mods folder.
-    ImportReloaded,
+    /// Take the open game's mods from its mod loader (Reloaded-II, Flagrum).
+    ImportFromLoader,
     ExportMo2,
     SaveSettings,
     /// Run a Lua plugin's tool, by plugin id.
@@ -214,11 +215,11 @@ impl App {
             Action::Instances(op) => self.instance_op(op),
             Action::ImportMo2 => self.import_mo2(),
             Action::ImportMo2Games => self.import_mo2_games(),
-            Action::ImportReloaded => {
+            Action::ImportFromLoader => {
                 // On a job, as a rescan is: thousands of files are linked.
                 if let Some(session) = self.session.take() {
                     self.scanning(session.instance.name());
-                    self.jobs.import_reloaded(session);
+                    self.jobs.import_from_loader(session);
                 }
             }
             Action::ExportMo2 => self.export_mo2(),
@@ -280,6 +281,11 @@ impl App {
         if let Done::Exited { title, tune_error: Some(e), .. } = &done {
             self.error(format!("{title}: CPU affinity / priority not set: {e}"));
         }
+        if let Done::Exited { title, notes, .. } = &done
+            && !notes.is_empty()
+        {
+            self.error(format!("{title}: not built: {}", notes.join("; ")));
+        }
         if matches!(done, Done::Exited { .. }) {
             self.running = None;
         }
@@ -327,13 +333,18 @@ impl App {
                     }
                 }
             }
-            Done::ReloadedImported(session, result) => {
+            Done::LoaderImported(session, result) => {
                 let (n, error) = match result {
                     Ok(n) => (n, None),
                     Err(e) => (0, Some(e)),
                 };
+                let key = if session.instance.game.flagrum {
+                    k::status::IMPORTED_FLAGRUM
+                } else {
+                    k::status::IMPORTED_RELOADED
+                };
                 self.on_done(Done::Rescanned(session, error));
-                self.info(tf(k::status::IMPORTED_RELOADED, &[("n", &n.to_string())]));
+                self.info(tf(key, &[("n", &n.to_string())]));
             }
             Done::Rescanned(session, error) => {
                 self.opening = None;
@@ -515,7 +526,9 @@ impl App {
         // usvfs fails on a missing target with a bare "path not found" naming the first mod:
         // name the folder that is actually missing.
         let target = session.instance.target_dir();
-        if let Some(problem) = session.parless_problem().or_else(|| session.reloaded_problem()) {
+        if let Some(problem) =
+            session.parless_problem().or_else(|| session.reloaded_problem()).or_else(|| session.flagrum_problem())
+        {
             self.error(problem);
             return;
         }
@@ -601,6 +614,7 @@ impl App {
             force_load: session.force_load(),
             game_dir: session.instance.config.game_dir.clone(),
             root,
+            flagrum: session.flagrum_run(),
         };
         self.info(format!("Starting {}…", launch.title));
         let launched = std::sync::Arc::new(crate::jobs::Launched::default());

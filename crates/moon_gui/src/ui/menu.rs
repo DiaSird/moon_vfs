@@ -52,10 +52,13 @@ impl App {
         if let Some(session) = &self.session {
             let nexus = session.instance.game.nexus_domain.clone();
             let downloads = session.instance.downloads_dir();
-            let reloaded = session.instance.game.reloaded;
+            let (reloaded, flagrum) = (session.instance.game.reloaded, session.instance.game.flagrum);
             self.item(ui, t(k::menu::file::CHANGE_INSTANCE), Action::InstanceManager);
             if reloaded {
-                self.item(ui, t(k::menu::file::IMPORT_RELOADED), Action::ImportReloaded);
+                self.item(ui, t(k::menu::file::IMPORT_RELOADED), Action::ImportFromLoader);
+            }
+            if flagrum {
+                self.item(ui, t(k::menu::file::IMPORT_FLAGRUM), Action::ImportFromLoader);
             }
             if ui.add(MenuItem::new(t(k::menu::file::INSTALL_MOD))).clicked() {
                 ui.close();
