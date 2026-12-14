@@ -1,7 +1,7 @@
 [package]
 name                   = "moon_store"
 description            = "Typed key-value store over one SQLite file: serde values as MessagePack, WAL, shareable handle"
-version.workspace      = true
+version                = "0.0.0"
 authors.workspace      = true
 edition.workspace      = true
 rust-version.workspace = true

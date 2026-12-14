@@ -1,7 +1,7 @@
 [package]
 name                   = "bethesda_save"
 description            = "Read the header of Bethesda save files (character, level, location, screenshot, plugins)"
-version.workspace      = true
+version                = "0.0.0"
 authors.workspace      = true
 edition.workspace      = true
 rust-version.workspace = true

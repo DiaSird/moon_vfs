@@ -3,7 +3,7 @@
 //! DLL into them itself).
 
 use std::{
-    io::Read as _,
+    io::{Read as _, Write as _},
     path::{Path, PathBuf},
 };
 
@@ -21,6 +21,28 @@ pub(crate) const FILES: [&str; 4] = ["usvfs_x64.dll", "usvfs_proxy_x64.exe", "us
 
 fn url() -> String {
     format!("https://github.com/SARDONYX-sard/vfs/releases/download/{VERSION}/vfs-{VERSION}.zip")
+}
+
+/// Keep local builds intact and avoid fetching a release for a complete installation.
+pub(crate) fn install_missing(dir: &Path, load: impl FnOnce() -> Result<Vec<(String, Vec<u8>)>>) -> Result<()> {
+    if FILES.iter().all(|name| dir.join(name).is_file()) {
+        return Ok(());
+    }
+
+    for (name, bytes) in load()? {
+        let path = dir.join(name);
+        if path.is_file() {
+            continue;
+        }
+        let parent = path.parent().ok_or("missing destination directory")?;
+        let error = |e| format!("{}: {e}", path.display());
+        std::fs::create_dir_all(parent).map_err(error)?;
+        let mut staged = tempfile::NamedTempFile::new_in(parent).map_err(error)?;
+        staged.write_all(&bytes).map_err(error)?;
+        staged.persist_noclobber(&path).map_err(|e| error(e.error))?;
+        println!("installed {}", path.display());
+    }
+    Ok(())
 }
 
 /// The files to ship as `(name in the package, contents)`: from `dir` when given (a local
@@ -85,6 +107,25 @@ mod tests {
     #[test]
     fn sha256_is_lowercase_hex() {
         assert_eq!(sha256(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    }
+
+    #[test]
+    fn install_preserves_local_files_and_skips_loading_when_complete() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::write(root.join(FILES[0]), b"local").unwrap();
+        install_missing(root, || {
+            Ok(FILES
+                .into_iter()
+                .chain(["licenses/LICENSE-vfs"])
+                .map(|name| (name.into(), b"release".to_vec()))
+                .collect())
+        })
+        .unwrap();
+
+        assert_eq!(std::fs::read(root.join(FILES[0])).unwrap(), b"local");
+        assert_eq!(std::fs::read(root.join("licenses/LICENSE-vfs")).unwrap(), b"release");
+        install_missing(root, || Err("unexpected download".into())).unwrap();
     }
 
     #[test]

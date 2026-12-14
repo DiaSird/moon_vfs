@@ -452,7 +452,7 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "bethesda_save"
-version = "0.2.1"
+version = "0.0.0"
 dependencies = [
  "lz4_flex",
 ]
@@ -1253,7 +1253,7 @@ dependencies = [
 
 [[package]]
 name = "egui_glass"
-version = "0.2.1"
+version = "0.0.0"
 dependencies = [
  "eframe",
  "egui",
@@ -1467,7 +1467,7 @@ dependencies = [
 
 [[package]]
 name = "exe_icon"
-version = "0.2.1"
+version = "0.0.0"
 dependencies = [
  "windows-sys 0.101.0",
 ]
@@ -2611,7 +2611,7 @@ dependencies = [
 
 [[package]]
 name = "moon_archive"
-version = "0.2.1"
+version = "0.0.0"
 dependencies = [
  "rayon",
  "sevenz-rust2",
@@ -2623,7 +2623,7 @@ dependencies = [
 
 [[package]]
 name = "moon_core"
-version = "0.2.1"
+version = "0.0.0"
 dependencies = [
  "dirs 7.0.0",
  "moon_archive",
@@ -2645,7 +2645,7 @@ dependencies = [
 
 [[package]]
 name = "moon_deploy"
-version = "0.2.1"
+version = "0.0.0"
 dependencies = [
  "libloading 0.9.1",
  "moon_overlay",
@@ -2659,7 +2659,7 @@ dependencies = [
 
 [[package]]
 name = "moon_fomod"
-version = "0.2.1"
+version = "0.0.0"
 dependencies = [
  "roxmltree",
  "tempfile",
@@ -2668,7 +2668,7 @@ dependencies = [
 
 [[package]]
 name = "moon_game_db"
-version = "0.2.1"
+version = "0.0.0"
 dependencies = [
  "serde",
  "toml",
@@ -2676,7 +2676,7 @@ dependencies = [
 
 [[package]]
 name = "moon_grid"
-version = "0.2.1"
+version = "0.0.0"
 dependencies = [
  "moon_core",
  "rustc-hash 2.1.4",
@@ -2722,7 +2722,7 @@ dependencies = [
 
 [[package]]
 name = "moon_i18n"
-version = "0.2.1"
+version = "0.0.0"
 dependencies = [
  "rustc-hash 2.1.4",
  "serde_json",
@@ -2732,7 +2732,7 @@ dependencies = [
 
 [[package]]
 name = "moon_loot"
-version = "0.2.1"
+version = "0.0.0"
 dependencies = [
  "dirs 7.0.0",
  "libloot",
@@ -2752,7 +2752,7 @@ dependencies = [
 
 [[package]]
 name = "moon_nexus"
-version = "0.2.1"
+version = "0.0.0"
 dependencies = [
  "keyring",
  "keyring-core",
@@ -2767,7 +2767,7 @@ dependencies = [
 
 [[package]]
 name = "moon_overlay"
-version = "0.2.1"
+version = "0.0.0"
 dependencies = [
  "rayon",
  "rustc-hash 2.1.4",
@@ -2777,7 +2777,7 @@ dependencies = [
 
 [[package]]
 name = "moon_steam"
-version = "0.2.1"
+version = "0.0.0"
 dependencies = [
  "tempfile",
  "windows-sys 0.101.0",
@@ -2785,7 +2785,7 @@ dependencies = [
 
 [[package]]
 name = "moon_store"
-version = "0.2.1"
+version = "0.0.0"
 dependencies = [
  "parking_lot 0.13.0",
  "rmp-serde",
@@ -2915,6 +2915,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "df9761775871bdef83bee530e60050f7e54b1105350d6884eb0fb4f46c2f9405"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "ntapi"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c3b335231dfd352ffb0f8017f3b6027a4917f7df785ea2143d8af2adc66980ae"
+dependencies = [
+ "winapi",
 ]
 
 [[package]]
@@ -3187,6 +3196,16 @@ dependencies = [
  "bitflags 2.13.2",
  "block2 0.6.2",
  "objc2 0.6.5",
+ "objc2-core-foundation",
+]
+
+[[package]]
+name = "objc2-io-kit"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "33fafba39597d6dc1fb709123dfa8289d39406734be322956a69f0931c73bb15"
+dependencies = [
+ "libc",
  "objc2-core-foundation",
 ]
 
@@ -4637,6 +4656,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysinfo"
+version = "0.40.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0ebe31c61260d7bc4bfc204a2d096c428a4c9ef59ca48bfa693d17fec4f129ad"
+dependencies = [
+ "libc",
+ "memchr",
+ "ntapi",
+ "objc2-core-foundation",
+ "objc2-io-kit",
+ "windows",
+]
+
+[[package]]
 name = "tempfile"
 version = "3.27.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5965,10 +5998,11 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.2.1"
+version = "0.0.0"
 dependencies = [
  "moon_lua",
  "sha2",
+ "sysinfo",
  "tempfile",
  "ureq",
  "zip",

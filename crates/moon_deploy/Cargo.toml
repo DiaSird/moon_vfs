@@ -1,7 +1,7 @@
 [package]
 name                   = "moon_deploy"
 description            = "VFS backends: usvfs-ABI hooking on Windows, link/copy deployment everywhere"
-version.workspace      = true
+version                = "0.0.0"
 authors.workspace      = true
 edition.workspace      = true
 rust-version.workspace = true

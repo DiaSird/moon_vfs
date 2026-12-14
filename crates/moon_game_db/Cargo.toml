@@ -1,7 +1,7 @@
 [package]
 name                   = "moon_game_db"
 description            = "Game definitions from MO2's basic games plugins, compiled into static tables"
-version.workspace      = true
+version                = "0.0.0"
 authors.workspace      = true
 edition.workspace      = true
 rust-version.workspace = true

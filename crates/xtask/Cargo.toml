@@ -1,7 +1,7 @@
 [package]
 name                   = "xtask"
 description            = "Project tasks: packaging (`cargo xtask dist`) and releases (`cargo xtask release 0.1.0`)"
-version.workspace      = true
+version                = "0.0.0"
 authors.workspace      = true
 edition.workspace      = true
 rust-version.workspace = true
@@ -12,11 +12,10 @@ publish                = false
 [dependencies]
 moon_lua.workspace = true
 sha2.workspace     = true
+sysinfo.workspace  = true
+tempfile.workspace = true
 ureq.workspace     = true
 zip.workspace      = true
-
-[dev-dependencies]
-tempfile.workspace = true
 
 [lints]
 workspace = true

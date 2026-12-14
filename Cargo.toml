@@ -63,6 +63,7 @@ md-5            = "0.11.0"
 sha2            = "0.11.3"
 smallvec        = "2.0.0-rc.1"
 sys-locale      = "0.3.2"
+sysinfo         = { version = "0.40.5", default-features = false, features = ["system"] }
 tempfile        = "3.27.0"
 trash           = "5.4.0"
 unrar           = "0.5.8"

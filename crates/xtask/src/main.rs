@@ -10,6 +10,7 @@
 //! - `test-plugin [dir]`: run one Lua plugin's tests, or all example plugins' tests.
 
 mod dist;
+mod install_bin;
 mod release;
 mod usvfs;
 
@@ -24,6 +25,10 @@ const HELP: &str = "\
 Usage: cargo xtask <task>
 
 Tasks:
+  install-bin [-f | --force] <destination>
+                             Build release-no-lto and install the executable.
+                             On Windows, add missing usvfs files beside it.
+                             --force stops processes running that exact file first.
   dist [--release] [--usvfs-dir <dir>]
                              Build and pack target/dist/moon_vfs-<version>[-dev]-<os>-<arch>.zip.
                              --release: the release build (LTO), for tags; without it a
@@ -38,6 +43,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["dist", rest @ ..] => dist::Options::parse(rest).and_then(|o| dist::run(&o)),
+        ["install-bin", rest @ ..] => install_bin::run(rest),
         ["release", version] => release::run(version),
         ["test-plugin"] => report_plugin_tests(&moon_lua::testing::run_all(&root().join("examples/plugins"))),
         ["test-plugin", dir] => report_plugin_tests(&moon_lua::testing::run(Path::new(dir))),

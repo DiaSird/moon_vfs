@@ -1,7 +1,7 @@
 [package]
 name                   = "exe_icon"
 description            = "Read the icon of a program file as RGBA pixels (Windows shell icons; None elsewhere)"
-version.workspace      = true
+version                = "0.0.0"
 authors.workspace      = true
 edition.workspace      = true
 rust-version.workspace = true

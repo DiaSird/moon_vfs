@@ -20,18 +20,11 @@ A fast, portable mod manager with a virtual file system, in the spirit of
 
 ## Features
 
-- **Virtual file system**: mods stay in their own folders; the game sees them merged.
-  - Windows: hooks through a usvfs-compatible DLL (no files touched in the game folder).
-  - Everywhere: deployment by hard links, symbolic links or copies, undone exactly.
-- **MO2-like mod list**: drag rows relative to each other (MO2), or use absolute priorities;
-  separators, conflict view, filtering and sorting.
-- **Any game without code**: pick an installed Steam app (or any folder), choose the directory to
-  virtualize and the programs to start, done. No Python plugin to write.
-- **Steam detection**: creates instances for installed supported games automatically.
-- **MO2 import/export**: open an MO2 instance's mods in place, or point MO2 at ours.
-- **Portable**: the manager's own data lives in `.moon_vfs` next to the executable; mods,
-  downloads and overwrite can live on any drive.
-- **Glass look**: a macOS-like translucent theme with animations; themes are plain TOML files.
+- Keep mods in separate folders and merge them for the game.
+- Drag mods to set priority, filter the list and inspect file conflicts.
+- Detect Steam games or set up a game from any folder.
+- Import and export Mod Organizer 2 instances.
+- Customize menus and themes, and extend the app with Lua plugins.
 
 ## Data layout
 
@@ -43,45 +36,10 @@ A fast, portable mod manager with a virtual file system, in the spirit of
   instances/<name>/ default place of an instance's mods, overwrite and downloads
 ```
 
-## Crates
+## Documentation
 
-| Crate         | Purpose                                                            |
-| ------------- | ------------------------------------------------------------------ |
-| `moon_overlay`| Scan mod folders, resolve which mod wins each file, conflicts      |
-| `moon_core`   | Games, instances, profiles, mod list edits, MO2 interop            |
-| `moon_deploy` | VFS backends (usvfs ABI, links)                                    |
-| `moon_steam`  | Steam libraries and installed apps                                 |
-| `moon_store`  | Typed key-value store over one SQLite file                         |
-| `moon_grid`   | Grid view logic (modes, filter, sort, drop targets, selection)     |
-| `egui_glass`  | Reusable glass look and widgets for egui                           |
-| `moon_gui`    | The application                                                    |
-| `xtask`       | Packaging and releases (`cargo xtask …`)                           |
-
-## Build
-
-```sh
-cargo run --release
-```
-
-Packaging and releases:
-
-```sh
-# target/dist/moon_vfs-<version>-dev-<os>-<arch>.zip: the executable, and on Windows the usvfs
-# DLLs and proxies of the pinned vfs release (or of a local build with --usvfs-dir <dir>).
-# A development build (profile release-no-lto): what untagged commits get.
-cargo xtask dist
-# The release build (LTO), as tags get it: target/dist/moon_vfs-<version>-<os>-<arch>.zip.
-cargo xtask dist --release
-
-# Set the workspace version, test, commit, tag v0.1.0 and pack; pushing stays manual.
-cargo xtask release 0.1.0
-# Pushing the tag builds Windows, Linux and macOS packages and publishes the release.
-git push origin main v0.1.0
-```
-
-CI checks formatting, clippy, the tests (nextest) and the packages on every platform.
-Actions are pinned in `.github/workflows/actions.lock`: after changing a `uses:`, run
-`gh actions-lock` and commit the lockfile.
+- [Lua plugins](docs/plugin.md)
+- [Development](docs/dev.md)
 
 ## License
 
