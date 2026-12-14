@@ -2685,7 +2685,7 @@ dependencies = [
 
 [[package]]
 name = "moon_glob"
-version = "0.2.2"
+version = "0.3.0"
 
 [[package]]
 name = "moon_grid"
@@ -2698,7 +2698,7 @@ dependencies = [
 
 [[package]]
 name = "moon_gui"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "bethesda_save",
  "crossbeam-channel",
@@ -2756,7 +2756,7 @@ dependencies = [
 
 [[package]]
 name = "moon_lua"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "crossbeam-channel",
  "mlua",
