@@ -27,17 +27,14 @@ impl App {
             // Profile names are read when the instance opens, not every frame.
             let current = session.profile.name.as_str();
             // Room for the buttons after the combo and the active counter on the right.
-            let width = (ui.available_width() - 290.0).clamp(140.0, 520.0);
-            egui::ComboBox::from_id_salt("profile").selected_text(current).width(width).show_ui(
-                ui,
-                egui_glass::frost::menu_contents(|ui| {
-                    for profile in &self.profiles {
-                        if ui.selectable_label(profile == current, profile).clicked() && profile != current {
-                            self.actions.push(Action::SwitchProfile(profile.clone()));
-                        }
+            let width = (ui.available_width() - 370.0).clamp(80.0, 520.0);
+            egui::ComboBox::from_id_salt("profile").selected_text(current).width(width).show_ui(ui, |ui| {
+                for profile in &self.profiles {
+                    if ui.selectable_label(profile == current, profile).clicked() && profile != current {
+                        self.actions.push(Action::SwitchProfile(profile.clone()));
                     }
-                }),
-            );
+                }
+            });
             if ui.add(icons::small(Icon::Profiles)).on_hover_text(t(k::mods::MANAGE_PROFILES)).clicked() {
                 self.actions.push(Action::Open(crate::ui::dialogs::Dialog::Profiles { selected: None, options: None }));
             }
@@ -53,6 +50,16 @@ impl App {
             if ui.add(icons::small(Icon::Save)).on_hover_text(t(k::mods::BACK_UP_THE_MOD_LIST)).clicked() {
                 self.actions.push(Action::Manage(Manage::Backup(BackupKind::Mods)));
             }
+            if ui.add(icons::small(Icon::Export)).on_hover_text(t(k::mods::EXPORT_TO_CSV)).clicked() {
+                super::mod_menu::export_csv(session, &mut self.actions);
+            }
+            if ui
+                .add_enabled(!session.instance.game.nexus_domain.is_empty(), icons::small(Icon::Refresh))
+                .on_hover_text(t(k::mods::CHECK_UPDATES))
+                .clicked()
+            {
+                self.actions.push(Action::CheckUpdates(None));
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let active = session.mods().active_layers().count();
                 ui.label(RichText::new(active.to_string()).size(20.0).monospace().color(p.text));
@@ -62,11 +69,7 @@ impl App {
         ui.add_space(4.0);
 
         let grid_h = (ui.available_height() - FILTER_H - super::overwrite_row::ROW_H).max(60.0);
-        ui.allocate_ui(vec2(ui.available_width(), grid_h), |ui| {
-            let rect = ui.available_rect_before_wrap().intersect(ui.clip_rect());
-            egui_glass::frost::paint_surface(ui.painter(), rect, egui::CornerRadius::same(8));
-            self.grid(ui);
-        });
+        ui.allocate_ui(vec2(ui.available_width(), grid_h), |ui| self.grid(ui));
         if let Some(session) = &self.session {
             let tint = self.rows.overwrite_tint(&p);
             super::overwrite_row::overwrite_row(ui, session, self.overwrite_selected, tint, &mut self.actions);
@@ -115,15 +118,13 @@ fn list_options(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
     let others: Vec<String> = others.into_iter().filter(|n| *n != session.profile.name).collect();
     ui.add_enabled_ui(!others.is_empty(), |ui| {
         ui.menu_button(t(k::mods::ORDER_LIKE_PROFILE), |ui| {
-            egui_glass::frost::menu(ui, |ui| {
-                for name in others {
-                    let response = ui.add(egui_glass::MenuItem::new(&name));
-                    if response.on_hover_text(t(k::mods::ORDER_LIKE_PROFILE_HINT)).clicked() {
-                        actions.push(Action::Manage(Manage::OrderLike(name)));
-                        ui.close();
-                    }
+            for name in others {
+                let response = ui.add(egui_glass::MenuItem::new(&name));
+                if response.on_hover_text(t(k::mods::ORDER_LIKE_PROFILE_HINT)).clicked() {
+                    actions.push(Action::Manage(Manage::OrderLike(name)));
+                    ui.close();
                 }
-            });
+            }
         });
     });
 }

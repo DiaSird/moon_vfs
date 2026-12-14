@@ -56,10 +56,52 @@ impl Menu {
                 .collect();
         }
 
-        self.defaults().iter().map(|command| ModMenuItem::command(command.key())).collect()
+        self.default_items(config.compact_mod_menu)
+    }
+
+    pub(crate) fn default_items(self, compact: bool) -> Vec<ModMenuItem> {
+        if self == Self::Mod && compact {
+            use Command::*;
+            let command = |c: Command| ModMenuItem::command(c.key());
+            return vec![
+                command(AllModsCompact),
+                command(Actions),
+                command(Divider),
+                command(Enable),
+                command(Disable),
+                command(SortSelected),
+                command(SendTo),
+                command(Divider),
+                command(CheckSelected),
+                command(Nexus),
+                ModMenuItem::Submenu {
+                    title: "@more".into(),
+                    items: [RestoreHidden, Website, QueryInfo].into_iter().map(command).collect(),
+                },
+                command(Divider),
+                ModMenuItem::QuickActions {
+                    quick_actions: [OpenFolder, Rename, Reinstall, Backup, Information, Remove]
+                        .into_iter()
+                        .map(command)
+                        .collect(),
+                },
+            ];
+        }
+        self.defaults()
+            .iter()
+            .filter(|&&command| {
+                !(compact
+                    && matches!(self, Self::AllMods | Self::RowAllMods)
+                    && matches!(command, Command::CheckUpdates | Command::Export))
+            })
+            .map(|command| ModMenuItem::command(command.key()))
+            .collect()
     }
 
     pub(crate) fn command(self, key: &str) -> Option<Command> {
+        if self == Self::Mod && key == Command::AllModsCompact.key() {
+            return Some(Command::AllModsCompact);
+        }
         if key == Command::Divider.key() {
             return Some(Command::Divider);
         }
@@ -77,6 +119,9 @@ impl Menu {
     pub(crate) fn catalog(self, actions: &[(String, String)]) -> Vec<String> {
         let mut keys = vec![Command::Divider.key().to_owned()];
         keys.extend(self.defaults().iter().filter(|&&c| c != Command::Divider).map(|c| c.key().to_owned()));
+        if self == Self::Mod {
+            keys.push(Command::AllModsCompact.key().to_owned());
+        }
         if self == Self::Actions {
             keys.extend(actions.iter().map(|(id, _)| lua_key(id)));
         }
@@ -169,6 +214,32 @@ impl Menu {
     }
 }
 
+impl Command {
+    pub(super) fn quick_label(self) -> &'static str {
+        t(match self {
+            Self::OpenFolder => k::mod_menu::QUICK_OPEN,
+            Self::Rename => k::mod_menu::QUICK_RENAME,
+            Self::Reinstall => k::mod_menu::QUICK_REINSTALL,
+            Self::Backup => k::mod_menu::QUICK_BACKUP,
+            Self::Information => k::mod_menu::QUICK_INFO,
+            Self::Remove => k::mod_menu::QUICK_REMOVE,
+            _ => return self.title(),
+        })
+    }
+
+    pub(super) fn quick_icon(self) -> Option<egui::ImageSource<'static>> {
+        Some(match self {
+            Self::OpenFolder => egui::include_image!("../../../../../assets/icons/quick_folder.svg"),
+            Self::Rename => egui::include_image!("../../../../../assets/icons/quick_rename.svg"),
+            Self::Reinstall => egui::include_image!("../../../../../assets/icons/quick_reinstall.svg"),
+            Self::Backup => egui::include_image!("../../../../../assets/icons/quick_backup.svg"),
+            Self::Information => egui::include_image!("../../../../../assets/icons/quick_info.svg"),
+            Self::Remove => egui::include_image!("../../../../../assets/icons/quick_remove.svg"),
+            _ => return None,
+        })
+    }
+}
+
 pub(super) fn lua_id(key: &str) -> Option<&str> {
     key.strip_prefix("lua:")
 }
@@ -203,6 +274,7 @@ macro_rules! commands {
 commands! {
     Divider => "divider", k::mod_menu::DIVIDER;
     AllMods => "all_mods", k::mods::ALL_MODS;
+    AllModsCompact => "all_mods_compact", k::mods::ALL_MODS;
     Actions => "actions", k::mods::ACTIONS;
     NewSeparatorAbove => "new_separator_above", k::mods::CREATE_SEPARATOR_ABOVE;
     Enable => "enable", k::common::ENABLE_SELECTED;
@@ -248,6 +320,40 @@ commands! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compact_default_keeps_every_command_and_legacy_layout() {
+        fn flatten(items: &[ModMenuItem], keys: &mut Vec<String>) {
+            for item in items {
+                match item {
+                    ModMenuItem::Command(key) if key == "all_mods_compact" => {
+                        keys.extend(["all_mods".to_owned(), "new_separator_above".to_owned()]);
+                    }
+                    ModMenuItem::Command(key) if key != "divider" => keys.push(key.clone()),
+                    ModMenuItem::Command(_) => {}
+                    ModMenuItem::Submenu { items, .. } | ModMenuItem::QuickActions { quick_actions: items } => {
+                        flatten(items, keys);
+                    }
+                }
+            }
+        }
+        let legacy: InstanceConfig = serde_json::from_str(r#"{"game":"example","game_dir":"game"}"#).unwrap();
+        let fresh = InstanceConfig::new("example", "game");
+        assert!(!legacy.compact_mod_menu);
+        assert!(fresh.compact_mod_menu);
+        let classic = Menu::Mod.items(&legacy, &[]);
+        let compact = Menu::Mod.items(&fresh, &[]);
+        assert!(matches!(compact.last(), Some(ModMenuItem::QuickActions { .. })));
+        let mut a = Vec::new();
+        let mut b = Vec::new();
+        flatten(&classic, &mut a);
+        flatten(&compact, &mut b);
+        a.sort();
+        b.sort();
+        assert_eq!(a, b);
+        let encoded = serde_json::to_string(&compact).unwrap();
+        assert_eq!(serde_json::from_str::<Vec<ModMenuItem>>(&encoded).unwrap(), compact);
+    }
 
     #[test]
     fn custom_order_and_action_visibility_take_precedence_over_defaults() {

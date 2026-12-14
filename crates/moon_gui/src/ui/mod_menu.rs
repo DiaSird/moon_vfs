@@ -62,7 +62,7 @@ pub(super) fn commands(
     mut draw: impl FnMut(&mut Ui, Command),
 ) {
     let order = menu.items(&session.instance.config, &[]);
-    render_commands(ui, menu, &order, &visible, &mut draw);
+    render_commands(ui, menu, &order, &visible, &mut |ui, command, _| draw(ui, command));
 }
 
 fn render_commands(
@@ -70,25 +70,47 @@ fn render_commands(
     menu: Menu,
     items: &[ModMenuItem],
     visible: &impl Fn(Command) -> bool,
-    draw: &mut impl FnMut(&mut Ui, Command),
+    draw: &mut impl FnMut(&mut Ui, Command, bool),
 ) {
     let entries = items.iter().filter_map(|item| match item {
         ModMenuItem::Command(key) => {
             let command = menu.command(key)?;
             if command == Command::Divider { Some(None) } else { visible(command).then_some(Some(item)) }
         }
-        ModMenuItem::Submenu { items, .. } => has_command(menu, items, visible).then_some(Some(item)),
+        ModMenuItem::Submenu { items, .. } | ModMenuItem::QuickActions { quick_actions: items } => {
+            has_command(menu, items, visible).then_some(Some(item))
+        }
     });
     grouped(ui, entries, |ui, item| match item {
         ModMenuItem::Command(key) => {
             if let Some(command) = menu.command(key) {
-                draw(ui, command);
+                draw(ui, command, false);
             }
         }
         ModMenuItem::Submenu { title, items } => {
+            let title = if title == "@more" { t(k::mod_menu::MORE) } else { title };
             ui.menu_button(title, |ui| {
                 egui_glass::frost::menu(ui, |ui| render_commands(ui, menu, items, visible, draw));
             });
+        }
+        ModMenuItem::QuickActions { quick_actions } => {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for item in quick_actions {
+                    if let ModMenuItem::Command(key) = item
+                        && let Some(command) = menu.command(key)
+                        && command.quick_icon().is_some()
+                        && visible(command)
+                    {
+                        draw(ui, command, true);
+                    }
+                }
+            });
+            // Preserve commands that cannot be represented by an icon.
+            let rest: Vec<_> = quick_actions.iter().filter(|item| {
+                !matches!(item, ModMenuItem::Command(key) if menu.command(key).is_some_and(|c| c.quick_icon().is_some()))
+            }).cloned().collect();
+            render_commands(ui, menu, &rest, visible, draw);
         }
     });
 }
@@ -98,11 +120,21 @@ fn has_command(menu: Menu, items: &[ModMenuItem], visible: &impl Fn(Command) -> 
         ModMenuItem::Command(key) => {
             menu.command(key).is_some_and(|command| command != Command::Divider && visible(command))
         }
-        ModMenuItem::Submenu { items, .. } => has_command(menu, items, visible),
+        ModMenuItem::Submenu { items, .. } | ModMenuItem::QuickActions { quick_actions: items } => {
+            has_command(menu, items, visible)
+        }
     })
 }
 
 /// The All mods submenu or the list options button. Row menus also supply an anchor.
+pub(super) fn export_csv(session: &Session, out: &mut Vec<Action>) {
+    let file = format!("{}.csv", session.profile.name);
+    let dialog = rfd::FileDialog::new().add_filter("CSV", &["csv"]).set_file_name(file);
+    if let Some(path) = dialog.save_file() {
+        out.push(Action::ModTool(ModTool::ExportCsv(path)));
+    }
+}
+
 pub(crate) fn all_mods(ui: &mut Ui, session: &Session, near: Option<ModId>, out: &mut Vec<Action>) {
     use Command::*;
     let menu = if near.is_some() { Menu::RowAllMods } else { Menu::AllMods };
@@ -144,11 +176,7 @@ pub(crate) fn all_mods(ui: &mut Ui, session: &Session, near: Option<ModId>, out:
                 Export => {
                     if ui.add(MenuItem::new(label)).clicked() {
                         ui.close();
-                        let file = format!("{}.csv", session.profile.name);
-                        let dialog = rfd::FileDialog::new().add_filter("CSV", &["csv"]).set_file_name(file);
-                        if let Some(path) = dialog.save_file() {
-                            out.push(Action::ModTool(ModTool::ExportCsv(path)));
-                        }
+                        export_csv(session, out);
                     }
                     return;
                 }
@@ -176,7 +204,10 @@ pub(crate) fn row(
     };
     let row = RowMenu { session, entry, ids, mod_actions };
     let mut out = Vec::new();
-    commands(ui, menu, session, |command| row.visible(command), |ui, command| row.draw(ui, command, &mut out));
+    let order = menu.items(&session.instance.config, &[]);
+    render_commands(ui, menu, &order, &|command| row.visible(command), &mut |ui, command, quick| {
+        row.draw(ui, command, quick, &mut out);
+    });
     out.pop()
 }
 
@@ -213,14 +244,31 @@ impl RowMenu<'_> {
         }
     }
 
-    fn draw(&self, ui: &mut Ui, command: Command, out: &mut Vec<Action>) {
+    fn draw(&self, ui: &mut Ui, command: Command, quick: bool, out: &mut Vec<Action>) {
         use Command::*;
         let session = self.session;
         let id = self.entry.id;
         let label = command.title();
         let action = match command {
-            AllMods => {
-                ui.menu_button(label, |ui| egui_glass::frost::menu(ui, |ui| all_mods(ui, session, Some(id), out)));
+            AllMods | AllModsCompact => {
+                ui.menu_button(label, |ui| {
+                    egui_glass::frost::menu(ui, |ui| {
+                        if command == AllModsCompact {
+                            act(
+                                ui,
+                                out,
+                                NewSeparatorAbove.title(),
+                                prompt(
+                                    t(k::dialog::NEW_SEPARATOR),
+                                    String::new(),
+                                    Then::NewSeparator(Some((id, Side::Before))),
+                                ),
+                            );
+                            ui.separator();
+                        }
+                        all_mods(ui, session, Some(id), out);
+                    });
+                });
                 return;
             }
             Actions => {
@@ -249,7 +297,8 @@ impl RowMenu<'_> {
             Rename | RenameSeparator => prompt(t(k::mods::RENAME_TITLE), self.entry.name.clone(), Then::Rename(id)),
             Reinstall => Action::ModTool(ModTool::Reinstall(id)),
             Remove | RemoveSeparator => {
-                remove(ui, &self.ids, &self.entry.name, label, out);
+                let action = remove_action(&self.ids, &self.entry.name);
+                row_act(ui, out, command, quick, action);
                 return;
             }
             Backup => Action::ModTool(ModTool::Backup(id)),
@@ -285,7 +334,7 @@ impl RowMenu<'_> {
             ResetColor => Action::Manage(Manage::SetColor(id, None)),
             _ => return,
         };
-        act(ui, out, label, action);
+        row_act(ui, out, command, quick, action);
     }
 
     fn url(&self, command: Command) -> Option<String> {
@@ -322,6 +371,7 @@ impl RowMenu<'_> {
             ModMenuItem::Submenu { title, items } => {
                 ui.menu_button(title, |ui| egui_glass::frost::menu(ui, |ui| self.render_actions(ui, items, out)));
             }
+            ModMenuItem::QuickActions { quick_actions } => self.render_actions(ui, quick_actions, out),
         });
     }
 }
@@ -329,7 +379,9 @@ impl RowMenu<'_> {
 fn has_lua_action(item: &ModMenuItem, actions: &[(String, String)]) -> bool {
     match item {
         ModMenuItem::Command(key) => lua_action(actions, key).is_some(),
-        ModMenuItem::Submenu { items, .. } => items.iter().any(|item| has_lua_action(item, actions)),
+        ModMenuItem::Submenu { items, .. } | ModMenuItem::QuickActions { quick_actions: items } => {
+            items.iter().any(|item| has_lua_action(item, actions))
+        }
     }
 }
 
@@ -340,14 +392,40 @@ fn link(ui: &mut Ui, label: &str, url: &str) {
     }
 }
 
-fn remove(ui: &mut Ui, ids: &[ModId], name: &str, label: &str, out: &mut Vec<Action>) {
+fn remove_action(ids: &[ModId], name: &str) -> Action {
     let what = if ids.len() == 1 { format!("`{name}`") } else { tf(k::mods::N_MODS, &[("n", &ids.len().to_string())]) };
     let confirm = Dialog::Confirm {
         title: t(k::mods::REMOVE_MODS),
         message: tf(k::mods::MOVE_TO_BIN_Q, &[("what", &what)]),
         then: Manage::Remove(ids.to_vec()),
     };
-    act(ui, out, label, Action::Open(confirm));
+    Action::Open(confirm)
+}
+
+fn row_act(ui: &mut Ui, out: &mut Vec<Action>, command: Command, quick: bool, action: Action) {
+    if let Some(icon) = command.quick_icon().filter(|_| quick) {
+        let palette = egui_glass::Palette::get(ui.ctx());
+        let color = if command == Command::Remove { palette.danger } else { palette.text };
+        let galley =
+            ui.painter().layout_no_wrap(command.quick_label().to_owned(), egui::FontId::proportional(10.0), color);
+        let width = (galley.size().x + 6.0).max(28.0);
+        let response = ui.add(egui_glass::Button::new("").small().ghost().min_size(egui::vec2(width, 36.0)));
+        let center = response.rect.center();
+        let rect =
+            egui::Rect::from_center_size(egui::pos2(center.x, response.rect.top() + 11.0), egui::vec2(16.0, 16.0));
+        egui::Image::new(icon).tint(color).paint_at(ui, rect);
+        let pos = egui::pos2(center.x - galley.size().x / 2.0, response.rect.top() + 21.0);
+        ui.painter().galley(pos, galley, color);
+        let response = response.on_hover_ui(egui_glass::frost::tooltip_contents(|ui| {
+            ui.label(command.title());
+        }));
+        if response.clicked() {
+            out.push(action);
+            ui.close();
+        }
+    } else {
+        act(ui, out, command.title(), action);
+    }
 }
 
 /// A separator's colour before one is picked: MO2's default yellow.

@@ -14,6 +14,7 @@ struct Editor {
     selected: Option<Vec<usize>>,
     reveal_selection: bool,
     search: String,
+    confirm_apply: bool,
 }
 
 #[derive(Clone)]
@@ -67,7 +68,7 @@ impl App {
             editor.selected = None;
         }
         // Reserve space for the headings, editing controls and reset button.
-        let height = (ui.available_height() - 140.0).max(64.0);
+        let height = (ui.available_height() - if editor.confirm_apply { 250.0 } else { 195.0 }).max(64.0);
         let changed = ui.columns(2, |columns| {
             let (left, right) = columns.split_at_mut(1);
             let moved = editor.contents(&mut left[0], &mut items, &actions, height);
@@ -76,8 +77,41 @@ impl App {
         });
         editor.reveal_selection = changed;
 
-        let custom = instance.config.mod_menu_layout(menu.key()).is_some();
-        let reset = ui.add_enabled(custom, Button::new(t(k::mod_menu::RESET)).ghost()).clicked();
+        let compact = ui.add(Button::new(t(k::mod_menu::RESET_COMPACT)).ghost()).clicked();
+        let classic = ui.add(Button::new(t(k::mod_menu::RESET_CLASSIC)).ghost()).clicked();
+        let reset = compact || classic;
+        if ui.add(Button::new(t(k::mod_menu::APPLY_ALL)).ghost()).clicked() {
+            editor.confirm_apply = true;
+        }
+        let mut apply = false;
+        if editor.confirm_apply {
+            ui.label(t(k::mod_menu::APPLY_CONFIRM));
+            ui.horizontal(|ui| {
+                if ui.add(Button::new(t(k::mod_menu::APPLY_ALL))).clicked() {
+                    apply = true;
+                    editor.confirm_apply = false;
+                }
+                if ui.add(Button::new(t(k::mod_menu::CANCEL_APPLY)).ghost()).clicked() {
+                    editor.confirm_apply = false;
+                }
+            });
+        }
+        let source_name = instance.name().to_owned();
+        let layouts: Vec<_> = if apply {
+            Menu::ALL
+                .into_iter()
+                .map(|m| {
+                    let layout = if m == Menu::Actions && instance.config.mod_menu_layout(m.key()).is_none() {
+                        None
+                    } else {
+                        Some(m.items(&instance.config, &actions))
+                    };
+                    (m.key(), layout)
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         if reset {
             editor.selected = None;
         }
@@ -85,9 +119,36 @@ impl App {
 
         if (changed || reset)
             && let Some(session) = &mut self.session
-            && let Err(error) = session.instance.set_mod_menu_layout(menu.key(), (!reset).then_some(items))
+            && let Err(error) = session.instance.set_mod_menu_layout(
+                menu.key(),
+                if reset && menu == Menu::Actions {
+                    None
+                } else if reset {
+                    Some(menu.default_items(compact))
+                } else {
+                    Some(items)
+                },
+            )
         {
             self.error(error.to_string());
+        }
+        if apply && !changed && !reset {
+            let result = self.home.instance_names().map(|names| {
+                let mut errors = Vec::new();
+                for name in names.into_iter().filter(|name| name != &source_name) {
+                    let result = moon_core::Instance::open(&self.home, &self.games, &name)
+                        .and_then(|mut instance| instance.set_mod_menu_layouts(&layouts));
+                    if let Err(error) = result {
+                        errors.push(format!("{name}: {error}"));
+                    }
+                }
+                errors
+            });
+            match result {
+                Ok(errors) if errors.is_empty() => self.info(t(k::mod_menu::APPLIED_ALL)),
+                Ok(errors) => self.error(errors.join("\n")),
+                Err(error) => self.error(error.to_string()),
+            }
         }
     }
 }
@@ -123,7 +184,15 @@ impl Editor {
         {
             ui.horizontal(|ui| {
                 ui.label(t(k::mod_menu::SUBMENU_NAME));
-                changed |= ui.add(TextEdit::singleline(title).desired_width(150.0)).changed();
+                if title == "@more" {
+                    let mut localized = t(k::mod_menu::MORE).to_owned();
+                    if ui.add(TextEdit::singleline(&mut localized).desired_width(150.0)).changed() {
+                        *title = localized;
+                        changed = true;
+                    }
+                } else {
+                    changed |= ui.add(TextEdit::singleline(title).desired_width(150.0)).changed();
+                }
             });
         }
 
@@ -183,6 +252,16 @@ impl Editor {
                 added = Some(ModMenuItem::submenu(submenu));
             }
 
+            if self.menu == Menu::Mod {
+                let item = ModMenuItem::QuickActions { quick_actions: Vec::new() };
+                let response = ui.add(
+                    Button::new(format!("+ {}", t(k::mod_menu::QUICK_ACTIONS))).ghost().sense(Sense::click_and_drag()),
+                );
+                response.dnd_set_drag_payload(Drag::New(item.clone()));
+                if response.clicked() {
+                    added = Some(item);
+                }
+            }
             for key in self.menu.catalog(actions) {
                 let title = self.menu.item_title(&key, actions);
                 if !title.to_lowercase().contains(&filter) {
@@ -209,13 +288,17 @@ impl Editor {
         let path = self.selected.clone().map_or_else(
             || vec![items.len()],
             |mut path| {
-                if let Some(index) = path.last_mut() {
+                if let Some(ModMenuItem::QuickActions { quick_actions }) = item_at(items, &path) {
+                    path.push(quick_actions.len());
+                } else if let Some(index) = path.last_mut() {
                     *index += 1;
                 }
                 path
             },
         );
-        insert_at(items, &path, item);
+        if !insert_at(items, &path, item) {
+            return false;
+        }
         self.selected = Some(path);
         true
     }
@@ -232,10 +315,20 @@ impl Editor {
             let path = parent.clone();
             let title = match item {
                 ModMenuItem::Command(key) => self.menu.item_title(key, actions),
-                ModMenuItem::Submenu { title, .. } => title,
+                ModMenuItem::Submenu { title, .. } => {
+                    if title == "@more" {
+                        t(k::mod_menu::MORE)
+                    } else {
+                        title
+                    }
+                }
+                ModMenuItem::QuickActions { .. } => t(k::mod_menu::QUICK_ACTIONS),
             };
-            let label =
-                if matches!(item, ModMenuItem::Submenu { .. }) { format!("▸ {title}") } else { title.to_owned() };
+            let label = if matches!(item, ModMenuItem::Submenu { .. } | ModMenuItem::QuickActions { .. }) {
+                format!("▸ {title}")
+            } else {
+                title.to_owned()
+            };
             let selected = self.selected.as_ref() == Some(&path);
             let response = ui.add(egui::Button::selectable(selected, label).sense(Sense::click_and_drag()));
             if selected && self.reveal_selection {
@@ -249,11 +342,14 @@ impl Editor {
             let mut row = response.rect;
             row.max.x = ui.max_rect().right();
             let bottom = match item {
-                ModMenuItem::Submenu { items, .. } if !items.is_empty() => ui
-                    .indent((&path, "children"), |ui| self.draw_items(ui, items, actions, parent, dropped))
-                    .response
-                    .rect
-                    .bottom(),
+                ModMenuItem::Submenu { items, .. } | ModMenuItem::QuickActions { quick_actions: items }
+                    if !items.is_empty() =>
+                {
+                    ui.indent((&path, "children"), |ui| self.draw_items(ui, items, actions, parent, dropped))
+                        .response
+                        .rect
+                        .bottom()
+                }
                 _ => row.bottom(),
             };
             drop_target(ui, row, &path, Some((item, bottom)), dropped);
@@ -282,7 +378,9 @@ fn drop_target(
     let Some(pos) = ui.input(|input| input.pointer.interact_pos()) else { return };
     let stroke = Stroke::new(2.0, Palette::get(ui.ctx()).accent);
     let placement = match entry {
-        Some((ModMenuItem::Submenu { .. }, _)) if (pos.y - row.center().y).abs() < row.height() * 0.2 => {
+        Some((ModMenuItem::Submenu { .. } | ModMenuItem::QuickActions { .. }, _))
+            if (pos.y - row.center().y).abs() < row.height() * 0.2 =>
+        {
             ui.painter().rect_stroke(row, 3.0, stroke, egui::StrokeKind::Inside);
             Placement::Inside
         }
@@ -308,7 +406,10 @@ fn item_at<'a>(items: &'a [ModMenuItem], path: &[usize]) -> Option<&'a ModMenuIt
     if rest.is_empty() {
         return Some(item);
     }
-    let ModMenuItem::Submenu { items, .. } = item else { return None };
+    let items = match item {
+        ModMenuItem::Submenu { items, .. } | ModMenuItem::QuickActions { quick_actions: items } => items,
+        _ => return None,
+    };
     item_at(items, rest)
 }
 
@@ -318,7 +419,10 @@ fn item_at_mut<'a>(items: &'a mut [ModMenuItem], path: &[usize]) -> Option<&'a m
     if rest.is_empty() {
         return Some(item);
     }
-    let ModMenuItem::Submenu { items, .. } = item else { return None };
+    let items = match item {
+        ModMenuItem::Submenu { items, .. } | ModMenuItem::QuickActions { quick_actions: items } => items,
+        _ => return None,
+    };
     item_at_mut(items, rest)
 }
 
@@ -326,7 +430,10 @@ fn children_at_mut<'a>(items: &'a mut Vec<ModMenuItem>, parent: &[usize]) -> Opt
     if parent.is_empty() {
         return Some(items);
     }
-    let ModMenuItem::Submenu { items, .. } = item_at_mut(items, parent)? else { return None };
+    let items = match item_at_mut(items, parent)? {
+        ModMenuItem::Submenu { items, .. } | ModMenuItem::QuickActions { quick_actions: items } => items,
+        _ => return None,
+    };
     Some(items)
 }
 
@@ -349,7 +456,9 @@ fn insert_at(items: &mut Vec<ModMenuItem>, path: &[usize], item: ModMenuItem) ->
 fn contains_command(items: &[ModMenuItem], key: &str) -> bool {
     items.iter().any(|item| match item {
         ModMenuItem::Command(current) => current == key,
-        ModMenuItem::Submenu { items, .. } => contains_command(items, key),
+        ModMenuItem::Submenu { items, .. } | ModMenuItem::QuickActions { quick_actions: items } => {
+            contains_command(items, key)
+        }
     })
 }
 
@@ -359,7 +468,10 @@ fn move_item(items: &mut Vec<ModMenuItem>, drop: Drop) -> Option<Vec<usize>> {
         Placement::Before => {}
         Placement::After => *target.last_mut()? += 1,
         Placement::Inside => {
-            let ModMenuItem::Submenu { items: children, .. } = item_at(items, &target)? else { return None };
+            let children = match item_at(items, &target)? {
+                ModMenuItem::Submenu { items, .. } | ModMenuItem::QuickActions { quick_actions: items } => items,
+                _ => return None,
+            };
             target.push(children.len());
         }
     }

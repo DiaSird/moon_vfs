@@ -144,6 +144,26 @@ impl Instance {
         Ok(())
     }
 
+    /// Save several menu layouts together, leaving unrelated settings untouched.
+    ///
+    /// # Errors
+    /// save failed
+    pub fn set_mod_menu_layouts(&mut self, layouts: &[(&str, Option<Vec<ModMenuItem>>)]) -> Result<()> {
+        let before = self.config.mod_menu_layouts.clone();
+        for (key, items) in layouts {
+            if let Some(items) = items {
+                self.config.mod_menu_layouts.insert((*key).to_owned(), items.clone());
+            } else {
+                self.config.mod_menu_layouts.remove(*key);
+            }
+        }
+        if let Err(error) = self.save() {
+            self.config.mod_menu_layouts = before;
+            return Err(error);
+        }
+        Ok(())
+    }
+
     /// The home's store (for per-instance rows such as plugin orders).
     pub const fn store(&self) -> &moon_store::Store {
         &self.store

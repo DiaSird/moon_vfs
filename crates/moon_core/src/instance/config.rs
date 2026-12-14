@@ -72,6 +72,7 @@ pub enum ProcessPriority {
 pub enum ModMenuItem {
     Command(String),
     Submenu { title: String, items: Vec<Self> },
+    QuickActions { quick_actions: Vec<Self> },
 }
 
 impl ModMenuItem {
@@ -114,6 +115,9 @@ pub struct InstanceConfig {
     /// Lua plugin IDs omitted from the default Actions submenu.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     hidden_mod_actions: BTreeSet<String>,
+    /// New instances use the compact default; old records retain the classic layout.
+    #[serde(default)]
+    pub compact_mod_menu: bool,
     /// Custom layouts keyed by menu. A missing entry uses the default layout.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) mod_menu_layouts: BTreeMap<String, Vec<ModMenuItem>>,
@@ -152,6 +156,7 @@ impl InstanceConfig {
             selected_profile: defaults::profile(),
             executables: Vec::new(),
             hidden_mod_actions: BTreeSet::new(),
+            compact_mod_menu: true,
             mod_menu_layouts: BTreeMap::new(),
         }
     }
