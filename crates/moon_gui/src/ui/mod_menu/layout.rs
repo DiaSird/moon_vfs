@@ -1,6 +1,6 @@
 //! Stable command IDs and the built-in order for each MOD menu.
 
-use moon_core::InstanceConfig;
+use moon_core::{InstanceConfig, ModMenuItem};
 use moon_i18n::{Key, k, t};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -43,16 +43,20 @@ impl Menu {
         })
     }
 
-    pub(crate) fn items(self, config: &InstanceConfig, actions: &[(String, String)]) -> Vec<String> {
+    pub(crate) fn items(self, config: &InstanceConfig, actions: &[(String, String)]) -> Vec<ModMenuItem> {
         if let Some(items) = config.mod_menu_layout(self.key()) {
             return items.to_vec();
         }
 
         if self == Self::Actions {
-            return actions.iter().filter(|(id, _)| config.mod_action_visible(id)).map(|(id, _)| lua_key(id)).collect();
+            return actions
+                .iter()
+                .filter(|(id, _)| config.mod_action_visible(id))
+                .map(|(id, _)| ModMenuItem::command(lua_key(id)))
+                .collect();
         }
 
-        self.defaults().iter().map(|command| command.key().to_owned()).collect()
+        self.defaults().iter().map(|command| ModMenuItem::command(command.key())).collect()
     }
 
     pub(crate) fn command(self, key: &str) -> Option<Command> {
@@ -258,8 +262,11 @@ mod tests {
         .unwrap();
         let actions = [("first".to_owned(), "First".to_owned()), ("second".to_owned(), "Second".to_owned())];
 
-        assert_eq!(Menu::Mod.items(&config, &actions), ["information", "divider", "open_folder"]);
-        assert_eq!(Menu::Actions.items(&config, &actions), ["lua:second"]);
+        assert_eq!(
+            Menu::Mod.items(&config, &actions),
+            [ModMenuItem::command("information"), ModMenuItem::command("divider"), ModMenuItem::command("open_folder")]
+        );
+        assert_eq!(Menu::Actions.items(&config, &actions), [ModMenuItem::command("lua:second")]);
         assert_eq!(Menu::Actions.catalog(&actions), ["divider", "lua:first", "lua:second"]);
         assert_eq!(Menu::Foreign.command("remove"), None);
     }

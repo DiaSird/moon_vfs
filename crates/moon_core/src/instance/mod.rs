@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 pub use self::{
     auto::{SteamCandidate, steam_candidates},
-    config::{Executable, InstanceConfig, ProcessPriority},
+    config::{Executable, InstanceConfig, ModMenuItem, ProcessPriority},
     game_paths::{PATH_VARIABLES, wildcard},
     profile::Profile,
     profile_settings::ProfileSettings,
@@ -125,7 +125,7 @@ impl Instance {
     ///
     /// # Errors
     /// Fails on a store error and restores the previous layout.
-    pub fn set_mod_menu_layout(&mut self, menu: &str, layout: Option<Vec<String>>) -> Result<()> {
+    pub fn set_mod_menu_layout(&mut self, menu: &str, layout: Option<Vec<ModMenuItem>>) -> Result<()> {
         let layouts = &mut self.config.mod_menu_layouts;
         let before = match layout {
             Some(items) => layouts.insert(menu.to_owned(), items),

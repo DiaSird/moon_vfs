@@ -14,8 +14,10 @@ pub struct GlassWindow {
     title: String,
     subtitle: Option<String>,
     size: Vec2,
+    min_width: f32,
     /// Share of the screen height to use instead of `size.y`.
     tall: Option<f32>,
+    modal_share: Option<f32>,
     scroll: bool,
 }
 
@@ -35,7 +37,9 @@ impl GlassWindow {
             title: title.into(),
             subtitle: None,
             size: vec2(520.0, 0.0),
+            min_width: 280.0,
             tall: None,
+            modal_share: None,
             scroll: false,
         }
     }
@@ -53,10 +57,22 @@ impl GlassWindow {
         self
     }
 
+    /// The narrowest width allowed while resizing this window.
+    pub const fn min_width(mut self, width: f32) -> Self {
+        self.min_width = width;
+        self
+    }
+
     /// A fixed height of [`TALL_SHARE`] of the screen: windows with tabs keep their height
     /// whichever tab is shown (content that does not fit scrolls, see [`Self::scroll`]).
     pub const fn tall(mut self) -> Self {
         self.tall = Some(TALL_SHARE);
+        self
+    }
+
+    /// Center this window as a fixed modal using `share` of the viewport on each axis.
+    pub const fn modal(mut self, share: f32) -> Self {
+        self.modal_share = Some(share);
         self
     }
 
@@ -73,7 +89,9 @@ impl GlassWindow {
         }
         let p = Palette::get(ctx);
         let mut size = self.size;
-        if let Some(share) = self.tall {
+        if let Some(share) = self.modal_share {
+            size = (ctx.content_rect().size() * share - vec2(36.0, 36.0)).max(vec2(280.0, 240.0));
+        } else if let Some(share) = self.tall {
             // The frame's margins (18 each side) are outside the size.
             size.y = (ctx.content_rect().height() * share - 36.0).max(240.0);
         }
@@ -83,19 +101,8 @@ impl GlassWindow {
             .inner_margin(MARGIN)
             .corner_radius(RADIUS)
             .fill(egui::Color32::TRANSPARENT);
-        let window = egui::Window::new(&self.title)
-            .id(self.id)
-            .title_bar(false)
-            .collapsible(false)
-            .frame(frame)
-            .pivot(Align2::CENTER_CENTER)
-            .default_pos(ctx.content_rect().center())
-            .resizable(true)
-            .min_size(vec2(280.0_f32.min(size.x), 80.0));
-        let fixed = size.y > 0.0;
-        let window = if fixed { window.default_size(size) } else { window.default_width(size.x) };
         let mut close = false;
-        let out = window.show(ctx, |ui| {
+        let render = |ui: &mut Ui| {
             let sheet = ui.max_rect().expand(f32::from(MARGIN));
             let painter = ui.ctx().layer_painter(ui.layer_id()).with_clip_rect(sheet);
             crate::frost::paint_sheet(&painter, sheet, egui::CornerRadius::same(RADIUS));
@@ -109,16 +116,10 @@ impl GlassWindow {
                 ui.with_layout(Layout::right_to_left(Align::Min), |ui| close = close_button(ui, &p));
             });
             ui.add_space(10.0);
-            if !fixed {
+            if size.y <= 0.0 {
                 return add(ui);
             }
-            // The body takes exactly the room left: a short tab does not shrink the window
-            // and a long one does not grow it (it scrolls or clips).
-            // Only the body's rect is allocated, whatever the content takes: a resizable window
-            // grows to its content, and content sized from the room left would grow it again
-            // every frame.
-            // egui's first (invisible) sizing pass has almost no width; grids keep the column
-            // widths they get there, so that pass is given the initial size.
+            // Allocate the body once so its content cannot grow the window between frames.
             let width = if ui.is_sizing_pass() { size.x } else { ui.available_width() };
             let body = egui::Rect::from_min_size(ui.cursor().min, vec2(width, ui.available_height().max(0.0)));
             let builder = egui::UiBuilder::new().max_rect(body).layout(Layout::top_down(Align::Min));
@@ -131,7 +132,36 @@ impl GlassWindow {
             };
             ui.allocate_rect(body, Sense::hover());
             inner
-        });
+        };
+
+        if self.modal_share.is_some() {
+            let area = egui::Modal::default_area(self.id).movable(false);
+            let result = egui::Modal::new(self.id)
+                .area(area)
+                .frame(frame)
+                .backdrop_color(egui::Color32::from_black_alpha(160))
+                .show(ctx, |ui| {
+                    ui.set_min_size(size);
+                    render(ui)
+                });
+            if close || result.should_close() {
+                *open = false;
+            }
+            return Some(result.inner);
+        }
+
+        let window = egui::Window::new(&self.title)
+            .id(self.id)
+            .title_bar(false)
+            .collapsible(false)
+            .frame(frame)
+            .pivot(Align2::CENTER_CENTER)
+            .default_pos(ctx.content_rect().center())
+            .resizable(true)
+            .min_size(vec2(self.min_width.min(size.x), 80.0));
+        let fixed = size.y > 0.0;
+        let window = if fixed { window.default_size(size) } else { window.default_width(size.x) };
+        let out = window.show(ctx, render);
         // Escape closes the top dialog, unless a popup (menu, combo box) is open in it.
         let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !egui::Popup::is_any_open(ctx);
         let on_top = ctx.top_layer_id() == out.as_ref().map(|o| o.response.layer_id);

@@ -33,6 +33,7 @@ pub struct Button {
     /// Drawn before the text (alone when the text is empty), with its size in points.
     image: Option<(egui::Image<'static>, egui::Vec2)>,
     min_size: egui::Vec2,
+    sense: Sense,
 }
 
 impl Button {
@@ -45,6 +46,7 @@ impl Button {
             selected: false,
             image: None,
             min_size: egui::Vec2::ZERO,
+            sense: Sense::click(),
         }
     }
 
@@ -62,6 +64,11 @@ impl Button {
     /// The smallest size the button takes, for rows of equal buttons.
     pub const fn min_size(mut self, size: egui::Vec2) -> Self {
         self.min_size = size;
+        self
+    }
+
+    pub const fn sense(mut self, sense: Sense) -> Self {
+        self.sense = sense;
         self
     }
 
@@ -103,7 +110,7 @@ impl Widget for Button {
         let gap = if image_size.x > 0.0 && galley.size().x > 0.0 { 6.0 } else { 0.0 };
         let content = vec2(image_size.x + gap + galley.size().x, image_size.y.max(galley.size().y));
         let size = vec2(content.x + pad * 2.0, h.max(content.y + 6.0)).max(self.min_size);
-        let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+        let (rect, resp) = ui.allocate_exact_size(size, self.sense);
         resp.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), galley.text()));
         if !ui.is_rect_visible(rect) {
             return resp;

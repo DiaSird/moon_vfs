@@ -61,12 +61,22 @@ impl App {
         let mut edit_theme = false;
         // A handle of its own: the tabs borrow `self` mutably.
         let ctx = self.ctx.clone();
-        egui_glass::GlassWindow::new("settings", t(k::settings::SETTINGS)).size(600.0, 0.0).tall().scroll().show(
-            &ctx,
-            &mut open,
-            |ui| {
-                widgets::segmented(ui, "settings_tab", &mut self.settings_tab, &tab::TITLES.map(t), false);
-                ui.add_space(8.0);
+        egui_glass::GlassWindow::new("settings", t(k::settings::SETTINGS)).modal(0.8).show(&ctx, &mut open, |ui| {
+            ui.scope(|ui| {
+                let mut bar = egui::style::ScrollStyle::solid();
+                bar.bar_width = 4.0;
+                bar.bar_inner_margin = 2.0;
+                bar.bar_outer_margin = 0.0;
+                ui.spacing_mut().scroll = bar;
+                egui::ScrollArea::horizontal()
+                    .id_salt("settings_tabs")
+                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
+                    .show(ui, |ui| {
+                        widgets::segmented(ui, "settings_tab", &mut self.settings_tab, &tab::TITLES.map(t), true);
+                    });
+            });
+            ui.add_space(8.0);
+            egui::ScrollArea::vertical().id_salt("settings_body").auto_shrink(false).show(ui, |ui| {
                 match self.settings_tab {
                     tab::GENERAL => {
                         export = general(ui, &mut self.settings, &self.language_names);
@@ -81,8 +91,8 @@ impl App {
                     tab::MOD_MENU => self.mod_menu_tab(ui),
                     _ => {}
                 }
-            },
-        );
+            });
+        });
         if export {
             self.export_translation();
         }

@@ -333,6 +333,8 @@
     "row_all_mods": "Mod 全般サブメニュー",
     "contents": "表示する項目",
     "commands": "追加できるコマンド",
+    "new_submenu": "新しいサブメニュー",
+    "submenu_name": "サブメニュー名",
     "remove": "項目を外す",
     "reset": "デフォルトに戻す",
     "divider": "メニューの区切り線"

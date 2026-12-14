@@ -3,7 +3,7 @@
 
 use egui::Ui;
 use egui_glass::MenuItem;
-use moon_core::{ModEntry, ModId, ModKind, Session, Side};
+use moon_core::{ModEntry, ModId, ModKind, ModMenuItem, Session, Side};
 use moon_grid::Selection;
 use moon_i18n::{k, t, tf};
 
@@ -59,13 +59,45 @@ pub(super) fn commands(
     menu: Menu,
     session: &Session,
     visible: impl Fn(Command) -> bool,
-    draw: impl FnMut(&mut Ui, Command),
+    mut draw: impl FnMut(&mut Ui, Command),
 ) {
     let order = menu.items(&session.instance.config, &[]);
-    let entries = order.iter().filter_map(|key| menu.command(key)).filter_map(|command| {
-        if command == Command::Divider { Some(None) } else { visible(command).then_some(Some(command)) }
+    render_commands(ui, menu, &order, &visible, &mut draw);
+}
+
+fn render_commands(
+    ui: &mut Ui,
+    menu: Menu,
+    items: &[ModMenuItem],
+    visible: &impl Fn(Command) -> bool,
+    draw: &mut impl FnMut(&mut Ui, Command),
+) {
+    let entries = items.iter().filter_map(|item| match item {
+        ModMenuItem::Command(key) => {
+            let command = menu.command(key)?;
+            if command == Command::Divider { Some(None) } else { visible(command).then_some(Some(item)) }
+        }
+        ModMenuItem::Submenu { items, .. } => has_command(menu, items, visible).then_some(Some(item)),
     });
-    grouped(ui, entries, draw);
+    grouped(ui, entries, |ui, item| match item {
+        ModMenuItem::Command(key) => {
+            if let Some(command) = menu.command(key) {
+                draw(ui, command);
+            }
+        }
+        ModMenuItem::Submenu { title, items } => {
+            ui.menu_button(title, |ui| render_commands(ui, menu, items, visible, draw));
+        }
+    });
+}
+
+fn has_command(menu: Menu, items: &[ModMenuItem], visible: &impl Fn(Command) -> bool) -> bool {
+    items.iter().any(|item| match item {
+        ModMenuItem::Command(key) => {
+            menu.command(key).is_some_and(|command| command != Command::Divider && visible(command))
+        }
+        ModMenuItem::Submenu { items, .. } => has_command(menu, items, visible),
+    })
 }
 
 /// The All mods submenu or the list options button. Row menus also supply an anchor.
@@ -164,7 +196,7 @@ impl RowMenu<'_> {
             Actions => Menu::Actions
                 .items(&session.instance.config, self.mod_actions)
                 .iter()
-                .any(|key| lua_action(self.mod_actions, key).is_some()),
+                .any(|item| has_lua_action(item, self.mod_actions)),
             SortSelected => self.ids.len() > 1,
             RestoreHidden => {
                 self.ids.iter().any(|&id| session.files(id).is_some_and(|files| !files.hidden().is_empty()))
@@ -268,17 +300,32 @@ impl RowMenu<'_> {
     fn actions(&self, ui: &mut Ui, out: &mut Vec<Action>) {
         egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
             let order = Menu::Actions.items(&self.session.instance.config, self.mod_actions);
-            let entries = order.iter().filter_map(|key| {
-                if Menu::Actions.command(key) == Some(Command::Divider) {
-                    Some(None)
-                } else {
-                    lua_action(self.mod_actions, key).map(Some)
-                }
-            });
-            grouped(ui, entries, |ui, (plugin, title)| {
-                act(ui, out, title, Action::RunLuaModCommand(plugin.clone(), title.clone(), self.entry.id));
-            });
+            self.render_actions(ui, &order, out);
         });
+    }
+
+    fn render_actions(&self, ui: &mut Ui, items: &[ModMenuItem], out: &mut Vec<Action>) {
+        let entries = items.iter().filter_map(|item| match item {
+            ModMenuItem::Command(key) if Menu::Actions.command(key) == Some(Command::Divider) => Some(None),
+            _ => has_lua_action(item, self.mod_actions).then_some(Some(item)),
+        });
+        grouped(ui, entries, |ui, item| match item {
+            ModMenuItem::Command(key) => {
+                if let Some((plugin, title)) = lua_action(self.mod_actions, key) {
+                    act(ui, out, title, Action::RunLuaModCommand(plugin.clone(), title.clone(), self.entry.id));
+                }
+            }
+            ModMenuItem::Submenu { title, items } => {
+                ui.menu_button(title, |ui| self.render_actions(ui, items, out));
+            }
+        });
+    }
+}
+
+fn has_lua_action(item: &ModMenuItem, actions: &[(String, String)]) -> bool {
+    match item {
+        ModMenuItem::Command(key) => lua_action(actions, key).is_some(),
+        ModMenuItem::Submenu { items, .. } => items.iter().any(|item| has_lua_action(item, actions)),
     }
 }
 

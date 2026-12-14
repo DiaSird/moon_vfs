@@ -130,7 +130,7 @@ impl App {
         }
         self.item(ui, t(k::menu::tools::DETECT_STEAM), Action::DetectSteam);
         ui.separator();
-        self.item(ui, t(k::menu::tools::SETTINGS), Action::OpenSettings(crate::ui::settings_window::tab::GENERAL));
+        self.item(ui, t(k::menu::tools::SETTINGS), Action::OpenSettings(self.settings_tab));
     }
 
     /// The tools of every plugin that apply to the open instance.

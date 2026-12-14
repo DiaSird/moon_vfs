@@ -66,6 +66,24 @@ pub enum ProcessPriority {
     High,
 }
 
+/// A context-menu command or a user-defined submenu.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ModMenuItem {
+    Command(String),
+    Submenu { title: String, items: Vec<Self> },
+}
+
+impl ModMenuItem {
+    pub fn command(key: impl Into<String>) -> Self {
+        Self::Command(key.into())
+    }
+
+    pub fn submenu(title: impl Into<String>) -> Self {
+        Self::Submenu { title: title.into(), items: Vec::new() }
+    }
+}
+
 impl ProcessPriority {
     pub const ALL: [Self; 5] = [Self::Idle, Self::BelowNormal, Self::Normal, Self::AboveNormal, Self::High];
 }
@@ -98,7 +116,7 @@ pub struct InstanceConfig {
     hidden_mod_actions: BTreeSet<String>,
     /// Custom layouts keyed by menu. A missing entry uses the default layout.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub(super) mod_menu_layouts: BTreeMap<String, Vec<String>>,
+    pub(super) mod_menu_layouts: BTreeMap<String, Vec<ModMenuItem>>,
 }
 
 mod defaults {
@@ -144,7 +162,7 @@ impl InstanceConfig {
     }
 
     /// The saved item order, or the default layout when `None`.
-    pub fn mod_menu_layout(&self, menu: &str) -> Option<&[String]> {
+    pub fn mod_menu_layout(&self, menu: &str) -> Option<&[ModMenuItem]> {
         self.mod_menu_layouts.get(menu).map(Vec::as_slice)
     }
 

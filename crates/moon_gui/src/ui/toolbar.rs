@@ -58,7 +58,7 @@ impl App {
             Popup::menu(&tools).show(|ui| self.tool_plugins_menu(ui));
         }
         if tool(ui, Icon::Settings, t(k::settings::SETTINGS)) {
-            self.actions.push(Action::OpenSettings(crate::ui::settings_window::tab::GENERAL));
+            self.actions.push(Action::OpenSettings(self.settings_tab));
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             // MO2 puts the pinned programs at the right, apart from the manager's own tools.

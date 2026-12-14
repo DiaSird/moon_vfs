@@ -108,7 +108,7 @@ impl AppHome {
 
 #[cfg(test)]
 mod tests {
-    use crate::{AppHome, GameDef, GameRegistry, Instance, InstanceConfig, ModList};
+    use crate::{AppHome, GameDef, GameRegistry, Instance, InstanceConfig, ModList, ModMenuItem};
 
     #[test]
     fn mod_menu_layouts_are_saved_per_instance() {
@@ -120,7 +120,14 @@ mod tests {
         let config = InstanceConfig::new("example", tmp.path().join("game"));
         let mut first = Instance::create(&home, &games, "First", config.clone()).unwrap();
         Instance::create(&home, &games, "Second", config).unwrap();
-        let items = vec!["open_folder".to_owned(), "divider".to_owned(), "information".to_owned()];
+        let items = vec![
+            ModMenuItem::command("open_folder"),
+            ModMenuItem::Submenu {
+                title: "Utilities".to_owned(),
+                items: vec![ModMenuItem::command("divider"), ModMenuItem::command("website")],
+            },
+            ModMenuItem::command("information"),
+        ];
         first.set_mod_menu_layout("mod", Some(items.clone())).unwrap();
         first.set_mod_menu_layout("actions", Some(Vec::new())).unwrap();
         home.rename_instance("First", "Renamed").unwrap();
@@ -128,7 +135,7 @@ mod tests {
         let mut renamed = Instance::open(&home, &games, "Renamed").unwrap();
         let second = Instance::open(&home, &games, "Second").unwrap();
         assert_eq!(renamed.config.mod_menu_layout("mod"), Some(items.as_slice()));
-        assert!(renamed.config.mod_menu_layout("actions").is_some_and(<[String]>::is_empty));
+        assert!(renamed.config.mod_menu_layout("actions").is_some_and(<[ModMenuItem]>::is_empty));
         assert_eq!(second.config.mod_menu_layout("mod"), None);
 
         renamed.set_mod_menu_layout("mod", None).unwrap();

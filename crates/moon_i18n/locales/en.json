@@ -334,6 +334,8 @@
     "row_all_mods": "All mods submenu",
     "contents": "Menu contents",
     "commands": "Available commands",
+    "new_submenu": "New submenu",
+    "submenu_name": "Submenu name",
     "remove": "Remove item",
     "reset": "Restore default menu",
     "divider": "Menu divider"
