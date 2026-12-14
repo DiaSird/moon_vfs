@@ -100,11 +100,20 @@ mod tests {
     fn force_only_stops_the_installed_copy() {
         let dir = tempfile::tempdir().unwrap();
         #[cfg(windows)]
-        let source = std::path::PathBuf::from(std::env::var_os("ComSpec").unwrap());
+        let (source, ext) = {
+            let source = std::path::PathBuf::from(std::env::var_os("ComSpec").unwrap());
+            let ext = ".exe";
+            (source, ext)
+        };
         #[cfg(unix)]
-        let source = std::path::PathBuf::from("/bin/cat");
-        let dest = dir.path().join("test app.exe");
-        let other = dir.path().join("other/test app.exe");
+        let (source, ext) = {
+            let source = std::path::PathBuf::from("/bin/cat");
+            let ext = "";
+            (source, ext)
+        };
+
+        let dest = dir.path().join(format!("test app{ext}"));
+        let other = dir.path().join(format!("other/test app{ext}"));
         let start = |path: &Path| {
             install(&source, path, false).unwrap();
             let mut command = Command::new(path);
