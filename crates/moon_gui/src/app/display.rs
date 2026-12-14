@@ -85,15 +85,21 @@ impl App {
             self.background = None;
             return None;
         }
-        if self.background.as_ref().is_none_or(|(p, _)| p != path) {
+        if self.background.as_ref().is_none_or(|(p, _, _)| p != path) {
             let path = path.to_owned();
             match image::open(&path) {
                 Ok(img) => {
+                    let preview = img.thumbnail(640, 640).blur(12.0).to_rgba8();
+                    let blurred = egui::ColorImage::from_rgba_unmultiplied(
+                        [preview.width() as usize, preview.height() as usize],
+                        preview.as_raw(),
+                    );
+                    let blur = self.ctx.load_texture("background_frost", blurred, egui::TextureOptions::LINEAR);
                     let img = img.to_rgba8();
                     let size = [img.width() as usize, img.height() as usize];
                     let image = egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw());
                     let texture = self.ctx.load_texture("background", image, egui::TextureOptions::LINEAR);
-                    self.background = Some((path, texture));
+                    self.background = Some((path, texture, blur));
                 }
                 Err(e) => {
                     self.error(format!("{path}: {e}"));
@@ -102,7 +108,7 @@ impl App {
                 }
             }
         }
-        self.background.as_ref().map(|(_, t)| t.clone())
+        self.background.as_ref().map(|(_, t, _)| t.clone())
     }
 
     fn apply_backdrop(&mut self, frame: &eframe::Frame) {

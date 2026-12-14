@@ -14,6 +14,23 @@ pub fn client_rect(ctx: &egui::Context, title_bottom: f32) -> Rect {
     rect
 }
 
+/// Register the application client area once per UI pass. None means native decorations.
+pub fn set_client_area(ctx: &egui::Context, title_bottom: Option<f32>) {
+    let rect = title_bottom.map_or_else(|| ctx.content_rect(), |bottom| client_rect(ctx, bottom));
+    let key = egui::Id::unique(("egui_glass.client_area", ctx.viewport_id()));
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|data| data.insert_temp(key, (rect, pass)));
+}
+
+/// Current client area, or the full content rect if no custom chrome registered this pass.
+pub fn client_area(ctx: &egui::Context) -> Rect {
+    let key = egui::Id::unique(("egui_glass.client_area", ctx.viewport_id()));
+    let viewport = ctx.content_rect();
+    ctx.data(|data| data.get_temp::<(Rect, u64)>(key))
+        .filter(|(_, pass)| *pass == ctx.cumulative_pass_nr())
+        .map_or(viewport, |(rect, _)| rect.intersect(viewport))
+}
+
 /// Invisible edges and corners that resize a window without decorations.
 /// Call last, so they are on top.
 pub fn resize_edges(ui: &mut Ui, rect: Rect) {
@@ -75,12 +92,8 @@ mod tests {
                 let mut bar = crate::chrome::frame_ui(ui, title);
                 crate::chrome::drag_region(&bar, title);
                 bar.with_layout(egui::Layout::right_to_left(egui::Align::Min), crate::chrome::caption_buttons);
-                let client = client_rect(ui.ctx(), title.bottom());
-                crate::GlassWindow::new("settings", "Settings").modal(0.8).backdrop_rect(client).show(
-                    ui.ctx(),
-                    &mut open,
-                    |_| {},
-                );
+                set_client_area(ui.ctx(), Some(title.bottom()));
+                crate::GlassWindow::new("settings", "Settings").modal(0.8).show(ui.ctx(), &mut open, |_| {});
                 resize_edges(ui, rect);
             });
             for cmd in output.viewport_output.values().flat_map(|v| &v.commands) {

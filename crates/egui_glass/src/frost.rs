@@ -36,6 +36,19 @@ struct Source {
     glass: Color32,
 }
 
+impl Source {
+    fn sample_uv(&self, rect: Rect) -> Rect {
+        let map = |p: egui::Pos2| {
+            pos2(
+                egui::lerp(self.uv.x_range(), (p.x - self.screen.left()) / self.screen.width().max(1.0)),
+                egui::lerp(self.uv.y_range(), (p.y - self.screen.top()) / self.screen.height().max(1.0)),
+            )
+        };
+
+        Rect::from_min_max(map(rect.min), map(rect.max))
+    }
+}
+
 fn key() -> Id {
     Id::unique("egui_glass_frost")
 }
@@ -54,19 +67,11 @@ pub fn paint_sheet(painter: &Painter, rect: Rect, radius: CornerRadius) {
     let ctx = painter.ctx();
     let p = Palette::get(ctx);
     let source = ctx.data(|d| d.get_temp::<Option<Source>>(key())).flatten();
+
     match source {
         Some(s) => {
-            let t = |x: f32, lo: f32, hi: f32| (x - lo) / (hi - lo).max(1.0);
-            let uv = Rect::from_min_max(
-                pos2(
-                    egui::lerp(s.uv.x_range(), t(rect.left(), s.screen.left(), s.screen.right())),
-                    egui::lerp(s.uv.y_range(), t(rect.top(), s.screen.top(), s.screen.bottom())),
-                ),
-                pos2(
-                    egui::lerp(s.uv.x_range(), t(rect.right(), s.screen.left(), s.screen.right())),
-                    egui::lerp(s.uv.y_range(), t(rect.bottom(), s.screen.top(), s.screen.bottom())),
-                ),
-            );
+            let uv = s.sample_uv(rect);
+
             painter.add(RectShape::filled(rect, radius, Color32::WHITE).with_texture(s.texture.id(), uv));
             painter.rect_filled(rect, radius, s.glass);
             painter.rect_filled(rect, radius, p.sheet.gamma_multiply(SHEET_SHARE));
@@ -75,6 +80,23 @@ pub fn paint_sheet(painter: &Painter, rect: Rect, radius: CornerRadius) {
             painter.rect_filled(rect, radius, p.sheet);
         }
     }
+
     let r = f32::from(radius.nw.max(radius.ne));
     painter.hline((rect.left() + r)..=(rect.right() - r), rect.top() + 1.0, Stroke::new(1.0, p.glass_hi));
+}
+
+/// Screen-aligned, already smooth wallpaper, without the main window's dark tint.
+/// Returns no shape for pictures or OS backdrops: those cannot be blurred here.
+pub(crate) fn optical_source(ctx: &Context, rect: Rect, radius: CornerRadius) -> Option<egui::Shape> {
+    let s = ctx.data(|d| d.get_temp::<Option<Source>>(key())).flatten()?;
+    Some(RectShape::filled(rect, radius, Color32::WHITE).with_texture(s.texture.id(), s.sample_uv(rect)).into())
+}
+
+/// Cached blurred custom wallpaper, supplied by the host when its image changes.
+pub fn set_picture(ctx: &Context, picture: Option<(TextureHandle, f32)>) {
+    ctx.data_mut(|d| d.insert_temp(Id::unique("ambient_picture"), picture));
+}
+
+pub(crate) fn picture(ctx: &Context) -> Option<(TextureHandle, f32)> {
+    ctx.data(|d| d.get_temp::<Option<(TextureHandle, f32)>>(Id::unique("ambient_picture"))).flatten()
 }

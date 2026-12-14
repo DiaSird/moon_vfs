@@ -6,9 +6,9 @@ use egui_glass::{Palette, WindowControls, chrome};
 use crate::app::App;
 
 impl App {
-    pub(super) fn title_bar(&mut self, ui: &mut egui::Ui) -> egui::Rect {
+    pub(super) fn title_bar(&mut self, ui: &mut egui::Ui) {
         let p = Palette::get(&self.ctx);
-        let client = if self.settings.custom_title_bar {
+        let title_bottom = if self.settings.custom_title_bar {
             let mac = self.settings.window_controls == WindowControls::Mac;
             let title = egui::Panel::top("title_bar")
                 .exact_size(34.0)
@@ -41,10 +41,11 @@ impl App {
                         }
                     });
                 });
-            chrome::client_rect(&self.ctx, title.response.rect.bottom())
+            Some(title.response.rect.bottom())
         } else {
-            self.ctx.content_rect()
+            None
         };
+        chrome::set_client_area(&self.ctx, title_bottom);
         egui::Panel::top("menu_bar")
             .show_separator_line(false)
             .frame(egui::Frame::NONE.inner_margin(Margin::symmetric(8, 2)))
@@ -57,6 +58,5 @@ impl App {
                 chrome::drag_region(ui, ui.max_rect());
                 ui.horizontal_centered(|ui| self.toolbar(ui));
             });
-        client
     }
 }

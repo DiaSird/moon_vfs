@@ -95,7 +95,7 @@ impl App {
             ui.close();
         }
         ui.separator();
-        ui.checkbox(&mut self.log.open, t(k::menu::view::LOG));
+        egui_glass::widgets::checkbox(ui, &mut self.log.open, t(k::menu::view::LOG));
     }
 
     fn tools_menu(&mut self, ui: &mut Ui) {

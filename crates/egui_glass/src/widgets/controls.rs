@@ -2,12 +2,12 @@
 //! The thumb and knob are animated so a change reads as motion, not as a jump.
 
 use egui::{
-    Color32, CornerRadius, Margin, Response, RichText, Role, Sense, Stroke, StrokeKind, TextStyle, Ui, Widget,
-    WidgetInfo, WidgetText, pos2, vec2,
+    Color32, CornerRadius, Margin, Response, RichText, Role, Sense, Stroke, TextStyle, Ui, Widget, WidgetInfo,
+    WidgetText, pos2, vec2,
 };
 
 use super::Button;
-use crate::{Palette, paint::lighten};
+use crate::Palette;
 
 /// A segmented control: one of `labels`, with a sliding thumb. Returns whether it changed.
 pub fn segmented<S: AsRef<str>>(ui: &mut Ui, id_salt: &str, value: &mut usize, labels: &[S], small: bool) -> Response {
@@ -66,8 +66,8 @@ pub fn segmented_with<S: AsRef<str>>(
         painter.add(
             egui::Shadow { offset: [0, 1], blur: 3, spread: 0, color: p.shadow.gamma_multiply(0.5) }.as_shape(thumb, 6),
         );
-        let thumb_fill = if p.dark { lighten(p.wall_base, 0.22) } else { Color32::WHITE };
-        painter.rect(thumb, CornerRadius::same(6), thumb_fill, Stroke::new(0.5, p.line_strong), StrokeKind::Inside);
+        let thumb_fill = if p.dark { Color32::from_white_alpha(32) } else { Color32::from_white_alpha(150) };
+        painter.rect_filled(thumb, CornerRadius::same(6), thumb_fill);
         let hover_i = resp.hover_pos().map(|pos| ((pos.x - rect.left() - 2.0) / seg_w).floor());
         for (i, g) in galleys.into_iter().enumerate() {
             #[expect(clippy::cast_precision_loss, reason = "few segments")]
@@ -104,7 +104,7 @@ impl Widget for Switch<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let p = Palette::get(ui.ctx());
         let galley = self.label.into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, TextStyle::Body);
-        let track = vec2(30.0, 18.0);
+        let track = vec2(42.0, 24.0);
         let gap = if galley.size().x > 0.0 { 8.0 } else { 0.0 };
         let size = vec2(track.x + gap + galley.size().x, track.y.max(galley.size().y));
         let (rect, mut resp) = ui.allocate_exact_size(size, Sense::click());
@@ -117,14 +117,14 @@ impl Widget for Switch<'_> {
             let t = ui.ctx().animate_bool_with_time(resp.id, *self.on, 0.18);
             let tr = egui::Rect::from_min_size(pos2(rect.left(), rect.center().y - track.y / 2.0), track);
             let painter = ui.painter();
-            let fill = crate::paint::lerp(p.fill2, p.ok, t);
+            let fill = crate::paint::lerp(p.fill2, p.accent.gamma_multiply(0.42), t);
             let enabled = ui.is_enabled();
             let fill = if enabled { fill } else { fill.gamma_multiply(0.4) };
-            painter.rect(tr, CornerRadius::same(9), fill, Stroke::new(0.5, p.line_strong), StrokeKind::Inside);
-            let knob_x = egui::lerp((tr.left() + 9.0)..=(tr.right() - 9.0), t);
+            painter.rect_filled(tr, CornerRadius::same(12), fill);
+            let knob_x = egui::lerp((tr.left() + 12.0)..=(tr.right() - 12.0), t);
             let c = pos2(knob_x, tr.center().y);
-            painter.circle_filled(c + vec2(0.0, 0.5), 7.5, Color32::from_black_alpha(50));
-            painter.circle_filled(c, 7.0, Color32::WHITE);
+            painter.circle_filled(c + vec2(0.0, 0.5), 8.5, Color32::from_black_alpha(35));
+            painter.circle_filled(c, 8.0, Color32::from_rgb(235, 241, 247));
             let text_color = if enabled { p.text2 } else { p.text3 };
             painter.galley(pos2(tr.right() + gap, rect.center().y - galley.size().y / 2.0), galley, text_color);
         }
@@ -171,4 +171,27 @@ pub fn search_field(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> R
         }
     }
     resp
+}
+
+/// Native checkbox interaction with a quiet, neutral glass indicator.
+pub fn checkbox(ui: &mut Ui, checked: &mut bool, label: impl Into<WidgetText>) -> Response {
+    let p = Palette::get(ui.ctx());
+    ui.scope(|ui| {
+        let visuals = ui.visuals_mut();
+        let fill = if p.dark { Color32::from_white_alpha(26) } else { Color32::from_black_alpha(18) };
+        for state in [
+            &mut visuals.widgets.inactive,
+            &mut visuals.widgets.hovered,
+            &mut visuals.widgets.active,
+            &mut visuals.widgets.open,
+        ] {
+            state.bg_fill = fill;
+            state.weak_bg_fill = fill;
+            state.bg_stroke = Stroke::NONE;
+            state.fg_stroke = Stroke::new(1.3, p.text);
+            state.corner_radius = CornerRadius::same(4);
+        }
+        ui.checkbox(checked, label)
+    })
+    .inner
 }

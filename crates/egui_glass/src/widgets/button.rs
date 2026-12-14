@@ -1,14 +1,8 @@
 //! The push button: frosted, accent (primary) or ghost, with a press animation.
 
-use egui::{
-    Color32, CornerRadius, Response, Role, Sense, Stroke, StrokeKind, TextStyle, Ui, Widget, WidgetInfo, WidgetText,
-    vec2,
-};
+use egui::{Color32, CornerRadius, Response, Role, Sense, TextStyle, Ui, Widget, WidgetInfo, WidgetText, vec2};
 
-use crate::{
-    Palette,
-    paint::{gradient_rect, lerp, lighten},
-};
+use crate::{Palette, paint::lerp};
 
 /// The look of a [`Button`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -104,7 +98,7 @@ impl Widget for Button {
     fn ui(self, ui: &mut Ui) -> Response {
         let p = Palette::get(ui.ctx());
         let (h, pad, style): (f32, f32, TextStyle) =
-            if self.small { (22.0, 8.0, TextStyle::Small) } else { (28.0, 12.0, TextStyle::Button) };
+            if self.small { (22.0, 8.0, TextStyle::Small) } else { (32.0, 15.0, TextStyle::Button) };
         let galley = self.text.into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, style);
         let image_size = self.image.as_ref().map_or(egui::Vec2::ZERO, |(_, size)| *size);
         let gap = if image_size.x > 0.0 && galley.size().x > 0.0 { 6.0 } else { 0.0 };
@@ -120,22 +114,15 @@ impl Widget for Button {
         let rect = rect.shrink2(rect.size() * 0.02 * press);
         // Fades in and out instead of switching: the pointer crossing a tool bar reads calmer.
         let hover = ui.ctx().animate_bool_with_time(resp.id.with("hover"), enabled && resp.hovered(), 0.12);
-        let cr = CornerRadius::same(if self.small { 6 } else { 7 });
+        let cr = CornerRadius::same(if self.small { 6 } else { 9 });
         let painter = ui.painter();
         let dim = |c: Color32| if enabled { c } else { c.gamma_multiply(0.4) };
         let fg = if self.danger { p.danger } else { p.text };
         let text_color = match self.variant {
             Variant::Primary => {
-                let top = lighten(p.accent, 0.18 + 0.12 * hover);
-                let bottom = lighten(p.accent, 0.1 * hover);
-                if enabled {
-                    painter.add(
-                        egui::Shadow { offset: [0, 1], blur: 3, spread: 0, color: p.accent.gamma_multiply(0.45) }
-                            .as_shape(rect, cr),
-                    );
-                }
-                gradient_rect(painter, rect, cr, dim(top), dim(bottom));
-                p.on_accent()
+                let fill = p.accent.gamma_multiply(0.24 + 0.12 * hover);
+                painter.rect_filled(rect, cr, dim(fill));
+                fg
             }
             Variant::Ghost => {
                 let t = if self.selected { 1.0 } else { hover };
@@ -145,9 +132,8 @@ impl Widget for Button {
                 fg
             }
             Variant::Default => {
-                let fill = if self.selected { p.accent.gamma_multiply(0.28) } else { lerp(p.control, p.fill2, hover) };
-                let stroke = if self.selected { p.accent.gamma_multiply(0.6) } else { p.line_strong };
-                painter.rect(rect, cr, dim(fill), Stroke::new(1.0, dim(stroke)), StrokeKind::Inside);
+                let fill = if self.selected { p.accent.gamma_multiply(0.34) } else { lerp(p.control, p.fill2, hover) };
+                painter.rect_filled(rect, cr, dim(fill));
                 fg
             }
         };

@@ -114,3 +114,14 @@ pub fn lighten(c: Color32, t: f32) -> Color32 {
     let w = Color32::from_rgba_unmultiplied(255, 255, 255, a);
     lerp(Color32::from_rgba_unmultiplied(r, g, b, a), w, t)
 }
+
+/// Neutral ambient tint. Background color comes from the sampled wallpaper.
+pub fn glass_shape(ctx: &egui::Context, rect: Rect, radius: CornerRadius) -> egui::Shape {
+    let dark = ctx.global_style().visuals.dark_mode;
+    let fill = if dark {
+        Color32::from_rgba_unmultiplied(13, 18, 29, 128)
+    } else {
+        Color32::from_rgba_unmultiplied(247, 249, 252, 165)
+    };
+    RectShape::filled(rect, radius, fill).into()
+}

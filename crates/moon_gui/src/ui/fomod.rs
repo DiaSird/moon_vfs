@@ -1,7 +1,7 @@
 //! The FOMOD installer wizard: MO2's layout, a page of option groups on the left and the
 //! option under the mouse (description and picture) on the right; Back, Next or Install.
 
-use egui::{Align, Layout, RichText, ScrollArea, Ui};
+use egui::{Align, Color32, Frame, Layout, RichText, ScrollArea, Ui};
 use egui_glass::{Button, Palette, widgets};
 use moon_fomod::{ChoiceType, GroupKind, Wizard};
 use moon_i18n::{k, t, tf};
@@ -32,6 +32,7 @@ impl App {
             .as_ref()
             .map_or_else(Vec::new, |s| s.plugins().plugins().iter().map(|p| (p.name.clone(), p.enabled)).collect());
         let wizard = Wizard::new(fomod.config.clone(), plugins);
+
         self.info(tf(k::fomod::CHOOSE_OPTIONS_OF, &[("name", &ready.guess.name)]));
         self.fomod = Some(Box::new(FomodWindow { ready, wizard, focus: None }));
     }
@@ -43,10 +44,12 @@ impl App {
         let title = format!("Install {}", name.unwrap_or(&window.ready.guess.name));
         let mut open = true;
         let step = egui_glass::GlassWindow::new("fomod", title)
-            .size(820.0, 0.0)
+            .size(900.0, 0.0)
             .tall()
+            .overlay()
             .show(&self.ctx, &mut open, |ui| window.ui(ui))
             .unwrap_or(Step::Stay);
+
         match (step, open) {
             (Step::Install, _) => {
                 let Some(window) = self.fomod.take() else { return };
@@ -68,10 +71,14 @@ impl App {
 impl FomodWindow {
     fn ui(&mut self, ui: &mut Ui) -> Step {
         let p = Palette::get(ui.ctx());
+        ui.spacing_mut().item_spacing = egui::vec2(10.0, 8.0);
         self.header(ui, &p);
+        ui.add_space(8.0);
+
         if !self.wizard.requirements_met() {
             ui.label(RichText::new(t(k::fomod::THIS_INSTALLER_S_REQUIREMENTS_ARE_NOT_MET_IT_MAY)).color(p.warn));
         }
+
         // Bottom up: the buttons first, at the window's bottom whatever the page holds; the
         // page takes what is left above them (its own scroll areas, never past the buttons).
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
@@ -134,7 +141,7 @@ impl FomodWindow {
                 let line: Vec<String> = line.into_iter().flatten().collect();
                 ui.label(RichText::new(line.join(" · ")).color(p.text2));
                 if let Some(step) = self.wizard.page() {
-                    ui.label(RichText::new(&self.wizard.config().steps[step].name).size(16.0).strong());
+                    ui.label(RichText::new(&self.wizard.config().steps[step].name).size(22.0).strong());
                 }
             });
         });
@@ -166,35 +173,41 @@ impl FomodWindow {
                 let locked = ty == ChoiceType::NotUsable
                     || group.kind == GroupKind::All
                     || (chosen && ty == ChoiceType::Required);
-                let response = ui
-                    .horizontal(|ui| {
+
+                let dark = ui.visuals().dark_mode;
+                let fill = if chosen {
+                    p.accent.gamma_multiply(0.24)
+                } else if dark {
+                    Color32::from_white_alpha(8)
+                } else {
+                    Color32::from_black_alpha(5)
+                };
+
+                let row = Frame::new().fill(fill).corner_radius(10).inner_margin(8).show(ui, |ui| {
+                    ui.set_min_width(ui.available_width());
+                    ui.horizontal(|ui| {
                         let response = if radio {
                             ui.add_enabled(!locked, egui::RadioButton::new(chosen, &choice.name))
                         } else {
                             let mut on = chosen;
-                            ui.add_enabled(!locked, egui::Checkbox::new(&mut on, &choice.name))
+                            ui.add_enabled_ui(!locked, |ui| widgets::checkbox(ui, &mut on, &choice.name)).inner
                         };
-                        let badge = match ty {
-                            ChoiceType::Required => Some(("required", p.accent)),
-                            ChoiceType::Recommended => Some(("recommended", p.ok)),
-                            ChoiceType::CouldBeUsable => Some((t(k::fomod::MAY_NOT_WORK), p.warn)),
-                            ChoiceType::NotUsable => Some((t(k::fomod::NOT_USABLE), p.text3)),
-                            ChoiceType::Optional => None,
-                        };
-                        if let Some((text, color)) = badge {
-                            widgets::badge(ui, text, color);
-                        }
+                        choice_badge(ui, p, ty);
+
                         response
                     })
-                    .inner;
+                    .inner
+                });
+
+                let response = row.inner;
                 if response.clicked() {
                     self.wizard.toggle(step, g, c);
                 }
-                if response.hovered() || response.clicked() {
+                if row.response.hovered() || response.hovered() || response.clicked() {
                     self.focus = Some((g, c));
                 }
             }
-            ui.add_space(6.0);
+            ui.add_space(12.0);
         }
     }
 
@@ -210,13 +223,27 @@ impl FomodWindow {
         });
         let Some(choice) = focus.and_then(|(g, c)| groups.get(g)?.choices.get(c)) else { return };
         ScrollArea::vertical().id_salt("fomod_details").show(ui, |ui| {
-            ui.label(RichText::new(&choice.name).strong());
-            let text = if choice.description.is_empty() { t(k::fomod::NO_DESCRIPTION) } else { &choice.description };
-            ui.label(RichText::new(text).color(p.text2));
-            if let Some(path) = choice.image.as_deref().and_then(|i| fomod.file(i)) {
-                ui.add_space(6.0);
-                ui.add(egui::Image::from_uri(uri(&path)).max_width(ui.available_width()).max_height(240.0));
-            }
+            let dark = ui.visuals().dark_mode;
+            Frame::new()
+                .corner_radius(14)
+                .inner_margin(12)
+                .fill(if dark { Color32::from_white_alpha(9) } else { Color32::from_black_alpha(5) })
+                .show(ui, |ui| {
+                    ui.set_min_width(ui.available_width());
+                    ui.label(RichText::new(&choice.name).size(17.0).strong());
+                    let text =
+                        if choice.description.is_empty() { t(k::fomod::NO_DESCRIPTION) } else { &choice.description };
+                    ui.label(RichText::new(text).color(p.text2));
+                    if let Some(path) = choice.image.as_deref().and_then(|i| fomod.file(i)) {
+                        ui.add_space(6.0);
+                        ui.add(
+                            egui::Image::from_uri(uri(&path))
+                                .max_width(ui.available_width())
+                                .max_height(300.0)
+                                .corner_radius(9),
+                        );
+                    }
+                });
         });
     }
 }
@@ -226,4 +253,18 @@ impl FomodWindow {
 fn uri(path: &std::path::Path) -> String {
     let path = path.to_string_lossy().replace('\\', "/");
     if path.starts_with('/') { format!("file://{path}") } else { format!("file:///{path}") }
+}
+
+fn choice_badge(ui: &mut Ui, p: &Palette, ty: ChoiceType) {
+    let badge = match ty {
+        ChoiceType::Required => Some(("required", p.accent)),
+        ChoiceType::Recommended => Some(("recommended", p.ok)),
+        ChoiceType::CouldBeUsable => Some((t(k::fomod::MAY_NOT_WORK), p.warn)),
+        ChoiceType::NotUsable => Some((t(k::fomod::NOT_USABLE), p.text3)),
+        ChoiceType::Optional => None,
+    };
+
+    if let Some((text, color)) = badge {
+        widgets::badge(ui, text, color);
+    }
 }

@@ -4,10 +4,10 @@
 mod resize;
 mod title_bar;
 
-use egui::{Color32, CornerRadius, Rect, Stroke};
+use egui::{Color32, CornerRadius, Rect};
 
 pub use self::{
-    resize::{client_rect, resize_edges},
+    resize::{client_area, client_rect, resize_edges, set_client_area},
     title_bar::*,
 };
 use super::{Palette, paint};
@@ -140,19 +140,12 @@ pub fn paint_window(ctx: &egui::Context, s: &Surface<'_>) -> Rect {
     if let Some((tex, opacity)) = s.image {
         paint::cover_image(&painter, rect, cr, tex, Color32::WHITE.gamma_multiply(opacity.clamp(0.0, 1.0)));
         // A picture is sharp: sampled under a dialog it would show through, not frost.
-        frost = None;
+        frost = crate::frost::picture(ctx).and_then(|(blur, alpha)| {
+            if alpha >= 0.99 { Some((rect, paint::cover_uv(rect, &blur), blur, fill)) } else { None }
+        });
     }
     crate::frost::set_source(ctx, frost);
     painter.rect_filled(rect, cr, fill);
-    if s.custom_frame && radius > 0 {
-        painter.rect_stroke(rect.shrink(0.5), cr, Stroke::new(1.0, p.glass_border), egui::StrokeKind::Inside);
-        let r = f32::from(radius);
-        painter.hline(
-            (rect.left() + r)..=(rect.right() - r),
-            rect.top() + 1.0,
-            Stroke::new(1.0, p.glass_hi.gamma_multiply(0.6)),
-        );
-    }
     rect
 }
 

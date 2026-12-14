@@ -106,7 +106,7 @@ impl PlaceAskWindow {
         if let Some(error) = &self.error {
             ui.label(RichText::new(error).color(p.danger));
         }
-        ui.checkbox(&mut self.remember, t(k::install::WHERE_REMEMBER));
+        egui_glass::widgets::checkbox(ui, &mut self.remember, t(k::install::WHERE_REMEMBER));
         ui.add_space(8.0);
         let mut choice = Choice::Stay;
         ui.horizontal(|ui| {

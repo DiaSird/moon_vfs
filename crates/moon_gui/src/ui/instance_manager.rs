@@ -62,16 +62,13 @@ impl InstanceManager {
 }
 
 impl App {
-    pub(crate) fn instance_manager_window(&mut self, title_bar_size: egui::Rect) {
+    pub(crate) fn instance_manager_window(&mut self) {
         let Some(mut manager) = self.instance_manager.take() else { return };
         let mut open = true;
         // Switching closes the window from inside it: a flag apart from the title bar's.
         let mut keep = true;
         let ctx = self.ctx.clone();
-        let window = egui_glass::GlassWindow::new("instance_manager", t(k::instances::MANAGER))
-            .scroll()
-            .modal(0.8)
-            .backdrop_rect(title_bar_size);
+        let window = egui_glass::GlassWindow::new("instance_manager", t(k::instances::MANAGER)).scroll().modal(0.8);
         window.show(&ctx, &mut open, |ui| self.manager_body(ui, &mut manager, &mut keep));
 
         if open && keep {
@@ -206,7 +203,7 @@ impl App {
             ui.label(RichText::new(tf(k::instances::DELETE_Q, &[("name", &d.name)])).color(p.warn));
             match &m.own_mods {
                 Some(dir) => {
-                    ui.checkbox(&mut m.trash_mods, t(k::instances::TRASH_MODS));
+                    egui_glass::widgets::checkbox(ui, &mut m.trash_mods, t(k::instances::TRASH_MODS));
                     ui.label(RichText::new(dir.display().to_string()).small().color(p.text3));
                 }
                 None => {

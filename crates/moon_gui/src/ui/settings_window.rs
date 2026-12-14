@@ -45,7 +45,7 @@ impl App {
         self.nexus.handler = None; // MO2 or Vortex may have taken the links since
     }
 
-    pub(super) fn settings_window(&mut self, client: egui::Rect) {
+    pub(super) fn settings_window(&mut self) {
         if !self.show_settings {
             return;
         }
@@ -61,8 +61,7 @@ impl App {
         let mut edit_theme = false;
         // A handle of its own: the tabs borrow `self` mutably.
         let ctx = self.ctx.clone();
-        let settings =
-            egui_glass::GlassWindow::new("settings", t(k::settings::SETTINGS)).modal(0.8).backdrop_rect(client);
+        let settings = egui_glass::GlassWindow::new("settings", t(k::settings::SETTINGS)).modal(0.8);
         settings.show(&ctx, &mut open, |ui| {
             ui.scope(|ui| {
                 let mut bar = egui::style::ScrollStyle::solid();
@@ -211,7 +210,7 @@ fn look(ui: &mut Ui, s: &mut GuiSettings, themes: &crate::ui::theme_list::Themes
 fn background(ui: &mut Ui, s: &mut GuiSettings) {
     widgets::section_label(ui, t(k::settings::BACKGROUND_IMAGE));
     ui.horizontal(|ui| {
-        ui.checkbox(&mut s.background_enabled, t(k::settings::SHOW_BACKGROUND_IMAGE));
+        egui_glass::widgets::checkbox(ui, &mut s.background_enabled, t(k::settings::SHOW_BACKGROUND_IMAGE));
         ui.add_enabled(
             s.background_enabled,
             egui::TextEdit::singleline(&mut s.background_image)

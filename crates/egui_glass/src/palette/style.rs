@@ -14,7 +14,7 @@ impl Palette {
         v.weak_text_color = Some(self.text3);
         v.panel_fill = Color32::TRANSPARENT;
         v.window_fill = self.sheet;
-        v.window_stroke = Stroke::new(1.0, self.glass_border);
+        v.window_stroke = Stroke::NONE;
         v.window_corner_radius = CornerRadius::same(12);
         v.window_shadow = Shadow { offset: [0, 18], blur: 48, spread: 0, color: self.shadow };
         // Menus and popups float well above the window: a wide, soft shadow and round corners.
@@ -24,7 +24,7 @@ impl Palette {
         v.text_edit_bg_color = Some(self.fill2);
         v.faint_bg_color = self.fill;
         v.selection.bg_fill = self.accent.gamma_multiply(0.38);
-        v.selection.stroke = Stroke::new(1.0, self.accent);
+        v.selection.stroke = Stroke::new(1.0, self.accent.gamma_multiply(0.65));
         v.hyperlink_color = self.accent;
         v.warn_fg_color = self.warn;
         v.error_fg_color = self.danger;
@@ -35,25 +35,25 @@ impl Palette {
         let w = &mut v.widgets;
         w.noninteractive.bg_fill = Color32::TRANSPARENT;
         w.noninteractive.weak_bg_fill = self.fill;
-        w.noninteractive.bg_stroke = Stroke::new(1.0, self.line);
+        w.noninteractive.bg_stroke = Stroke::new(1.0, self.line.gamma_multiply(0.45));
         w.noninteractive.fg_stroke = Stroke::new(1.0, self.text2);
         w.inactive.bg_fill = self.fill2;
         w.inactive.weak_bg_fill = self.control;
-        w.inactive.bg_stroke = Stroke::new(1.0, self.line);
+        w.inactive.bg_stroke = Stroke::NONE;
         w.inactive.fg_stroke = Stroke::new(1.0, self.text);
         w.hovered.bg_fill = self.fill2;
         // Also the highlight of egui's own menu entries (submenus): a tint of the accent,
         // like `MenuItem`'s, readable with the normal text color.
-        w.hovered.weak_bg_fill = self.accent.gamma_multiply(0.35);
-        w.hovered.bg_stroke = Stroke::new(1.0, self.line_strong);
+        w.hovered.weak_bg_fill = self.accent.gamma_multiply(0.18);
+        w.hovered.bg_stroke = Stroke::NONE;
         w.hovered.fg_stroke = Stroke::new(1.5, self.text);
         w.active.bg_fill = self.fill2;
         w.active.weak_bg_fill = self.fill2;
-        w.active.bg_stroke = Stroke::new(1.0, self.accent);
+        w.active.bg_stroke = Stroke::NONE;
         w.active.fg_stroke = Stroke::new(2.0, self.text);
         w.open.bg_fill = self.fill2;
         w.open.weak_bg_fill = self.fill2;
-        w.open.bg_stroke = Stroke::new(1.0, self.line_strong);
+        w.open.bg_stroke = Stroke::NONE;
         w.open.fg_stroke = Stroke::new(1.0, self.text);
         for x in [&mut w.noninteractive, &mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
             x.corner_radius = r7;

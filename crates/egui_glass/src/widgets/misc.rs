@@ -1,8 +1,6 @@
 //! Small pieces: sidebar rows, badges, captions, hairlines, cards, status dots.
 
-use egui::{
-    Align2, Color32, CornerRadius, Frame, Margin, Response, RichText, Sense, Stroke, StrokeKind, Ui, pos2, vec2,
-};
+use egui::{Align2, Color32, CornerRadius, Frame, Margin, Response, RichText, Sense, Stroke, Ui, pos2, vec2};
 
 use crate::{
     Palette,
@@ -122,37 +120,24 @@ pub fn section_separator(ui: &mut Ui) {
 pub fn hline(ui: &mut Ui) {
     let p = Palette::get(ui.ctx());
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
-    ui.painter().hline(r.x_range(), r.center().y, Stroke::new(1.0, p.line));
+    ui.painter().hline(r.x_range(), r.center().y, Stroke::new(1.0, p.line.gamma_multiply(0.45)));
 }
 
 /// A vertical hairline between toolbar groups.
 pub fn vsep(ui: &mut Ui, height: f32) {
     let p = Palette::get(ui.ctx());
     let (r, _) = ui.allocate_exact_size(vec2(9.0, height), Sense::hover());
-    ui.painter().vline(r.center().x, r.y_range(), Stroke::new(1.0, p.line_strong));
+    ui.painter().vline(r.center().x, r.y_range(), Stroke::new(1.0, p.line.gamma_multiply(0.45)));
 }
 
 /// A card: a panel on the glass.
 pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {
     let p = Palette::get(ui.ctx());
-    let out = Frame::new()
-        .fill(p.fill)
-        .stroke(Stroke::new(1.0, p.line))
-        .corner_radius(CARD_RADIUS)
-        .inner_margin(Margin::same(10))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            add(ui)
-        });
-    // CSS glass's `inset 0 1px 0` highlight: the card reads as a raised pane, not a box.
-    let r = out.response.rect;
-    let corner = f32::from(CARD_RADIUS);
-    ui.painter().hline(
-        (r.left() + corner)..=(r.right() - corner),
-        r.top() + 1.0,
-        Stroke::new(1.0, p.glass_hi.gamma_multiply(0.5)),
-    );
-    out
+
+    Frame::new().fill(p.fill).corner_radius(CARD_RADIUS).inner_margin(Margin::same(10)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        add(ui)
+    })
 }
 
 const CARD_RADIUS: u8 = 10;
@@ -211,6 +196,5 @@ pub fn stacked_bar(ui: &mut Ui, parts: &[(usize, Color32)], width: f32, height: 
         ui.painter().rect_filled(seg, cr, *color);
         x += w;
     }
-    ui.painter().rect_stroke(rect, CornerRadius::same(r), Stroke::new(0.5, p.line_strong), StrokeKind::Inside);
     resp
 }

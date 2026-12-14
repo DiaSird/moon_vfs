@@ -45,7 +45,7 @@ use crate::app::App;
 
 impl App {
     pub(crate) fn draw(&mut self, ui: &mut Ui) {
-        let title_bar_size = self.title_bar(ui);
+        self.title_bar(ui);
         self.status_bar(ui);
 
         let opening = self.session.is_none().then(|| self.opening.clone()).flatten();
@@ -67,9 +67,9 @@ impl App {
                 }
             });
         });
-        self.instance_manager_window(title_bar_size);
+        self.instance_manager_window();
         self.new_game_window();
-        self.settings_window(title_bar_size);
+        self.settings_window();
         self.executables_window();
         self.mod_info_window();
         self.dialog_window();

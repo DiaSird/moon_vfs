@@ -6,8 +6,8 @@ use egui::{
 
 use crate::Palette;
 
-const MARGIN: i8 = 18;
-const RADIUS: u8 = 14;
+const MARGIN: i8 = 22;
+const RADIUS: u8 = 20;
 
 /// The screen height used by [`GlassWindow::tall`].
 pub const TALL_SHARE: f32 = 0.7;
@@ -25,6 +25,7 @@ pub struct GlassWindow {
     tall: bool,
     modal_share: Option<f32>,
     backdrop_rect: Option<Rect>,
+    overlay: bool,
     scroll: bool,
 }
 
@@ -40,6 +41,7 @@ impl GlassWindow {
             tall: false,
             modal_share: None,
             backdrop_rect: None,
+            overlay: false,
             scroll: false,
         }
     }
@@ -87,6 +89,17 @@ impl GlassWindow {
         self
     }
 
+    /// Open a centered modal using the configured size, percent or tall height.
+    #[inline]
+    pub const fn overlay(mut self) -> Self {
+        self.overlay = true;
+        self
+    }
+
+    fn is_modal(&self) -> bool {
+        self.overlay || self.modal_share.is_some()
+    }
+
     /// Restricts the modal backdrop to the given rectangle.
     ///
     /// Use the client area to exclude a custom application title bar.
@@ -109,9 +122,15 @@ impl GlassWindow {
             return None;
         }
 
-        let frame = Frame::window(&ctx.global_style()).inner_margin(MARGIN).corner_radius(RADIUS);
+        let frame = glass_frame(ctx);
 
-        if self.modal_share.is_some() {
+        if self.is_modal() {
+            let frame = frame.shadow(egui::epaint::Shadow {
+                offset: [0, 14],
+                blur: 36,
+                spread: 5,
+                color: Color32::from_black_alpha(150),
+            });
             return Some(self.show_modal(ctx, open, frame, add));
         }
 
@@ -131,9 +150,12 @@ impl GlassWindow {
     ) -> Option<R> {
         let fixed_height = size.y > 0.0;
 
+        let mut close = false;
+        let mut material = None;
         let window = egui::Window::new(&self.title)
             .id(self.id)
             .open(open)
+            .title_bar(false)
             .frame(frame)
             .collapsible(false)
             .resizable(true)
@@ -146,24 +168,29 @@ impl GlassWindow {
 
         let response = window.show(ctx, |ui| {
             let bounds = ui.available_rect_before_wrap();
+            material = Some(reserve_material(ui));
 
+            close = self.show_header(ui);
+            ui.add_space(12.0);
             self.show_subtitle(ui);
 
             if fixed_height {
-                let min = ui.cursor().min;
-                let body = Rect::from_min_max(min, bounds.max.max(min));
-
+                let body = remaining_body(ui, bounds);
                 self.show_body(ui, body, add)
             } else {
                 self.show_auto_body(ui, add)
             }
         });
 
-        let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
-        let popup_open = egui::Popup::is_any_open(ctx);
-        let on_top = response.as_ref().is_some_and(|r| ctx.top_layer_id() == Some(r.response.layer_id));
+        if let (Some(r), Some((painter, slot))) = (&response, material) {
+            paint_material(ctx, &painter, slot, r.response.rect, false);
+        }
 
-        if escape && !popup_open && on_top {
+        if close {
+            *open = false;
+        }
+
+        if response.as_ref().is_some_and(|r| escape_closes(ctx, r.response.layer_id)) {
             *open = false;
         }
 
@@ -173,10 +200,11 @@ impl GlassWindow {
     /// Shows a modal whose size is independent of its contents.
     fn show_modal<R>(&self, ctx: &Context, open: &mut bool, frame: Frame, add: impl FnOnce(&mut Ui) -> R) -> R {
         let viewport = ctx.content_rect();
-        let backdrop = self.backdrop_rect.unwrap_or(viewport).intersect(viewport);
+        let backdrop = self.backdrop_rect.unwrap_or_else(|| crate::chrome::client_area(ctx)).intersect(viewport);
 
         let size = self.content_size(backdrop.size());
         let mut close = false;
+        let mut material = None;
 
         let area = egui::Modal::default_area(self.id).constrain_to(backdrop);
 
@@ -185,11 +213,13 @@ impl GlassWindow {
         ctx.layer_painter(area.layer()).with_clip_rect(backdrop).rect_filled(
             backdrop,
             0.0,
-            Color32::from_black_alpha(160),
+            Color32::from_black_alpha(145),
         );
 
         let response =
             egui::Modal::new(self.id).area(area).frame(frame).backdrop_color(Color32::TRANSPARENT).show(ctx, |ui| {
+                material = Some(reserve_material(ui));
+
                 // Establish finite bounds before laying out content.
                 ui.set_min_size(size);
                 ui.set_max_size(size);
@@ -201,11 +231,13 @@ impl GlassWindow {
                 self.show_subtitle(ui);
                 ui.add_space(10.0);
 
-                let min = ui.cursor().min;
-                let body = Rect::from_min_max(min, bounds.max.max(min));
-
+                let body = remaining_body(ui, bounds);
                 self.show_body(ui, body, add)
             });
+
+        if let Some((painter, slot)) = material {
+            paint_material(ctx, &painter, slot, response.response.rect, true);
+        }
 
         if close || response.should_close() {
             *open = false;
@@ -216,19 +248,21 @@ impl GlassWindow {
 
     /// Shows the modal title and close button.
     fn show_header(&self, ui: &mut Ui) -> bool {
-        ui.horizontal_top(|ui| {
-            ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                let close = close_button(ui);
+        let p = Palette::get(ui.ctx());
+        let width = ui.available_width();
+        let (rect, _) = ui.allocate_exact_size(vec2(width, 28.0), Sense::hover());
+        let close = close_button(ui, self.id, rect, &p);
 
-                ui.with_layout(Layout::left_to_right(Align::Min), |ui| {
-                    ui.add(egui::Label::new(RichText::new(&self.title).size(17.0).strong()).truncate());
-                });
-
-                close
-            })
-            .inner
-        })
-        .inner
+        let title_rect = rect.shrink2(vec2(38.0, 0.0));
+        ui.painter().with_clip_rect(title_rect).text(
+            rect.center(),
+            Align2::CENTER_CENTER,
+            &self.title,
+            egui::FontId::proportional(14.0),
+            p.text,
+        );
+        ui.painter().hline(rect.x_range(), rect.bottom(), Stroke::new(1.0, p.line.gamma_multiply(0.45)));
+        close
     }
 
     /// Shows the optional subtitle.
@@ -288,27 +322,74 @@ impl GlassWindow {
 
         size.x = size.x.max(self.min_width).min(available.x);
 
-        size.y = if self.modal_share.is_some() {
-            size.y.max(80.0).min(available.y)
-        } else {
-            size.y.max(0.0).min(available.y)
-        };
+        size.y = if self.is_modal() { size.y.max(80.0).min(available.y) } else { size.y.max(0.0).min(available.y) };
 
         size
     }
 }
 
-/// A round × button. Returns whether it was clicked.
-fn close_button(ui: &mut Ui) -> bool {
-    let p = Palette::get(ui.ctx());
+fn remaining_body(ui: &Ui, bounds: Rect) -> Rect {
+    let min = ui.cursor().min;
+    Rect::from_min_max(min, bounds.max.max(min))
+}
 
-    let (rect, resp) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::click());
-    let hover = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.12);
-    ui.painter().circle_filled(rect.center(), 11.0, p.fill2.gamma_multiply(0.6 + 0.4 * hover));
-    let c = rect.center();
-    let d = 3.6;
-    let stroke = Stroke::new(1.5, if resp.hovered() { p.text } else { p.text2 });
-    ui.painter().line_segment([c + vec2(-d, -d), c + vec2(d, d)], stroke);
-    ui.painter().line_segment([c + vec2(-d, d), c + vec2(d, -d)], stroke);
-    resp.on_hover_text("Close (Esc)").clicked()
+fn reserve_material(ui: &Ui) -> (egui::Painter, egui::layers::ShapeIdx) {
+    let painter = ui.ctx().layer_painter(ui.layer_id());
+    let slot = painter.add(egui::Shape::Noop);
+
+    (painter, slot)
+}
+
+fn escape_closes(ctx: &Context, layer: egui::LayerId) -> bool {
+    ctx.input(|i| i.key_pressed(egui::Key::Escape))
+        && !egui::Popup::is_any_open(ctx)
+        && ctx.top_layer_id() == Some(layer)
+}
+
+fn close_button(ui: &mut Ui, id: Id, rect: Rect, p: &Palette) -> bool {
+    let center = rect.right_center() - vec2(17.0, 0.0);
+    let close_rect = Rect::from_center_size(center, vec2(34.0, 28.0));
+    let response = ui.interact(close_rect, id.with("glass_close"), Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), "Close"));
+    let hover = ui.ctx().animate_bool_with_time(response.id, response.hovered(), 0.12);
+    ui.painter().rect_filled(close_rect, 7.0, p.fill2.gamma_multiply(hover));
+    let stroke = Stroke::new(1.5, crate::paint::lerp(p.text2, p.text, hover));
+    ui.painter().line_segment([center - vec2(4.5, 4.5), center + vec2(4.5, 4.5)], stroke);
+    ui.painter().line_segment([center + vec2(-4.5, 4.5), center + vec2(4.5, -4.5)], stroke);
+    response.on_hover_text("Close (Esc)").clicked()
+}
+
+/// Frosted material approximation; does not sample the framebuffer.
+fn glass_frame(ctx: &Context) -> Frame {
+    let dark = ctx.global_style().visuals.dark_mode;
+    Frame::window(&ctx.global_style())
+        .inner_margin(MARGIN)
+        .corner_radius(RADIUS)
+        .fill(Color32::TRANSPARENT)
+        .stroke(Stroke::NONE)
+        .shadow(egui::epaint::Shadow {
+            offset: [0, 12],
+            blur: 32,
+            spread: 2,
+            color: Color32::from_black_alpha(if dark { 105 } else { 48 }),
+        })
+}
+
+/// Paint the final window bounds into the slot reserved before its content.
+fn paint_material(ctx: &Context, painter: &egui::Painter, slot: egui::layers::ShapeIdx, rect: Rect, modal: bool) {
+    let radius = egui::CornerRadius::same(RADIUS);
+    let mut shapes = Vec::new();
+
+    if let Some(source) = crate::frost::optical_source(ctx, rect, radius) {
+        shapes.push(source);
+    }
+    shapes.push(crate::paint::glass_shape(ctx, rect, radius));
+
+    if modal {
+        let dark = ctx.global_style().visuals.dark_mode;
+        let tint = if dark { Color32::from_white_alpha(12) } else { Color32::from_white_alpha(28) };
+        shapes.push(egui::epaint::RectShape::filled(rect, radius, tint).into());
+    }
+
+    painter.set(slot, egui::Shape::Vec(shapes));
 }
