@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use mlua::{Lua, Table};
+use moon_glob::Pattern;
 
 use crate::{api::bind, tree};
 
@@ -18,6 +19,7 @@ pub(crate) fn add(lua: &Lua, game: &Table, data_dir: String, fake: Option<Vec<St
         if parts.contains(&"**") {
             return Err(mlua::Error::runtime("glob: `**` reads the whole game; name each folder (`*` matches one)"));
         }
+        let parts = compile(&parts).map_err(mlua::Error::external)?;
         Ok(match &fake {
             Some(files) => in_listing(files, &parts),
             None => on_disk(Path::new(&data_dir), &parts),
@@ -25,8 +27,12 @@ pub(crate) fn add(lua: &Lua, game: &Table, data_dir: String, fake: Option<Vec<St
     })
 }
 
+fn compile(parts: &[&str]) -> Result<Vec<Pattern>, moon_glob::PatternError> {
+    parts.iter().map(|part| Pattern::new(part)).collect()
+}
+
 /// Walk folder by folder: only the folders a pattern part matches are read.
-fn on_disk(root: &Path, parts: &[&str]) -> Vec<String> {
+fn on_disk(root: &Path, parts: &[Pattern]) -> Vec<String> {
     let mut found = vec![String::new()];
     for part in parts {
         let mut next = Vec::new();
@@ -34,7 +40,7 @@ fn on_disk(root: &Path, parts: &[&str]) -> Vec<String> {
             let Ok(entries) = std::fs::read_dir(root.join(rel)) else { continue };
             for entry in entries.filter_map(Result::ok) {
                 let name = entry.file_name().to_string_lossy().into_owned();
-                if tree::glob(part, &name) && next.len() < LIMIT {
+                if part.matches(&name) && next.len() < LIMIT {
                     next.push(if rel.is_empty() { name } else { format!("{rel}/{name}") });
                 }
             }
@@ -46,7 +52,7 @@ fn on_disk(root: &Path, parts: &[&str]) -> Vec<String> {
 }
 
 /// [`on_disk`] over a test's list of files (their folders count as entries too).
-fn in_listing(files: &[String], parts: &[&str]) -> Vec<String> {
+fn in_listing(files: &[String], parts: &[Pattern]) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for file in files {
         let segments: Vec<&str> = file.split('/').collect();
@@ -54,7 +60,7 @@ fn in_listing(files: &[String], parts: &[&str]) -> Vec<String> {
             continue;
         }
         let path = segments[..parts.len()].join("/");
-        let hit = parts.iter().zip(&segments).all(|(p, s)| tree::glob(p, s));
+        let hit = parts.iter().zip(&segments).all(|(p, s)| p.matches(s));
         if hit && !found.iter().any(|f| f.eq_ignore_ascii_case(&path)) {
             found.push(path);
         }
@@ -72,8 +78,8 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(tmp.path().join("Game/Content/Paks")).unwrap();
         std::fs::create_dir_all(tmp.path().join("Engine/Content")).unwrap();
-        assert_eq!(on_disk(tmp.path(), &["*", "Content", "Paks"]), ["Game/Content/Paks"]);
+        assert_eq!(on_disk(tmp.path(), &compile(&["*", "Content", "Paks"]).unwrap()), ["Game/Content/Paks"]);
         let listing = ["Game/Content/Paks/a.pak".to_owned(), "Engine/Binaries/x.dll".to_owned()];
-        assert_eq!(in_listing(&listing, &["*", "content", "paks"]), ["Game/Content/Paks"]);
+        assert_eq!(in_listing(&listing, &compile(&["*", "content", "paks"]).unwrap()), ["Game/Content/Paks"]);
     }
 }

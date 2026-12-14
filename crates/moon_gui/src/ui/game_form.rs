@@ -197,7 +197,7 @@ impl App {
 impl GameForm {
     pub(crate) fn valid_save_glob(&self) -> bool {
         let glob = self.save_glob.trim();
-        !glob.contains(['/', '\\']) && glob::Pattern::new(glob).is_ok()
+        !glob.contains(['/', '\\']) && moon_glob::Pattern::new(glob).is_ok()
     }
 
     /// Whether both hold the same values (the folders worked out aside).

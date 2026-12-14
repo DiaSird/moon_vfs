@@ -120,25 +120,6 @@ pub(crate) fn clean(path: &str) -> mlua::Result<String> {
     Ok(parts.join("/"))
 }
 
-/// `*` (inside a folder), `**` (across folders; `**/` also matches no folder) and `?`;
-/// letter case is ignored.
-pub(crate) fn glob(pattern: &str, path: &str) -> bool {
-    fn at(p: &[char], s: &[char]) -> bool {
-        match p {
-            [] => s.is_empty(),
-            ['*', '*', '/', rest @ ..] => {
-                at(rest, s) || s.iter().enumerate().any(|(i, c)| *c == '/' && at(rest, &s[i + 1..]))
-            }
-            ['*', '*', rest @ ..] => (0..=s.len()).any(|i| at(rest, &s[i..])),
-            ['*', rest @ ..] => (0..=s.len()).take_while(|&i| i == 0 || s[i - 1] != '/').any(|i| at(rest, &s[i..])),
-            ['?', rest @ ..] => s.first().is_some_and(|c| *c != '/') && at(rest, &s[1..]),
-            [c, rest @ ..] => s.first() == Some(c) && at(rest, &s[1..]),
-        }
-    }
-    let chars = |t: &str| t.to_lowercase().chars().collect::<Vec<_>>();
-    at(&chars(pattern), &chars(path))
-}
-
 impl LuaTy for Tree {
     fn ty() -> String {
         "moon.Tree".to_owned()
@@ -163,8 +144,8 @@ impl UserData for Tree {
         });
         bind::method(methods, CLASS, "find", |_, this, path: String| Ok(this.find(&clean(&path)?)));
         bind::method(methods, CLASS, "glob", |_, this, pattern: String| {
-            let pattern = pattern.replace('\\', "/");
-            let found = this.current().into_iter().filter(|p| glob(&pattern, p));
+            let pattern = moon_glob::Pattern::new(&pattern.replace('\\', "/")).map_err(mlua::Error::external)?;
+            let found = this.current().into_iter().filter(|p| pattern.matches(p));
             Ok(found.map(|p| this.entry(p, false)).collect::<Vec<_>>())
         });
         // Move a folder's content up into its parent folder (a wrapper folder).
@@ -266,6 +247,7 @@ mod tests {
 
     #[test]
     fn globs_follow_folders() {
+        let glob = |p: &str, s: &str| moon_glob::Pattern::new(p).unwrap().matches(s);
         assert!(glob("**/*.pak", "a.pak") && glob("**/*.pak", "x/y/A.PAK"));
         assert!(glob("*.pak", "a.pak") && !glob("*.pak", "x/a.pak"));
         assert!(glob("natives/**", "natives/stm/x.tex") && !glob("a?c", "a/c"));

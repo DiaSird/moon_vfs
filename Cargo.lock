@@ -1741,12 +1741,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "glob"
-version = "0.3.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
-
-[[package]]
 name = "glow"
 version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2681,6 +2675,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "moon_glob"
+version = "0.2.2"
+
+[[package]]
 name = "moon_grid"
 version = "0.0.0"
 dependencies = [
@@ -2702,12 +2700,12 @@ dependencies = [
  "egui_extras",
  "egui_glass",
  "exe_icon",
- "glob",
  "image",
  "moon_archive",
  "moon_core",
  "moon_deploy",
  "moon_fomod",
+ "moon_glob",
  "moon_grid",
  "moon_i18n",
  "moon_loot",
@@ -2752,6 +2750,7 @@ version = "0.2.2"
 dependencies = [
  "crossbeam-channel",
  "mlua",
+ "moon_glob",
  "serde",
  "serde_json",
  "tempfile",

@@ -74,14 +74,13 @@ fn depth(game: &moon_core::GameDef) -> usize {
 }
 
 /// Match file names before opening any save headers.
-fn read_saves(dir: &Path, game: &moon_core::GameDef) -> Result<Vec<Save>, glob::PatternError> {
-    let pattern = (!game.save_glob.is_empty()).then(|| glob::Pattern::new(&game.save_glob)).transpose()?;
-    let options = glob::MatchOptions { case_sensitive: false, ..glob::MatchOptions::new() };
+fn read_saves(dir: &Path, game: &moon_core::GameDef) -> Result<Vec<Save>, moon_glob::PatternError> {
+    let pattern = (!game.save_glob.is_empty()).then(|| moon_glob::Pattern::new(&game.save_glob)).transpose()?;
     let ext = &game.save_ext;
     let mut saves: Vec<Save> = files_below(dir, depth(game))
         .into_iter()
         .filter(|path| match &pattern {
-            Some(glob) => path.file_name().is_some_and(|name| glob.matches_path_with(Path::new(name), options)),
+            Some(glob) => path.file_name().and_then(|name| name.to_str()).is_some_and(|name| glob.matches(name)),
             None => ext.is_empty() || path.extension().is_some_and(|x| x.eq_ignore_ascii_case(ext)),
         })
         .map(|path| {

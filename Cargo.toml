@@ -16,22 +16,21 @@ repository   = "https://github.com/SARDONYX-sard/moon_vfs"
 # workspace members
 bethesda_save = { path = "crates/bethesda_save" }
 egui_glass    = { path = "crates/egui_glass" }
-# The INI editor's text area; pinned: the crate has no releases.
-egui_code_editor = { git = "https://github.com/SARDONYX-sard/egui_widgets", rev = "2d1faaf0a81b3ac1b3f2f584d7245f814da70965", features = ["vim"] }
-exe_icon         = { path = "crates/exe_icon" }
-moon_archive     = { path = "crates/moon_archive" }
-moon_core        = { path = "crates/moon_core" }
-moon_deploy      = { path = "crates/moon_deploy" }
-moon_grid        = { path = "crates/moon_grid" }
-moon_i18n        = { path = "crates/moon_i18n" }
-moon_loot        = { path = "crates/moon_loot" }
-moon_lua         = { path = "crates/moon_lua" }
-moon_nexus       = { path = "crates/moon_nexus" }
-moon_fomod       = { path = "crates/moon_fomod" }
-moon_game_db     = { path = "crates/moon_game_db" }
-moon_overlay     = { path = "crates/moon_overlay" }
-moon_steam       = { path = "crates/moon_steam" }
-moon_store       = { path = "crates/moon_store" }
+exe_icon      = { path = "crates/exe_icon" }
+moon_archive  = { path = "crates/moon_archive" }
+moon_core     = { path = "crates/moon_core" }
+moon_deploy   = { path = "crates/moon_deploy" }
+moon_fomod    = { path = "crates/moon_fomod" }
+moon_game_db  = { path = "crates/moon_game_db" }
+moon_glob     = { path = "crates/moon_glob" }
+moon_grid     = { path = "crates/moon_grid" }
+moon_i18n     = { path = "crates/moon_i18n" }
+moon_loot     = { path = "crates/moon_loot" }
+moon_lua      = { path = "crates/moon_lua" }
+moon_nexus    = { path = "crates/moon_nexus" }
+moon_overlay  = { path = "crates/moon_overlay" }
+moon_steam    = { path = "crates/moon_steam" }
+moon_store    = { path = "crates/moon_store" }
 
 eframe = { version = "0.38.0", default-features = false }
 egui   = { version = "0.38.0", features = ["monochrome_emoji_fonts"] }
@@ -40,50 +39,51 @@ egui_extras = { version = "0.38.0", default-features = false, features = ["file"
 
 crossbeam-channel = "0.5.17"
 dirs              = "7.0.0"
-glob              = "0.3.4"
-libloading        = "0.9.1"
-# Lua plugins; vendored: no system Lua needed on any platform.
-mlua = { version = "0.12.3", features = ["lua54", "vendored"] }
+# The INI editor's text area; pinned: the crate has no releases.
+egui_code_editor = { git = "https://github.com/SARDONYX-sard/egui_widgets", rev = "2d1faaf0a81b3ac1b3f2f584d7245f814da70965", features = ["vim"] }
+image            = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png"] }
+keyring          = "4.2.0"
+keyring-core     = "1.1.0"
+libloading       = "0.9.1"
+# LOOT's sorting (masterlist rules, plugin overlaps); GPL-3.0-or-later like this project.
+libloot = "0.29.8"
 # Skyrim SE saves compress their body with LZ4 blocks.
 lz4_flex = { version = "0.14.2", default-features = false, features = ["safe-decode", "std"] }
-# LOOT's sorting (masterlist rules, plugin overlaps); GPL-3.0-or-later like this project.
-libloot      = "0.29.8"
-mslnk        = "0.1.8"
-open         = "5.4.5"
-parking_lot  = "0.13.0"
-rayon        = "1.12.0"
-rfd          = "0.18.0"
-rmp-serde    = "1.3.1"
-rusqlite     = { version = "0.44.0", features = ["bundled"] }
-rustc-hash   = "2.1.4"
-sevenz-rust2 = { version = "0.27.0", default-features = false, features = ["aes256", "bzip2", "ppmd", "util"] }
-serde        = { version = "1.0.230", features = ["derive"] }
-serde_json   = "1.0.157"
 # Checks the downloaded usvfs release of `cargo xtask dist`.
-md-5            = "0.11.0"
+md-5 = "0.11.0"
+# Lua plugins; vendored: no system Lua needed on any platform.
+mlua            = { version = "0.12.3", features = ["lua54", "vendored"] }
+mslnk           = "0.1.8"
+open            = "5.4.5"
+parking_lot     = "0.13.0"
+rayon           = "1.12.0"
+rfd             = "0.18.0"
+rmp-serde       = "1.3.1"
+roxmltree       = "0.21.2"
+rusqlite        = { version = "0.44.0", features = ["bundled"] }
+rustc-hash      = "2.1.4"
+serde           = { version = "1.0.230", features = ["derive"] }
+serde_json      = "1.0.157"
+sevenz-rust2    = { version = "0.27.0", default-features = false, features = ["aes256", "bzip2", "ppmd", "util"] }
 sha2            = "0.11.3"
 smallvec        = "2.0.0-rc.1"
 sys-locale      = "0.3.2"
 sysinfo         = { version = "0.40.5", default-features = false, features = ["system"] }
 tempfile        = "3.27.0"
+thiserror       = "2.0.21"
+toml            = "1.2.3"
 trash           = "5.4.0"
 unrar           = "0.5.8"
-thiserror       = "2.0.21"
-roxmltree       = "0.21.2"
-image           = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png"] }
 ureq            = { version = "3.6.0", features = ["json"] }
-keyring         = "4.2.0"
-keyring-core    = "1.1.0"
-toml            = "1.2.3"
 window-vibrancy = "0.8.1"
-winresource     = "0.1.34"
-zip             = { version = "9.9.0", default-features = false, features = ["aes-crypto", "bzip2", "deflate", "deflate64", "lzma", "xz", "zstd"] }
 windows-sys = { version = "0.101.0", features = [
   "Win32_Foundation",
   "Win32_Security",
   "Win32_System_Diagnostics_ToolHelp",
   "Win32_System_Threading",
 ] }
+winresource = "0.1.34"
+zip         = { version = "9.9.0", default-features = false, features = ["aes-crypto", "bzip2", "deflate", "deflate64", "lzma", "xz", "zstd"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn        = "deny"
