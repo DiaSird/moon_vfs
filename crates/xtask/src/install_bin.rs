@@ -99,21 +99,15 @@ mod tests {
     #[test]
     fn force_only_stops_the_installed_copy() {
         let dir = tempfile::tempdir().unwrap();
-        #[cfg(windows)]
-        let (source, ext) = {
-            let source = std::path::PathBuf::from(std::env::var_os("ComSpec").unwrap());
-            let ext = ".exe";
-            (source, ext)
-        };
-        #[cfg(unix)]
-        let (source, ext) = {
-            let source = std::path::PathBuf::from("/bin/cat");
-            let ext = "";
-            (source, ext)
-        };
 
-        let dest = dir.path().join(format!("test app{ext}"));
-        let other = dir.path().join(format!("other/test app{ext}"));
+        #[cfg(windows)]
+        let (source, name) = (std::path::PathBuf::from(std::env::var_os("ComSpec").unwrap()), "test app.exe");
+        #[cfg(unix)]
+        let (source, name) = (std::path::PathBuf::from("/bin/cat"), "cat");
+
+        let dest = dir.path().join("test app").join(name);
+        let other = dir.path().join("other/test app").join(name);
+
         let start = |path: &Path| {
             install(&source, path, false).unwrap();
             let mut command = Command::new(path);
@@ -121,17 +115,21 @@ mod tests {
             command.args(["/d", "/q", "/k"]);
             command.stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap()
         };
+
         let mut first = start(&dest);
         let mut second = start(&other);
 
         let update = dir.path().join("update");
         fs::write(&update, b"replacement").unwrap();
+
         #[cfg(windows)]
         assert!(install(&update, &dest, false).is_err());
+
         assert!(first.try_wait().unwrap().is_none());
         install(&update, &dest, true).unwrap();
         assert!(first.try_wait().unwrap().is_some());
         assert!(second.try_wait().unwrap().is_none());
+
         second.kill().unwrap();
         second.wait().unwrap();
         assert_eq!(fs::read(dest).unwrap(), b"replacement");
