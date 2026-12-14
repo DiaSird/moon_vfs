@@ -12,7 +12,11 @@ use moon_i18n::{k, t, tf};
 
 use crate::{
     app::{Action, App, InstanceOp},
-    ui::{exe_icons, new_game::NewGame},
+    ui::{
+        exe_icons,
+        icons::{self, Icon},
+        new_game::NewGame,
+    },
 };
 
 const LIST_WIDTH: f32 = 230.0;
@@ -36,6 +40,8 @@ pub(crate) struct InstanceManager {
     filter: String,
     /// The name field, edited before Rename.
     rename: String,
+    base_path: String,
+    game_path: String,
     /// Steam games without an instance, after "Detect Steam games".
     pub(crate) candidates: Option<Vec<SteamCandidate>>,
     confirm_delete: bool,
@@ -97,6 +103,8 @@ impl App {
         if m.details.as_ref().map(|d| &d.name) != m.selected.as_ref() {
             m.details = m.selected.as_deref().and_then(|name| self.details(name));
             m.rename = m.details.as_ref().map(|d| d.name.clone()).unwrap_or_default();
+            m.base_path = m.details.as_ref().map(|d| d.base.display().to_string()).unwrap_or_default();
+            m.game_path = m.details.as_ref().map(|d| d.game_dir.display().to_string()).unwrap_or_default();
         }
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
@@ -192,6 +200,7 @@ impl App {
 
     fn details_ui(&mut self, ui: &mut Ui, m: &mut InstanceManager, d: &Details, open: &mut bool) {
         let p = Palette::get(ui.ctx());
+        let editable = self.instance_paths_editable();
         Grid::new("instance_details").num_columns(3).spacing([8.0, 6.0]).show(ui, |ui| {
             ui.label(t(k::common::NAME));
             ui.add(egui::TextEdit::singleline(&mut m.rename).desired_width(PATH_WIDTH));
@@ -202,11 +211,24 @@ impl App {
             }
             ui.end_row();
             self.path_row(ui, t(k::instances::LOCATION), &d.location);
-            self.path_row(ui, t(k::instances::BASE_FOLDER), &d.base);
+            if let Some(path) =
+                edit_path_row(ui, &mut self.actions, t(k::instances::BASE_FOLDER), &mut m.base_path, &d.base, editable)
+            {
+                self.actions.push(Action::Instances(InstanceOp::SetPath(d.name.clone(), false, path)));
+            }
             ui.label(t(k::instances::GAME));
             ui.label(&d.game);
             ui.end_row();
-            self.path_row(ui, t(k::instances::GAME_LOCATION), &d.game_dir);
+            if let Some(path) = edit_path_row(
+                ui,
+                &mut self.actions,
+                t(k::instances::GAME_LOCATION),
+                &mut m.game_path,
+                &d.game_dir,
+                editable,
+            ) {
+                self.actions.push(Action::Instances(InstanceOp::SetPath(d.name.clone(), true, path)));
+            }
         });
         ui.add_space(8.0);
         if m.confirm_delete {
@@ -249,10 +271,55 @@ impl App {
         let text = path.display().to_string();
         let label = egui::Label::new(RichText::new(&text).small()).truncate();
         ui.add_sized([PATH_WIDTH, 18.0], label).on_hover_text(&text);
-        let exists = path.is_dir();
-        if ui.add_enabled(exists, Button::new(t(k::common::OPEN_FOLDER)).small().ghost()).clicked() {
-            self.actions.push(Action::Manage(crate::app::Manage::OpenPath(path.to_path_buf())));
-        }
+        open_folder_button(ui, &mut self.actions, path);
         ui.end_row();
+    }
+}
+
+fn edit_path_row(
+    ui: &mut Ui,
+    actions: &mut Vec<Action>,
+    label: &str,
+    text: &mut String,
+    current: &Path,
+    enabled: bool,
+) -> Option<PathBuf> {
+    ui.label(label);
+    let response = ui.add_enabled(enabled, egui::TextEdit::singleline(text).desired_width(PATH_WIDTH));
+    let commit = response.lost_focus() || (response.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
+
+    let picked = ui
+        .horizontal(|ui| {
+            let picked = if ui.add_enabled(enabled, Button::new("…").small().ghost()).clicked() {
+                rfd::FileDialog::new().set_title(label).set_directory(current).pick_folder()
+            } else {
+                None
+            };
+            let path = picked.clone().unwrap_or_else(|| PathBuf::from(text.trim()));
+            open_folder_button(ui, actions, &path);
+            picked
+        })
+        .inner;
+    ui.end_row();
+
+    if let Some(path) = picked {
+        *text = path.display().to_string();
+        return (path != current).then_some(path);
+    }
+    if enabled && commit && text.as_str() != current.to_string_lossy().as_ref() {
+        return Some(PathBuf::from(text.trim()));
+    }
+    None
+}
+
+fn open_folder_button(ui: &mut Ui, actions: &mut Vec<Action>, path: &Path) {
+    let response = ui.add_enabled(path.is_dir(), icons::small(Icon::Folder));
+    if response
+        .on_hover_ui(egui_glass::frost::tooltip_contents(|ui| {
+            ui.label(t(k::common::OPEN_FOLDER));
+        }))
+        .clicked()
+    {
+        actions.push(Action::Manage(crate::app::Manage::OpenPath(path.to_path_buf())));
     }
 }

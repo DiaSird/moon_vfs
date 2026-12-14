@@ -11,6 +11,7 @@ pub(crate) enum InstanceOp {
     /// Make an instance of a Steam game the manager listed.
     Create(Box<SteamCandidate>),
     Rename(String, String),
+    SetPath(String, bool, std::path::PathBuf),
     /// Forget an instance; its folders stay, except the mods folder given (moved to the
     /// recycle bin; only one `AppHome::own_mods_dir` allows).
     Remove(String, Option<std::path::PathBuf>),
@@ -55,6 +56,7 @@ impl App {
                 tf(k::instances::CREATED, &[("name", &name)])
             }),
             InstanceOp::Rename(from, to) => self.rename_instance(&from, &to),
+            InstanceOp::SetPath(name, game, path) => self.set_instance_path(&name, game, path),
             InstanceOp::Remove(name, mods) => {
                 if self.session.as_ref().is_some_and(|s| s.instance.name() == name) {
                     self.apply(super::Action::CloseInstance);
@@ -74,6 +76,39 @@ impl App {
             Ok(message) => self.info(message),
             Err(e) => self.error(e.to_string()),
         }
+    }
+
+    pub(crate) fn instance_paths_editable(&self) -> bool {
+        self.running.is_none()
+            && !self.jobs.is_busy()
+            && !self.downloading()
+            && !self.mod_edit_is_running()
+            && !self.sorting
+            && self.fomod.is_none()
+            && self.place_ask.is_none()
+    }
+
+    fn set_instance_path(&mut self, name: &str, game: bool, path: std::path::PathBuf) -> moon_core::Result<String> {
+        if let Some(manager) = &mut self.instance_manager {
+            manager.select(Some(name.to_owned()));
+        }
+        if !self.instance_paths_editable() || !path.is_absolute() || !path.is_dir() {
+            return Err(moon_core::Error::Invalid(format!("Cannot change instance path: {}", path.display())));
+        }
+
+        let mut instance = moon_core::Instance::open(&self.home, &self.games, name)?;
+        if game {
+            instance.config.game_dir = path;
+        } else {
+            instance.config.base_dir = if path == instance.dir() { None } else { Some(path) };
+        }
+        instance.save()?;
+        self.exe_icons.clear();
+
+        if self.session.as_ref().is_some_and(|s| s.instance.name() == name) {
+            self.open_instance(name);
+        }
+        Ok(format!("Saved {name}"))
     }
 
     /// Rename, closing the instance first when it is the open one and opening it again after.
