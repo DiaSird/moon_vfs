@@ -63,6 +63,11 @@ impl InstanceManager {
 
 impl App {
     pub(crate) fn instance_manager_window(&mut self) {
+        // Keep the manager state while the add-game wizard owns the modal layer.
+        if self.new_game.is_some() {
+            return;
+        }
+
         let Some(mut manager) = self.instance_manager.take() else { return };
         let mut open = true;
         // Switching closes the window from inside it: a flag apart from the title bar's.
@@ -98,7 +103,7 @@ impl App {
                 ui.set_width(LIST_WIDTH);
                 widgets::search_field(ui, &mut m.filter, t(k::common::FILTER), LIST_WIDTH);
                 let needle = m.filter.to_lowercase();
-                ScrollArea::vertical().id_salt("instances").max_height(300.0).show(ui, |ui| {
+                ScrollArea::vertical().id_salt("instances").max_height(ui.available_height()).show(ui, |ui| {
                     for name in self.instances.clone() {
                         if !needle.is_empty() && !name.to_lowercase().contains(&needle) {
                             continue;
@@ -147,25 +152,30 @@ impl App {
     fn candidates_card(&mut self, ui: &mut Ui, candidates: &[SteamCandidate], p: &Palette) {
         ui.add_space(6.0);
         widgets::card(ui, |ui| {
-            widgets::section_label(ui, t(k::instances::STEAM_CANDIDATES));
-            if candidates.is_empty() {
-                ui.label(RichText::new(t(k::status::NO_NEW_STEAM_GAME)).color(p.text3));
-            }
-            ScrollArea::vertical().id_salt("steam_candidates").max_height(150.0).show(ui, |ui| {
-                for c in candidates {
-                    ui.horizontal(|ui| {
-                        let texture = c.game.program(&c.path).and_then(|exe| self.exe_icons.get(ui.ctx(), &exe));
-                        if let Some(image) = exe_icons::image(texture.as_ref(), 16.0) {
-                            ui.add(image);
-                        }
-                        ui.label(&c.game.name);
-                        ui.label(RichText::new(c.path.display().to_string()).small().color(p.text3));
-                        if ui.add(Button::new(t(k::instances::CREATE)).small()).clicked() {
-                            self.actions.push(Action::Instances(InstanceOp::Create(Box::new(c.clone()))));
+            egui::CollapsingHeader::new(t(k::instances::STEAM_CANDIDATES))
+                .id_salt("steam_candidates_header")
+                .default_open(true)
+                .show(ui, |ui| {
+                    if candidates.is_empty() {
+                        ui.label(RichText::new(t(k::status::NO_NEW_STEAM_GAME)).color(p.text3));
+                    }
+                    ScrollArea::vertical().id_salt("steam_candidates").max_height(150.0).show(ui, |ui| {
+                        for c in candidates {
+                            ui.horizontal(|ui| {
+                                let texture =
+                                    c.game.program(&c.path).and_then(|exe| self.exe_icons.get(ui.ctx(), &exe));
+                                if let Some(image) = exe_icons::image(texture.as_ref(), 16.0) {
+                                    ui.add(image);
+                                }
+                                ui.label(&c.game.name);
+                                ui.label(RichText::new(c.path.display().to_string()).small().color(p.text3));
+                                if ui.add(Button::new(t(k::instances::CREATE)).small()).clicked() {
+                                    self.actions.push(Action::Instances(InstanceOp::Create(Box::new(c.clone()))));
+                                }
+                            });
                         }
                     });
-                }
-            });
+                });
         });
     }
 

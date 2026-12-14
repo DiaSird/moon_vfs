@@ -162,6 +162,7 @@ impl App {
             .subtitle(t(k::new_game::A_STEAM_GAME_ANY_FOLDER_OR_AN_MO2_INSTANCE))
             .size(WINDOW, 0.0)
             .tall()
+            .overlay()
             .show(&self.ctx, &mut open, |ui| {
                 steps_header(ui, &wizard.step, &p);
                 if let Some(error) = &wizard.error {
