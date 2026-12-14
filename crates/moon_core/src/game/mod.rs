@@ -105,6 +105,12 @@ pub struct GameDef {
     /// `YakuzaParless.mlo` Parless reads is written for each run (see `parless`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub parless: bool,
+    /// The game's mods are loaded by Reloaded-II (Persona 3 Reload, Persona 5 Royal, Final
+    /// Fantasy XV / XVI): the VFS shows each mod in a folder of its own in Reloaded-II's mods
+    /// folder, and the program's `AppConfig.json` and the loader's injection are done for
+    /// each run (see `session::reloaded`); `data_dir` is not used.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reloaded: bool,
     /// Libraries to load into the game's programs once hooked; see [`ForceLoad`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub force_load: Vec<ForceLoad>,
@@ -209,6 +215,7 @@ impl From<&moon_game_db::Game> for GameDef {
             save_ext: g.save_ext.into(),
             save_glob: String::new(),
             parless: false,
+            reloaded: false,
             force_load: Vec::new(),
         }
     }

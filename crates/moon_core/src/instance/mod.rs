@@ -29,6 +29,8 @@ use crate::{
 
 /// Placeholder for the user's documents directory in a game's data directory.
 const DOCUMENTS: &str = "%DOCUMENTS%";
+/// A Reloaded-II game's mods folder below the instance when Reloaded-II is not set up.
+const RELOADED_MODS: &str = "reloaded_mods";
 
 /// The user's documents directory (Bethesda games keep INIs and saves in `My Games` there).
 pub fn documents_dir() -> Option<PathBuf> {
@@ -206,6 +208,12 @@ impl Instance {
     /// reach the data with `%GAME_PATH%/../../..` (Kingdom Hearts III), and usvfs takes a
     /// `..` in a link target as a folder of that name, so nothing would be overlaid.
     pub fn target_dir(&self) -> PathBuf {
+        // Reloaded-II reads mods from its own folder (`ReloadedII.json`), unless the instance
+        // names another; without Reloaded-II set up, a folder of the instance.
+        if self.game.reloaded && self.config.data_dir.is_none() {
+            return moon_reloaded::LoaderConfig::load()
+                .map_or_else(|| self.dir.join(RELOADED_MODS), |loader| clean(&loader.mods_dir));
+        }
         let data = self.config.data_dir.as_deref().unwrap_or(&self.game.data_dir);
         if let Some(rest) = data.strip_prefix(DOCUMENTS)
             && let Some(docs) = dirs::document_dir()

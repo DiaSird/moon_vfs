@@ -35,6 +35,8 @@ pub(crate) enum Action {
     ImportMo2,
     /// Read game definitions from MO2's game plugins.
     ImportMo2Games,
+    /// Take the open game's mods out of Reloaded-II's mods folder.
+    ImportReloaded,
     ExportMo2,
     SaveSettings,
     /// Run a Lua plugin's tool, by plugin id.
@@ -212,6 +214,13 @@ impl App {
             Action::Instances(op) => self.instance_op(op),
             Action::ImportMo2 => self.import_mo2(),
             Action::ImportMo2Games => self.import_mo2_games(),
+            Action::ImportReloaded => {
+                // On a job, as a rescan is: thousands of files are linked.
+                if let Some(session) = self.session.take() {
+                    self.scanning(session.instance.name());
+                    self.jobs.import_reloaded(session);
+                }
+            }
             Action::ExportMo2 => self.export_mo2(),
             Action::Manage(request) => self.manage(request),
             Action::ModTool(tool) => self.mod_tool(tool),
@@ -317,6 +326,14 @@ impl App {
                         None => self.error(tf(k::status::NO_PROGRAM_NAMED, &[("title", &title)])),
                     }
                 }
+            }
+            Done::ReloadedImported(session, result) => {
+                let (n, error) = match result {
+                    Ok(n) => (n, None),
+                    Err(e) => (0, Some(e)),
+                };
+                self.on_done(Done::Rescanned(session, error));
+                self.info(tf(k::status::IMPORTED_RELOADED, &[("n", &n.to_string())]));
             }
             Done::Rescanned(session, error) => {
                 self.opening = None;
@@ -498,10 +515,23 @@ impl App {
         // usvfs fails on a missing target with a bare "path not found" naming the first mod:
         // name the folder that is actually missing.
         let target = session.instance.target_dir();
-        if let Some(problem) = session.parless_problem() {
+        if let Some(problem) = session.parless_problem().or_else(|| session.reloaded_problem()) {
             self.error(problem);
             return;
         }
+        // Reloaded-II's mods folder may be new (Reloaded-II never ran with a mod).
+        if session.instance.game.reloaded
+            && let Err(e) = std::fs::create_dir_all(&target)
+        {
+            self.error(format!("{}: {e}", target.display()));
+            return;
+        }
+        // Not fatal: the loader reports them itself, and the other mods still load.
+        let warnings = session.reloaded_warnings();
+        if !warnings.is_empty() {
+            self.error(warnings.join("; "));
+        }
+        let Some(session) = &self.session else { return };
         // A Parless game's overlay folder is a folder of its own below the mods folder: made
         // (empty) so usvfs has a folder to show the mods in.
         if session.instance.game.parless
@@ -568,7 +598,7 @@ impl App {
             file_times: session.file_time_order(),
             tuning: (exe.cpu_affinity, exe.priority.map(priority)),
             lua: self.lua_call(),
-            force_load: session.instance.game.force_load.clone(),
+            force_load: session.force_load(),
             game_dir: session.instance.config.game_dir.clone(),
             root,
         };

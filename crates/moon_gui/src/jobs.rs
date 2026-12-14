@@ -5,7 +5,7 @@
 //! is woken when a result arrives, so an idle window does not spin.
 
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -19,6 +19,7 @@ use moon_overlay::{MountPlan, Overlay};
 
 mod early;
 mod install;
+mod reloaded;
 
 pub(crate) use install::{FomodReady, InstallLayout, PlaceAsk};
 
@@ -31,6 +32,8 @@ pub(crate) enum Done {
     /// The open instance's mods were scanned again (Refresh), and why the mod list could not
     /// be brought in line with the mods directory, if it could not.
     Rescanned(Box<Session>, Option<String>),
+    /// The open game's mods were taken from Reloaded-II: how many, or why it stopped.
+    ReloadedImported(Box<Session>, Result<usize, String>),
     /// A mod was installed into the mods directory, or the error.
     Installed(Result<moon_core::install::Installed, String>),
     /// A launched program exited: its title and (exit code, whether the profile's own INIs
@@ -374,6 +377,16 @@ impl Jobs {
                 // over ones of a crashed run go first).
                 let mut early = LinkBackend::new(state_dir.join("early"), link_mode);
                 early.unmount().map_err(|e| e.to_string())?;
+                // Reloaded-II's loader comes in only by being loaded into the game once hooked,
+                // which the link backend cannot do: the game would run without mods, silently.
+                let injects = |r: &moon_core::game::ForceLoad| {
+                    let dll = moon_core::moon_reloaded::bootstrap::DLL_FILE;
+                    r.libraries.iter().any(|l| Path::new(l).file_name().is_some_and(|n| n.eq_ignore_ascii_case(dll)))
+                };
+                if backend.name() == "link" && force_load.iter().any(injects) {
+                    let _ = backend.unmount();
+                    return Err("Reloaded-II's loader needs the usvfs backend (or Reloaded-II's ASI loader deployed in the game folder)".into());
+                }
                 let files = if backend.name() == "link" {
                     Vec::new()
                 } else {

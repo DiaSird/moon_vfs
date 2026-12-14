@@ -4,6 +4,10 @@
 // https://github.com/SRMM-Studio/ShinRyuModManager):
 // - Utils/Game.cs (the supported games and their program names)
 // - Utils/GamePath.cs (the program's folder and its `mods` folder)
+//
+// The Reloaded-II games written with reference to Reloaded-II (GPL-3.0,
+// https://github.com/Reloaded-Project/Reloaded-II):
+// - source/Reloaded.Mod.Loader.IO/Config/ApplicationConfig.cs (programs named by their file)
 
 //! Built-in game definitions.
 //!
@@ -53,9 +57,11 @@ pub(super) fn games() -> Vec<GameDef> {
             nexus_domain: nexus(id).0.into(),
             nexus_id: nexus(id).1,
             parless: false,
+            reloaded: false,
             force_load: Vec::new(),
         })
         .chain(PARLESS_GAMES.iter().map(|&(id, name, app, exe)| parless_game(id, name, app, exe)))
+        .chain(RELOADED_GAMES.iter().map(|&(id, name, app, exe)| reloaded_game(id, name, app, exe)))
         .collect()
 }
 
@@ -88,6 +94,28 @@ fn parless_game(id: &str, name: &str, app: u32, exe: &str) -> GameDef {
             binary: format!("{}/{exe}", crate::parless::PROGRAM_DIR),
         }],
         parless: true,
+        ..GameDef::default()
+    }
+}
+
+/// `(id, name, steam app id, program)` of games modded through Reloaded-II. The program is
+/// the one Reloaded-II is set up for (its file name is the program's id there).
+#[rustfmt::skip]
+const RELOADED_GAMES: &[(&str, &str, u32, &str)] = &[
+    ("finalfantasyxv",  "Final Fantasy XV Windows Edition", 637_650,   "ffxv_s.exe"),
+    ("finalfantasyxvi", "Final Fantasy XVI",                2_515_020, "ffxvi.exe"),
+    ("persona3reload",  "Persona 3 Reload",                 2_161_700, "P3R.exe"),
+    ("persona5royal",   "Persona 5 Royal",                  1_687_950, "P5R.exe"),
+];
+
+fn reloaded_game(id: &str, name: &str, app: u32, exe: &str) -> GameDef {
+    GameDef {
+        id: id.into(),
+        name: name.into(),
+        steam_ids: vec![app],
+        mo2_names: vec![name.into()],
+        executables: vec![ExecutableDef { title: name.into(), binary: exe.into() }],
+        reloaded: true,
         ..GameDef::default()
     }
 }

@@ -52,7 +52,11 @@ impl App {
         if let Some(session) = &self.session {
             let nexus = session.instance.game.nexus_domain.clone();
             let downloads = session.instance.downloads_dir();
+            let reloaded = session.instance.game.reloaded;
             self.item(ui, t(k::menu::file::CHANGE_INSTANCE), Action::InstanceManager);
+            if reloaded {
+                self.item(ui, t(k::menu::file::IMPORT_RELOADED), Action::ImportReloaded);
+            }
             if ui.add(MenuItem::new(t(k::menu::file::INSTALL_MOD))).clicked() {
                 ui.close();
                 let dialog = rfd::FileDialog::new().add_filter(t(k::common::ARCHIVES), &["zip", "7z", "rar"]);

@@ -15,6 +15,7 @@ mod order_sync;
 mod overwrite;
 mod parless;
 mod plugins;
+mod reloaded;
 pub mod root;
 
 pub use self::{
@@ -200,13 +201,19 @@ impl Session {
         self.layers.clear();
         self.layer_index.clear();
         let mut files: Vec<&ModFiles> = Vec::with_capacity(self.layers.capacity() + 1);
+        // Reloaded-II games: each mod in a folder of its name (see `MountPlan::nested`).
+        let nested = self.instance.game.reloaded;
+        let mut dirs: Vec<Option<&str>> = Vec::with_capacity(if nested { files.capacity() } else { 0 });
         for entry in self.profile.mods.active_layers() {
             self.layer_index.insert(entry.id, self.layers.len() as u32);
             self.layers.push(entry.id);
             files.push(self.scans.get(&entry.id).map_or(&empty, |s| s));
+            if nested {
+                dirs.push(Some(&entry.name));
+            }
         }
         files.push(&self.overwrite);
-        self.overlay = Overlay::resolve(files);
+        self.overlay = Overlay::resolve_in(files, &dirs);
         self.reconcile_plugins();
     }
 
@@ -257,6 +264,7 @@ impl Session {
             layers: self.profile.mods.active_layers().map(|e| mods_dir.join(&*e.name)).collect(),
             overwrite: Some(overwrite),
             extra: self.profile_links(),
+            nested: self.instance.game.reloaded,
         }
     }
 

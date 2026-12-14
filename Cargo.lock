@@ -2639,6 +2639,7 @@ dependencies = [
  "moon_fomod",
  "moon_game_db",
  "moon_overlay",
+ "moon_reloaded",
  "moon_steam",
  "moon_store",
  "rayon",
@@ -2788,6 +2789,17 @@ dependencies = [
  "rayon",
  "rustc-hash 2.1.4",
  "smallvec 2.0.0-rc.2",
+ "tempfile",
+]
+
+[[package]]
+name = "moon_reloaded"
+version = "0.0.0"
+dependencies = [
+ "dirs 7.0.0",
+ "rustc-hash 2.1.4",
+ "serde",
+ "serde_json",
  "tempfile",
 ]
 

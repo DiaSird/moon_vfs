@@ -162,7 +162,11 @@ impl Backend for UsvfsBackend {
         // usvfs lists the source to link it and fails on a missing one (error 3): a mod in the
         // list whose folder is gone gives nothing, as in MO2, and does not stop the launch.
         for layer in plan.layers.iter().filter(|l| l.is_dir()) {
-            self.link(layer, &plan.target, LINKFLAG_RECURSIVE)?;
+            match (plan.nested, layer.file_name()) {
+                // Reloaded-II: each mod in a folder of its own below the target.
+                (true, Some(name)) => self.link(layer, &plan.target.join(name), LINKFLAG_RECURSIVE)?,
+                _ => self.link(layer, &plan.target, LINKFLAG_RECURSIVE)?,
+            }
         }
         if let Some(overwrite) = &plan.overwrite {
             // Created on first launch, not with the instance: the user picks where data goes.
