@@ -98,7 +98,8 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
                 ui.end_row();
             });
             let resolved = (env.expand)(&exe.binary);
-            if !exe.binary.is_empty() && !resolved.is_file() {
+            // Game-relative executables may only exist after deployment.
+            if !exe.binary.is_empty() && !exe.binary.starts_with(GAME_DIR) && !resolved.is_file() {
                 ui.colored_label(p.warn, tf(k::executables::NOT_FOUND, &[("path", &resolved.display().to_string())]));
             }
 
@@ -144,9 +145,10 @@ pub(super) fn ui(ui: &mut Ui, exes: &mut Vec<Executable>, selected: &mut usize, 
 
 /// A path template field with a Browse button (file or folder).
 fn path_row(ui: &mut Ui, label: &str, value: &mut String, env: &Env<'_>, folder: bool) {
-    ui.label(label);
+    let hover = if folder { t(k::executables::START_IN_HINT) } else { t(k::executables::BINARY_HINT) };
+    ui.label(label).on_hover_text(hover);
     let hint = if folder { t(k::executables::PROGRAMS_FOLDER) } else { "%GAME_DIR%/game.exe" };
-    ui.add(egui::TextEdit::singleline(value).hint_text(hint).min_size(egui::vec2(300.0, 0.0)));
+    ui.add(egui::TextEdit::singleline(value).hint_text(hint).min_size(egui::vec2(300.0, 0.0))).on_hover_text(hover);
     if ui.add(Button::new(t(k::common::BROWSE)).small()).clicked() {
         let dialog = rfd::FileDialog::new().set_directory(env.game_dir);
         let picked = if folder { dialog.pick_folder() } else { dialog.pick_file() };

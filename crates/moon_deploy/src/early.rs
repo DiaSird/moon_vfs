@@ -66,7 +66,11 @@ pub fn proxies(plan: &MountPlan, overlay: &Overlay, program: &Path) -> Vec<Plann
     if below.is_empty() {
         return below;
     }
-    let imports = static_imports(program);
+    let source = plan.files(overlay).into_iter().find(|f| {
+        let norm = |p: &Path| moon_overlay::path::fold(&p.to_string_lossy());
+        norm(&plan.target.join(&f.rel)) == norm(program)
+    });
+    let imports = static_imports(source.as_ref().map_or(program, |f| f.source.as_path()));
     below.into_iter().filter(|f| imports.contains(&f.rel[prefix.len()..].to_ascii_lowercase())).collect()
 }
 

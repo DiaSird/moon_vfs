@@ -167,9 +167,11 @@ impl InstanceConfig {
 
     /// Resolve the saved selection, falling back to the first visible program.
     pub fn selected_program_index(&self) -> usize {
-        self.selected_program.as_ref().and_then(|title| {
-            self.executables.iter().position(|exe| !exe.hidden && &exe.title == title)
-        }).or_else(|| self.executables.iter().position(|exe| !exe.hidden)).unwrap_or(0)
+        self.selected_program
+            .as_ref()
+            .and_then(|title| self.executables.iter().position(|exe| !exe.hidden && &exe.title == title))
+            .or_else(|| self.executables.iter().position(|exe| !exe.hidden))
+            .unwrap_or(0)
     }
 
     /// Whether a plugin action is included in the default Actions submenu.
