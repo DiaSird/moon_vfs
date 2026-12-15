@@ -56,6 +56,10 @@ impl App {
             self.item(ui, t(k::menu::file::CHANGE_INSTANCE), Action::InstanceManager);
             if reloaded {
                 self.item(ui, t(k::menu::file::IMPORT_RELOADED), Action::ImportFromLoader);
+                if ui.add(MenuItem::new(t(k::menu::file::GAMEBANANA))).clicked() {
+                    ui.close();
+                    self.open_gamebanana();
+                }
             }
             if flagrum {
                 self.item(ui, t(k::menu::file::IMPORT_FLAGRUM), Action::ImportFromLoader);

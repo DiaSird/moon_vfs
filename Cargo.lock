@@ -2636,6 +2636,7 @@ version = "0.0.0"
 dependencies = [
  "dirs 7.0.0",
  "moon_archive",
+ "moon_deploy",
  "moon_flagrum",
  "moon_fomod",
  "moon_game_db",
@@ -2745,6 +2746,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "trash",
+ "ureq",
  "windows-sys 0.101.0",
  "winresource",
 ]
@@ -2814,6 +2816,15 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "moon_reloaded_boot"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -6035,6 +6046,7 @@ name = "xtask"
 version = "0.0.0"
 dependencies = [
  "moon_lua",
+ "sevenz-rust2",
  "sha2",
  "sysinfo",
  "tempfile",

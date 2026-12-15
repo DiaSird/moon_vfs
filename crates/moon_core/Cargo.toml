@@ -31,5 +31,8 @@ toml.workspace         = true
 zstd.workspace = true
 zip = { workspace = true, features = ["deflate"] }
 
+[target.'cfg(windows)'.dev-dependencies]
+moon_deploy.workspace = true
+
 [lints]
 workspace = true

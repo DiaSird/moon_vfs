@@ -18,6 +18,7 @@ use moon_deploy::{Backend, LaunchSpec, link::LinkBackend};
 use moon_overlay::{MountPlan, Overlay};
 
 mod backend;
+mod dotnet;
 mod early;
 mod install;
 mod loader;
@@ -366,6 +367,11 @@ impl Jobs {
                     let run = host.before_run(lua_run(&spec), snap.clone()).ok_or("cancelled by a plugin")?;
                     apply_run(&mut spec, run);
                 }
+                // Reloaded-II's loader runs on .NET: installed first when missing.
+                let libraries: Vec<String> = force_load.iter().flat_map(|r| r.libraries.iter().cloned()).collect();
+                if let Some(installed) = dotnet::ensure(&libraries)? {
+                    notes.push(format!("Installed {installed} for Reloaded-II's loader"));
+                }
                 // Restored when this closure returns, also on errors.
                 let _load_order = Replaced::write(load_order)?;
                 moon_core::plugins::set_file_times(&file_times).map_err(|e| e.to_string())?;
@@ -388,8 +394,7 @@ impl Jobs {
                 // Reloaded-II's loader comes in only by being loaded into the game once hooked,
                 // which the link backend cannot do: the game would run without mods, silently.
                 let injects = |r: &moon_core::game::ForceLoad| {
-                    let dll = moon_core::moon_reloaded::bootstrap::DLL_FILE;
-                    r.libraries.iter().any(|l| Path::new(l).file_name().is_some_and(|n| n.eq_ignore_ascii_case(dll)))
+                    r.libraries.iter().any(|l| moon_core::moon_reloaded::bootstrap::is_bootstrapper(Path::new(l)))
                 };
                 if backend.name() == "link" && force_load.iter().any(injects) {
                     let _ = backend.unmount();

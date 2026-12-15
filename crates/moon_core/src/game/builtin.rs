@@ -61,11 +61,12 @@ pub(super) fn games() -> Vec<GameDef> {
             nexus_id: nexus(id).1,
             parless: false,
             reloaded: false,
+            gamebanana: 0,
             flagrum: false,
             force_load: Vec::new(),
         })
         .chain(PARLESS_GAMES.iter().map(|&(id, name, app, exe)| parless_game(id, name, app, exe)))
-        .chain(RELOADED_GAMES.iter().map(|&(id, name, app, exe)| reloaded_game(id, name, app, exe)))
+        .chain(RELOADED_GAMES.iter().map(|&(id, name, app, exe, gb)| reloaded_game(id, name, app, exe, gb)))
         .chain(std::iter::once(flagrum_game()))
         .collect()
 }
@@ -103,13 +104,14 @@ fn parless_game(id: &str, name: &str, app: u32, exe: &str) -> GameDef {
     }
 }
 
-/// `(id, name, steam app id, program)` of games modded through Reloaded-II. The program is
-/// the one Reloaded-II is set up for (its file name is the program's id there).
+/// `(id, name, steam app id, program, GameBanana id)` of games modded through Reloaded-II.
+/// The program is the one Reloaded-II is set up for (its file name is the program's id
+/// there); GameBanana's id is 0 where it lists no Reloaded-II mods for the game.
 #[rustfmt::skip]
-const RELOADED_GAMES: &[(&str, &str, u32, &str)] = &[
-    ("finalfantasyxvi", "Final Fantasy XVI",                2_515_020, "ffxvi.exe"),
-    ("persona3reload",  "Persona 3 Reload",                 2_161_700, "P3R.exe"),
-    ("persona5royal",   "Persona 5 Royal",                  1_687_950, "P5R.exe"),
+const RELOADED_GAMES: &[(&str, &str, u32, &str, u32)] = &[
+    ("finalfantasyxvi", "Final Fantasy XVI",                2_515_020, "ffxvi.exe", 0),
+    ("persona3reload",  "Persona 3 Reload",                 2_161_700, "P3R.exe",   18_557),
+    ("persona5royal",   "Persona 5 Royal",                  1_687_950, "P5R.exe",   16_951),
 ];
 
 /// Final Fantasy XV Windows Edition, modded through Flagrum: its mods are built into the
@@ -128,7 +130,7 @@ fn flagrum_game() -> GameDef {
     }
 }
 
-fn reloaded_game(id: &str, name: &str, app: u32, exe: &str) -> GameDef {
+fn reloaded_game(id: &str, name: &str, app: u32, exe: &str, gamebanana: u32) -> GameDef {
     GameDef {
         id: id.into(),
         name: name.into(),
@@ -136,6 +138,7 @@ fn reloaded_game(id: &str, name: &str, app: u32, exe: &str) -> GameDef {
         mo2_names: vec![name.into()],
         executables: vec![ExecutableDef { title: name.into(), binary: exe.into() }],
         reloaded: true,
+        gamebanana,
         ..GameDef::default()
     }
 }

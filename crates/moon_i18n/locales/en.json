@@ -21,6 +21,7 @@
       "import_mo2": "Import MO2 instance…",
       "export_mo2": "Export to MO2…",
       "import_reloaded": "Import this game's mods from Reloaded-II",
+      "gamebanana": "Download mods from GameBanana…",
       "import_flagrum": "Import this game's mods from Flagrum",
       "import_mo2_games": "Import MO2 game plugins…",
       "exit": "Exit",
@@ -774,5 +775,20 @@
     "saved": "Saved the definition of {name}",
     "saves": "Saves folder (empty: the Steam Cloud folder)",
     "unresolved": "Uses a folder unknown on this computer"
+  },
+  "gamebanana": {
+    "title": "GameBanana mods",
+    "search": "Search",
+    "search_hint": "Search by name (empty: newest)",
+    "pick": "Pick a mod on the left to see it here.",
+    "nothing": "No mods found.",
+    "more": "Load more",
+    "no_picture": "No picture",
+    "by": "by {author}",
+    "open_page": "Open page",
+    "files": "Files",
+    "download": "Download",
+    "description": "Description",
+    "downloading": "Downloading {name}…"
   }
 }

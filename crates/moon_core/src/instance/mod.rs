@@ -230,7 +230,13 @@ impl Instance {
     pub fn reloaded_loader(&self) -> Option<std::sync::Arc<moon_reloaded::LoaderConfig>> {
         match &self.config.loader_dir {
             Some(dir) => moon_reloaded::LoaderConfig::from_dir(dir).map(std::sync::Arc::new),
-            None => moon_reloaded::LoaderConfig::load(),
+            None => moon_reloaded::LoaderConfig::load().or_else(|| {
+                // Reloaded-II never set up here: the loader shipped with moon_vfs, configured
+                // on first use.
+                let bundle = moon_reloaded::bundle::Bundle::next_to_exe()?;
+                bundle.ensure_user_config().ok()?;
+                moon_reloaded::LoaderConfig::load()
+            }),
         }
     }
 

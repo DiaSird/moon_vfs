@@ -41,13 +41,29 @@ pub fn is_asi_rel(rel: &str) -> bool {
     rel.rsplit('/').next().is_some_and(|name| name.eq_ignore_ascii_case(ASI_FILE))
 }
 
-/// The bootstrapper to load into `program` (the one of its bitness); `None` when Reloaded-II
-/// does not have it (not installed where its configuration says).
+/// The bootstrapper to load into `program` (the one of its bitness): moon_vfs's own (see
+/// [`crate::bundle`]) when shipped next to the program, else Reloaded-II's; `None` when
+/// neither is there.
 pub fn inject(loader: &LoaderConfig, program: &Path) -> Option<PathBuf> {
+    inject_with(crate::bundle::Bundle::next_to_exe().as_ref(), loader, program)
+}
+
+/// [`inject`] with the shipped loader `bundle`.
+pub fn inject_with(bundle: Option<&crate::bundle::Bundle>, loader: &LoaderConfig, program: &Path) -> Option<PathBuf> {
     // Unknown (not readable yet): the games Reloaded-II is used for are 64-bit.
     let x64 = is_64bit(program).unwrap_or(true);
+    if let Some(boot) = bundle.map(|b| b.boot(x64)).filter(|b| b.is_file()) {
+        return Some(boot);
+    }
     let dll = &loader.bootstrapper[usize::from(x64)];
     dll.is_file().then(|| dll.clone())
+}
+
+/// Whether `library` (a path) is a bootstrapper: Reloaded-II's or moon_vfs's own.
+pub fn is_bootstrapper(library: &Path) -> bool {
+    library
+        .file_name()
+        .is_some_and(|n| n.eq_ignore_ascii_case(DLL_FILE) || n.eq_ignore_ascii_case(crate::bundle::BOOT_FILE))
 }
 
 /// Whether the Windows program `program` is 64-bit, from its PE header; `None` when it cannot
@@ -117,6 +133,15 @@ mod tests {
         assert_eq!(inject(&loader, &game64), Some(x64));
         assert_eq!(inject(&loader, &game32), Some(x86));
         assert_eq!(is_64bit(&tmp.path().join("gone.exe")), None);
+        // A shipped bootstrapper wins over Reloaded-II's.
+        let root = tmp.path().join("reloaded");
+        let boot = root.join("x64").join(crate::bundle::BOOT_FILE);
+        std::fs::create_dir_all(boot.parent().unwrap()).unwrap();
+        std::fs::write(&boot, "").unwrap();
+        std::fs::write(root.join("x64").join(crate::bundle::LOADER_FILE), "").unwrap();
+        let bundle = crate::bundle::Bundle::at(&root);
+        assert_eq!(inject_with(bundle.as_ref(), &loader, &game64), Some(boot.clone()));
+        assert!(is_bootstrapper(&boot) && is_bootstrapper(Path::new(DLL_FILE)) && !is_bootstrapper(&game64));
         assert_eq!(pe_machine(b"MZ"), None);
     }
 }

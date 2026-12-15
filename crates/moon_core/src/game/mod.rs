@@ -111,6 +111,10 @@ pub struct GameDef {
     /// each run (see `session::reloaded`); `data_dir` is not used.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reloaded: bool,
+    /// The game's id on GameBanana, where its Reloaded-II mods are listed (0: none); used when
+    /// Reloaded-II's own config of the program does not name one.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub gamebanana: u32,
     /// The game's mods are Flagrum mods (Final Fantasy XV): each mod's folder holds a Flagrum
     /// project, built for each run into the archives Flagrum would write into `data_dir`;
     /// the VFS shows that build there (see `session::flagrum`).
@@ -221,6 +225,7 @@ impl From<&moon_game_db::Game> for GameDef {
             save_glob: String::new(),
             parless: false,
             reloaded: false,
+            gamebanana: 0,
             flagrum: false,
             force_load: Vec::new(),
         }

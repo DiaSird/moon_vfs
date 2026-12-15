@@ -109,6 +109,15 @@ pub fn run_config(
     }
     ids.extend(enabled.iter().map(|&id| Value::from(id)));
     config.insert(ENABLED_MODS.to_owned(), Value::Array(ids));
+    // A program that moved (another drive): the config still matches by id, but mods read the
+    // game from `AppLocation`, and one reading the program's version there fails on a path
+    // that is gone. Only a gone one is replaced: an existing one may be the real program of a
+    // game started through a stub (an Unreal game's root program starts its `Binaries` one).
+    // A relative one is relative to the config's folder (portable setups): kept.
+    let current = config.get("AppLocation").and_then(Value::as_str).map(Path::new);
+    if current.is_none_or(|at| at.is_absolute() && !at.is_file()) {
+        config.insert("AppLocation".to_owned(), windows_path(app.program).into());
+    }
     // Indented like Reloaded-II's own files: the user may read or edit it.
     serde_json::to_vec_pretty(&config).unwrap_or_default()
 }
@@ -220,6 +229,17 @@ mod tests {
             (&serde_json::json!({"x": 1}), &serde_json::json!(true))
         );
         assert_eq!(out["AppLocation"], "C:\\P5R\\P5R.exe");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_moved_program_gets_its_new_location() {
+        let previous =
+            serde_json::to_vec(&serde_json::json!({"AppId": "game.exe", "AppLocation": "D:\\Old\\game.exe"}));
+        let app = RunApp { app_id: "game.exe", name: "Game", program: Path::new("F:/New/game.exe") };
+        let out = run_config(Some(&previous.unwrap()), app, &[], |_| false);
+        let out: serde_json::Value = serde_json::from_slice(&out).unwrap();
+        assert_eq!(out["AppLocation"], "F:\\New\\game.exe");
     }
 
     #[test]

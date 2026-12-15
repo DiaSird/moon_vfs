@@ -84,6 +84,10 @@ impl Session {
     /// [`Self::reloaded_files`] with Reloaded-II's configuration `loader`.
     fn reloaded_files_for(&self, loader: &LoaderConfig) -> Vec<(PathBuf, Vec<u8>)> {
         let Some(program) = self.reloaded_program() else { return Vec::new() };
+        // The loader stops without the hooks library: the shipped one, when none is there.
+        if let Some(bundle) = moon_reloaded::bundle::Bundle::next_to_exe() {
+            let _ = bundle.ensure_hooks(&loader.mods_dir);
+        }
         let path = app_config::find(&loader.apps_dir, &program)
             .unwrap_or_else(|| app_config::new_path(&loader.apps_dir, &program));
         let previous = std::fs::read(&path).ok();
