@@ -10,8 +10,8 @@
 //   (the game's id in `PluginData.GBPackageProvider.GameId` of its `AppConfig.json`)
 
 //! Browsing a game's mods on [GameBanana](https://gamebanana.com), as Reloaded-II's
-//! "Download Mods" does: the requests to make and their answers, parsed. No network here: the
-//! caller fetches (and shows) what these name.
+//! "Download Mods" does, for any game GameBanana lists: the requests to make and their
+//! answers, parsed. No network here: the caller fetches (and shows) what these name.
 
 use serde::Deserialize;
 
@@ -36,7 +36,7 @@ pub fn search_url(game: u32, category: &str, page: u32, text: &str) -> String {
 }
 
 /// `text` for a query string.
-fn encode(text: &str) -> String {
+pub(crate) fn encode(text: &str) -> String {
     text.bytes()
         .map(|b| match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
@@ -60,7 +60,7 @@ pub struct Mod {
     pub views: u64,
     /// Preview pictures: `(thumbnail, full size)` URLs.
     pub images: Vec<(String, String)>,
-    /// The files Reloaded-II would install.
+    /// The files to download, newest first.
     pub files: Vec<File>,
 }
 
@@ -71,8 +71,11 @@ pub struct File {
     pub name: String,
     pub size: u64,
     pub description: String,
-    /// Where to download it.
+    /// Where to download it: Reloaded-II's link when GameBanana's Reloaded-II integration
+    /// names the file, else the file's own.
     pub url: String,
+    /// Whether the file is a Reloaded-II mod (named by GameBanana's Reloaded-II integration).
+    pub reloaded: bool,
 }
 
 #[derive(Deserialize, Default)]
@@ -131,7 +134,8 @@ struct RawImage {
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct RawFile {
-    #[serde(rename = "_idRow")]
+    /// A string in API v7 answers, a number in older ones.
+    #[serde(rename = "_idRow", deserialize_with = "number")]
     id: u64,
     #[serde(rename = "_sFile")]
     name: String,
@@ -139,6 +143,19 @@ struct RawFile {
     size: u64,
     #[serde(rename = "_sDescription")]
     description: String,
+    #[serde(rename = "_sDownloadUrl")]
+    url: String,
+    #[serde(rename = "_bIsArchived")]
+    archived: bool,
+}
+
+/// A number written as a number or as a string.
+fn number<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
+    match serde_json::Value::deserialize(d)? {
+        serde_json::Value::Number(n) => n.as_u64().ok_or_else(|| serde::de::Error::custom("not a u64")),
+        serde_json::Value::String(s) => s.trim().parse().map_err(serde::de::Error::custom),
+        _ => Ok(0),
+    }
 }
 
 /// The mods of a search answer (a JSON array); an answer that is not one gives none. Each
@@ -162,24 +179,26 @@ pub fn parse(bytes: &[u8]) -> Vec<Mod> {
 
 impl From<RawMod> for Mod {
     fn from(raw: RawMod) -> Self {
-        let files = raw.files.unwrap_or_default();
-        let mut out_files = Vec::new();
+        // File id → Reloaded-II's link for it.
+        let mut reloaded: Vec<(String, &str)> = Vec::new();
         if let Some(serde_json::Value::Object(map)) = &raw.integrations {
             for (file_id, list) in map {
                 let urls = list.as_array().into_iter().flatten().filter_map(|i| i.get("_sDownloadUrl")?.as_str());
-                for url in urls {
-                    let Some(url) = reloaded_url(url) else { continue };
-                    let Some(file) = files.iter().find(|f| f.id.to_string() == *file_id) else { continue };
-                    out_files.push(File {
-                        id: file.id,
-                        name: file.name.clone(),
-                        size: file.size,
-                        description: file.description.clone(),
-                        url: url.to_owned(),
-                    });
-                }
+                reloaded.extend(urls.filter_map(reloaded_url).map(|url| (file_id.clone(), url)).take(1));
             }
         }
+        let mut out_files: Vec<File> = raw
+            .files
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|f| !f.archived)
+            .filter_map(|f| {
+                let r2 = reloaded.iter().find(|(id, _)| *id == f.id.to_string()).map(|(_, url)| (*url).to_owned());
+                let reloaded = r2.is_some();
+                let url = r2.or_else(|| Some(f.url).filter(|u| u.starts_with("https://")))?;
+                Some(File { id: f.id, name: f.name, size: f.size, description: f.description, url, reloaded })
+            })
+            .collect();
         out_files.sort_by_key(|f| std::cmp::Reverse(f.id));
         let images = raw
             .preview
@@ -266,12 +285,16 @@ mod tests {
         "_sProfileUrl": "https://gamebanana.com/mods/7", "_nLikeCount": 3, "_nDownloadCount": 9,
         "_aSubmitter": {"_sName": "someone"},
         "_aPreviewMedia": {"_aImages": [{"_sBaseUrl": "https://img/ss", "_sFile": "a.jpg", "_sFile220": "220-a.jpg"}]},
-        "_aFiles": [{"_idRow": 11, "_sFile": "a.7z", "_nFilesize": 100}, {"_idRow": 12, "_sFile": "meta.json"}],
+        "_aFiles": [{"_idRow": "11", "_sFile": "a.7z", "_nFilesize": 100, "_sDownloadUrl": "https://gamebanana.com/dl/11"},
+                    {"_idRow": "12", "_sFile": "old.7z", "_sDownloadUrl": "https://gamebanana.com/dl/12", "_bIsArchived": true}],
         "_aModManagerIntegrations": {"11": [{"_sDownloadUrl": "R2:https://gamebanana.com/mmdl/11"},
                                             {"_sDownloadUrl": "https://other/manager"}]}
     }, {
-        "_idRow": 8, "_sName": "No Reloaded file", "_aFiles": [{"_idRow": 1, "_sFile": "x.zip"}],
-        "_aModManagerIntegrations": []
+        "_idRow": 8, "_sName": "Plain file", "_aModManagerIntegrations": [],
+        "_aFiles": [{"_idRow": 1, "_sFile": "x.zip", "_sDownloadUrl": "https://gamebanana.com/dl/1"},
+                    {"_idRow": 3, "_sFile": "no-link.zip"}]
+    }, {
+        "_idRow": 10, "_sName": "Nothing to download", "_aFiles": [{"_idRow": 4, "_sFile": "y.zip"}]
     }, {
         "_idRow": 9, "_sName": "Odd record", "_aPreviewMedia": [], "_aSubmitter": [],
         "_aFiles": [{"_idRow": 2, "_sFile": "b.7z"}],
@@ -279,16 +302,20 @@ mod tests {
     }]"#;
 
     #[test]
-    fn mods_with_their_reloaded_files() {
+    fn mods_with_their_files() {
         let mods = parse(ANSWER.as_bytes());
-        assert_eq!(mods.len(), 2, "a mod without a Reloaded-II file is not offered");
-        assert_eq!((mods[1].name.as_str(), mods[1].images.len()), ("Odd record", 0));
+        assert_eq!(mods.len(), 3, "a mod without a file to download is not offered");
+        let plain = &mods[1];
+        assert_eq!(plain.files.len(), 1);
+        assert_eq!((plain.files[0].url.as_str(), plain.files[0].reloaded), ("https://gamebanana.com/dl/1", false));
+        assert_eq!((mods[2].name.as_str(), mods[2].images.len()), ("Odd record", 0));
         let m = &mods[0];
         assert_eq!((m.id, m.name.as_str(), m.author.as_str(), m.likes), (7, "Mod A", "someone", 3));
         assert_eq!(m.text, "Line\ntwo & bold");
         assert_eq!(m.images, vec![("https://img/ss/220-a.jpg".to_owned(), "https://img/ss/a.jpg".to_owned())]);
-        assert_eq!(m.files.len(), 1);
-        assert_eq!((m.files[0].name.as_str(), m.files[0].url.as_str()), ("a.7z", "https://gamebanana.com/mmdl/11"));
+        assert_eq!(m.files.len(), 1, "archived files are left out");
+        let f = &m.files[0];
+        assert_eq!((f.name.as_str(), f.url.as_str(), f.reloaded), ("a.7z", "https://gamebanana.com/mmdl/11", true));
         assert!(parse(b"{\"error\": 1}").is_empty());
     }
 

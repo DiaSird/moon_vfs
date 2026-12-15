@@ -34,6 +34,7 @@
 pub mod app_config;
 pub mod bootstrap;
 pub mod bundle;
+pub mod curseforge;
 pub mod discover;
 pub mod gamebanana;
 pub mod import;

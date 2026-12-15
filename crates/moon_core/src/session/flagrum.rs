@@ -10,14 +10,15 @@
 //! not show those: for a run the enabled Flagrum mods are built into the archives Flagrum would
 //! write into the game's `datas` folder ([`Instance::flagrum_build_dir`]), and that build is
 //! shown there, above the other (plain file) mods. A build is reused while the mods and their
-//! order are unchanged.
+//! order are unchanged. Mods enabled in Flagrum itself (applied to the game folder) do not
+//! show in a run: the build leaves them out.
 //!
 //! [`Instance::flagrum_build_dir`]: crate::Instance::flagrum_build_dir
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use moon_flagrum::{FlagrumDir, ModDir, Project, earc, import};
+use moon_flagrum::{FlagrumDir, ModDir, Project, import};
 use moon_overlay::{ModFiles, Overlay, scan_dir};
 use rayon::prelude::*;
 
@@ -82,11 +83,12 @@ impl Session {
         let mods_dir = self.instance.mods_dir();
         let (mut mods, mut plain) = (Vec::new(), Vec::new());
         for entry in self.profile.mods.active_layers() {
-            let dir = mods_dir.join(&*entry.name);
-            if is_flagrum_mod(&dir) {
-                mods.push(dir);
-            } else {
+            let dirs = moon_flagrum::fmod::mod_dirs(&mods_dir.join(&*entry.name));
+            if dirs.is_empty() {
                 plain.push(self.scans.get(&entry.id).cloned().unwrap_or_default());
+            } else {
+                // Reversed below with the rest: a package's mods keep their order.
+                mods.extend(dirs.into_iter().rev());
             }
         }
         mods.reverse();
@@ -96,22 +98,6 @@ impl Session {
             game_data: self.instance.target_dir(),
             out: self.instance.flagrum_build_dir(),
             overwrite: self.overwrite.clone(),
-        })
-    }
-
-    /// Why a Flagrum game cannot run through the VFS: Flagrum's own archives in the game
-    /// folder (mods enabled in Flagrum) would still be read under the build.
-    pub fn flagrum_problem(&self) -> Option<String> {
-        if !self.instance.game.flagrum {
-            return None;
-        }
-        let patch = self.instance.target_dir().join("patch");
-        flagrum_archive_in(&patch).map(|found| {
-            format!(
-                "Flagrum's mods are applied to the game folder ({}): disable all mods in Flagrum first, \
-                 moon_vfs builds them for each run instead",
-                found.display()
-            )
         })
     }
 
@@ -158,28 +144,10 @@ impl Session {
     }
 }
 
-/// Whether the mod at `dir` is a Flagrum mod (built, not shown as files).
+/// Whether the mod at `dir` is a Flagrum mod, or a package of them (built, not shown as
+/// files).
 pub(super) fn is_flagrum_mod(dir: &Path) -> bool {
-    dir.join(moon_flagrum::PROJECT_FILE).is_file()
-}
-
-/// The first archive Flagrum built found below `dir`.
-fn flagrum_archive_in(dir: &Path) -> Option<PathBuf> {
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if entry.file_type().is_ok_and(|t| t.is_dir()) {
-                stack.push(path);
-            } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("earc"))
-                && earc::is_flagrum_archive(&path).unwrap_or(false)
-            {
-                return Some(path);
-            }
-        }
-    }
-    None
+    !moon_flagrum::fmod::mod_dirs(dir).is_empty()
 }
 
 #[cfg(test)]

@@ -526,9 +526,7 @@ impl App {
         // usvfs fails on a missing target with a bare "path not found" naming the first mod:
         // name the folder that is actually missing.
         let target = session.instance.target_dir();
-        if let Some(problem) =
-            session.parless_problem().or_else(|| session.reloaded_problem()).or_else(|| session.flagrum_problem())
-        {
+        if let Some(problem) = session.parless_problem().or_else(|| session.reloaded_problem()) {
             self.error(problem);
             return;
         }

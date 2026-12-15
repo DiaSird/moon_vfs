@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The GameBanana window (File › Download mods from GameBanana): a game's Reloaded-II mods,
+//! The mod site window (File › Download mods from GameBanana / CurseForge): a game's mods,
 //! searched and listed on the left, the picked one previewed on the right (pictures, details,
 //! files), as Reloaded-II's "Download Mods". A file's Download button fetches it into the
 //! downloads folder; the install dialog follows.
@@ -12,6 +12,7 @@ use moon_i18n::{k, t, tf};
 use crate::app::{
     App,
     gamebanana::{Banana, Picture, lock},
+    translate::Translation,
 };
 
 const THUMB: Vec2 = Vec2::new(88.0, 50.0);
@@ -25,14 +26,19 @@ impl App {
             self.error(error);
             return;
         }
+        let target = crate::app::translate::target_of(&self.ui_lang());
         let Some(banana) = &mut self.gamebanana else { return };
+        banana.target = target;
         let mut open = true;
         let ctx = self.ctx.clone();
-        egui_glass::GlassWindow::new("gamebanana", t(k::gamebanana::TITLE)).size(1100.0, 0.0).tall().show(
-            &ctx,
-            &mut open,
-            |ui| window(ui, &ctx, banana),
-        );
+        let title = match banana.site {
+            crate::app::gamebanana::Site::GameBanana(_) => t(k::gamebanana::TITLE),
+            crate::app::gamebanana::Site::CurseForge { .. } => t(k::gamebanana::TITLE_CURSEFORGE),
+        };
+        egui_glass::GlassWindow::new("gamebanana", title)
+            .size(1100.0, 0.0)
+            .tall()
+            .show(&ctx, &mut open, |ui| window(ui, &ctx, banana));
         if !open {
             self.gamebanana = None;
         }
@@ -157,6 +163,10 @@ fn preview(ui: &mut Ui, ctx: &egui::Context, banana: &mut Banana, index: usize) 
                     banana.download(ctx, file);
                 }
                 ui.label(&file.name);
+                if file.reloaded {
+                    // A brand name: not translated.
+                    ui.weak("Reloaded-II");
+                }
                 ui.weak(size_text(file.size));
                 if !file.description.is_empty() {
                     ui.weak(&file.description);
@@ -165,8 +175,52 @@ fn preview(ui: &mut Ui, ctx: &egui::Context, banana: &mut Banana, index: usize) 
         }
         ui.add_space(6.0);
         egui_glass::widgets::section_label(ui, t(k::gamebanana::DESCRIPTION));
-        ui.label(&m.text);
+        description(ui, ctx, banana, &m.text);
     });
+}
+
+/// A mod's description in the UI's language (asked for when shown), its original under a
+/// button below.
+fn description(ui: &mut Ui, ctx: &egui::Context, banana: &mut Banana, text: &str) {
+    if text.trim().is_empty() {
+        return;
+    }
+    let translation = banana.translator.get(text, &banana.target);
+    match &translation {
+        Some(Translation::Done(translated)) if translated.trim() != text.trim() => {
+            ui.label(translated);
+            ui.add_space(4.0);
+            let label = if banana.show_original { k::gamebanana::HIDE_ORIGINAL } else { k::gamebanana::SHOW_ORIGINAL };
+            if ui.add(Button::new(t(label)).small().ghost()).clicked() {
+                banana.show_original = !banana.show_original;
+            }
+            if banana.show_original {
+                ui.add_space(4.0);
+                ui.label(text);
+            }
+            return;
+        }
+        // Already in the UI's language.
+        Some(Translation::Done(_)) => {}
+        None => {
+            let ctx = ctx.clone();
+            banana.translator.request(text, &banana.target, move || ctx.request_repaint());
+            ui.weak(t(k::gamebanana::TRANSLATING));
+        }
+        Some(Translation::Pending) => {
+            ui.weak(t(k::gamebanana::TRANSLATING));
+        }
+        Some(Translation::Failed(error)) => {
+            ui.horizontal(|ui| {
+                ui.weak(tf(k::gamebanana::TRANSLATE_FAILED, &[("error", error)]));
+                if ui.add(Button::new(t(k::gamebanana::RETRY)).small()).clicked() {
+                    let ctx = ctx.clone();
+                    banana.translator.request(text, &banana.target, move || ctx.request_repaint());
+                }
+            });
+        }
+    }
+    ui.label(text);
 }
 
 fn downloads(ui: &mut Ui, banana: &Banana) {

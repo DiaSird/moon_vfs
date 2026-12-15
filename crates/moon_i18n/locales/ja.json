@@ -25,7 +25,8 @@
       "import_mo2_games": "MO2 のゲームプラグインを取り込む…",
       "exit": "終了",
       "install_mod": "Modのインストール…",
-      "visit_nexus": "Nexusにアクセス"
+      "visit_nexus": "Nexusにアクセス",
+      "curseforge": "CurseForge から Mod をダウンロード…"
     },
     "view": {
       "absolute": "絶対優先度",
@@ -131,7 +132,8 @@
     "usvfs_next_to_program": "自動検出（usvfs/usvfs_x64.dll）",
     "window": "ウィンドウ",
     "window_changes_apply_after_a_restart": "透明化の変更は再起動後に反映されます。",
-    "workarounds": "回避策"
+    "workarounds": "回避策",
+    "curseforge_key": "CurseForge API キー"
   },
   "plugins": {
     "allow": "許可",
@@ -777,6 +779,7 @@
   },
   "gamebanana": {
     "title": "GameBanana の Mod",
+    "title_curseforge": "CurseForge の Mod",
     "search": "検索",
     "search_hint": "名前で検索（空欄: 新着順）",
     "pick": "左の一覧から Mod を選ぶとここに表示されます。",
@@ -788,6 +791,11 @@
     "files": "ファイル",
     "download": "ダウンロード",
     "description": "説明",
-    "downloading": "{name} をダウンロード中…"
+    "downloading": "{name} をダウンロード中…",
+    "translating": "翻訳中…",
+    "translate_failed": "翻訳できませんでした: {error}",
+    "retry": "再試行",
+    "show_original": "原文を表示",
+    "hide_original": "原文を隠す"
   }
 }

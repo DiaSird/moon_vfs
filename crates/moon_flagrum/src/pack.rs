@@ -47,6 +47,12 @@ impl<'a> Reader<'a> {
         Self { bytes, at: 0 }
     }
 
+    /// The current offset.
+    #[must_use]
+    pub(crate) const fn at(&self) -> usize {
+        self.at
+    }
+
     /// Fails with `what` at the current offset.
     #[must_use]
     pub(crate) const fn error(&self, what: &'static str) -> PackError {

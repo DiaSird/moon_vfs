@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! GameBanana's mods of a Reloaded-II game: searched, previewed and downloaded on threads of
+//! GameBanana's mods of the open game: searched, previewed and downloaded on threads of
 //! their own (see `moon_reloaded::gamebanana`), shown by `ui::gamebanana`. A finished
 //! download goes to the install dialog, as a downloaded archive does.
 
@@ -10,7 +10,7 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
-use moon_core::moon_reloaded::{app_config, gamebanana as gb};
+use moon_core::moon_reloaded::{app_config, curseforge as cf, gamebanana as gb};
 use rustc_hash::FxHashMap;
 
 use super::App;
@@ -45,11 +45,19 @@ pub(crate) struct Shared {
     pub downloads: Vec<Download>,
 }
 
-/// The GameBanana window.
+/// Where the window's mods come from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Site {
+    /// GameBanana, by the game's id.
+    GameBanana(u32),
+    /// CurseForge, by the game's slug, with the API key.
+    CurseForge { slug: String, key: String },
+}
+
+/// The mod site window (GameBanana or CurseForge).
 #[derive(Debug)]
 pub(crate) struct Banana {
-    /// The game's GameBanana id.
-    pub game: u32,
+    pub site: Site,
     pub query: String,
     /// The last page asked for (from 1).
     pub page: u32,
@@ -59,6 +67,12 @@ pub(crate) struct Banana {
     pub picture: usize,
     pub downloads_dir: PathBuf,
     pub shared: Arc<Mutex<Shared>>,
+    /// Descriptions in the UI's language (see `translate`).
+    pub translator: super::translate::Translator,
+    /// The Google Translate code of the UI's language, set each frame.
+    pub target: String,
+    /// The description's original shown under its translation.
+    pub show_original: bool,
 }
 
 /// Lock, ignoring a panicked thread (the data stays usable).
@@ -67,34 +81,55 @@ pub(crate) fn lock(shared: &Mutex<Shared>) -> std::sync::MutexGuard<'_, Shared> 
 }
 
 impl App {
-    /// Open the window for the open Reloaded-II game.
-    pub(crate) fn open_gamebanana(&mut self) {
+    /// Open the window on CurseForge for the open game (see `GameDef::curseforge`).
+    pub(crate) fn open_curseforge(&mut self) {
         let Some(session) = &self.session else { return };
-        let Some(exe) = session.instance.game.executables.first() else { return };
-        let program = session.instance.config.game_dir.join(&exe.binary);
-        let config = session
-            .instance
-            .reloaded_loader()
-            .and_then(|loader| app_config::find(&loader.apps_dir, &program))
-            .and_then(|path| std::fs::read(path).ok());
-        let known = Some(session.instance.game.gamebanana).filter(|&id| id != 0);
-        let Some(game) = config.as_deref().and_then(gb::game_id).or(known) else {
-            let name = session.instance.game.name.clone();
-            self.error(format!("{name}: GameBanana has no Reloaded-II mods listed for this game"));
+        let slug = session.instance.game.curseforge.clone();
+        let key = self.settings.curseforge_key.trim().to_owned();
+        if key.is_empty() {
+            self.error("CurseForge needs an API key (free, from console.curseforge.com): set it in Settings");
             return;
-        };
+        }
+        let downloads_dir = session.instance.downloads_dir();
+        self.open_site(Site::CurseForge { slug, key }, downloads_dir);
+    }
+
+    fn open_site(&mut self, site: Site, downloads_dir: PathBuf) {
         let mut banana = Banana {
-            game,
+            site,
             query: String::new(),
             page: 1,
             mods: Vec::new(),
             selected: None,
             picture: 0,
-            downloads_dir: session.instance.downloads_dir(),
+            downloads_dir,
             shared: Arc::default(),
+            translator: super::translate::Translator::default(),
+            target: String::new(),
+            show_original: false,
         };
         banana.search(&self.ctx, false);
         self.gamebanana = Some(Box::new(banana));
+    }
+
+    /// Open the window for the open game (see `GameDef::gamebanana`).
+    pub(crate) fn open_gamebanana(&mut self) {
+        let Some(session) = &self.session else { return };
+        let Some(exe) = session.instance.game.executables.first() else { return };
+        let program = session.instance.config.game_dir.join(&exe.binary);
+        let config = (session.instance.game.reloaded)
+            .then(|| session.instance.reloaded_loader())
+            .flatten()
+            .and_then(|loader| app_config::find(&loader.apps_dir, &program))
+            .and_then(|path| std::fs::read(path).ok());
+        let known = Some(session.instance.game.gamebanana).filter(|&id| id != 0);
+        let Some(game) = config.as_deref().and_then(gb::game_id).or(known) else {
+            let name = session.instance.game.name.clone();
+            self.error(format!("{name}: this game's GameBanana page is not known"));
+            return;
+        };
+        let downloads_dir = session.instance.downloads_dir();
+        self.open_site(Site::GameBanana(game), downloads_dir);
     }
 
     /// Finished downloads go to the install dialog, one at a time.
@@ -121,20 +156,28 @@ impl Banana {
     /// Search (the first page, or the next one when `more`).
     pub(crate) fn search(&mut self, ctx: &egui::Context, more: bool) {
         self.page = if more { self.page + 1 } else { 1 };
-        let (game, page, query) = (self.game, self.page, self.query.clone());
+        let (site, page, query) = (self.site.clone(), self.page, self.query.clone());
         let (shared, ctx) = (self.shared.clone(), ctx.clone());
         lock(&shared).searching = true;
         let _ = std::thread::Builder::new().name("gamebanana-search".into()).spawn(move || {
             let mut found: Vec<gb::Mod> = Vec::new();
             let mut error = None;
-            for category in gb::CATEGORIES {
-                match get(&gb::search_url(game, category, page, &query)) {
-                    Ok(bytes) => found.extend(gb::parse(&bytes)),
-                    Err(e) => error = Some(e),
+            match &site {
+                Site::GameBanana(game) => {
+                    for category in gb::CATEGORIES {
+                        match get(&gb::search_url(*game, category, page, &query)) {
+                            Ok(bytes) => found.extend(gb::parse(&bytes)),
+                            Err(e) => error = Some(e),
+                        }
+                    }
+                    found.sort_by_key(|m| std::cmp::Reverse(m.id));
+                    found.dedup_by_key(|m| m.id);
                 }
+                Site::CurseForge { slug, key } => match curseforge_search(slug, key, page, &query) {
+                    Ok(mods) => found = mods,
+                    Err(e) => error = Some(e),
+                },
             }
-            found.sort_by_key(|m| std::cmp::Reverse(m.id));
-            found.dedup_by_key(|m| m.id);
             let result = match error {
                 Some(e) if found.is_empty() => Err(e),
                 _ => Ok(found),
@@ -227,9 +270,32 @@ fn agent() -> ureq::Agent {
     ureq::Agent::config_builder().user_agent(crate::APP_NAME).build().into()
 }
 
+/// A CurseForge search: the game's id looked up by its slug first.
+fn curseforge_search(slug: &str, key: &str, page: u32, query: &str) -> Result<Vec<gb::Mod>, String> {
+    let get = |url: &str| get_with(url, Some((cf::KEY_HEADER, key)));
+    let mut game = None;
+    for index in 0..20 {
+        let (id, more) = cf::game_id(&get(&cf::games_url(index))?, slug);
+        game = id;
+        if game.is_some() || !more {
+            break;
+        }
+    }
+    let game = game.ok_or_else(|| format!("CurseForge does not list the game {slug}"))?;
+    Ok(cf::parse(&get(&cf::search_url(game, page, query))?))
+}
+
 fn get(url: &str) -> Result<Vec<u8>, String> {
-    agent()
-        .get(url)
+    get_with(url, None)
+}
+
+fn get_with(url: &str, header: Option<(&str, &str)>) -> Result<Vec<u8>, String> {
+    let request = agent().get(url);
+    let request = match header {
+        Some((name, value)) => request.header(name, value),
+        None => request,
+    };
+    request
         .call()
         .map_err(|e| format!("{url}: {e}"))?
         .body_mut()

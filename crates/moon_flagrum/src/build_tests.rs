@@ -127,3 +127,32 @@ fn the_stamp_changes_with_the_mods_and_their_order() {
     fs::write(a.join("1.ffg"), fragment(0, 0, "", b"CHANGED")).unwrap();
     assert_ne!(one, stamp(&[ModDir { dir: &a, project: &p }, ModDir { dir: &b, project: &p }], &game));
 }
+
+#[test]
+fn what_flagrum_applied_to_the_game_folder_is_left_out() {
+    let tmp = tempfile::tempdir().unwrap();
+    let game = tmp.path().join("datas");
+    let applied = game.join("patch/patch1_initial/menu/a.earc");
+    fs::create_dir_all(applied.parent().unwrap()).unwrap();
+    let mut flagrums = Archive::new_protected(archive_flags::FLAGRUM_MOD_ARCHIVE);
+    flagrums.add_raw("data://menu/old.ebex", file_flags::AUTOLOAD, b"old");
+    flagrums.write(&applied).unwrap();
+    let mut index = Archive::new_protected(0);
+    index.add_raw("data://patch/patch1_initial/menu/a.ebex@", file_flags::AUTOLOAD | file_flags::REFERENCE, b"");
+    index.write(&game.join("patch/patch1_initial/patchindex.earc")).unwrap();
+
+    // A mod changing the archive Flagrum built: Flagrum's files are not merged in.
+    let dir = mod_dir(tmp.path(), "m", &[]);
+    let bytes = project(1, "M", &[(CHANGE, r"menu\a.earc", &[(2, "data://menu/x.ebex", 0, "")])]);
+    let p = Project::parse(&bytes).unwrap();
+    let out = tmp.path().join("build");
+    build(&[ModDir { dir: &dir, project: &p }], &game, &out).unwrap();
+    let initial = if is_initial("menu/a.earc") { "patch1_initial" } else { "patch1" };
+    let built = earc::read(&out.join(format!("patch/{initial}/menu/a.earc"))).unwrap();
+    assert!(!built.has("data://menu/old.ebex"));
+
+    // No mod: the game's index is still shown without Flagrum's reference.
+    build(&[], &game, &out).unwrap();
+    let index = earc::read(&out.join("patch/patch1_initial/patchindex.earc")).unwrap();
+    assert!(index.files.is_empty());
+}

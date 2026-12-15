@@ -22,6 +22,7 @@ pub(crate) mod nxm_ipc;
 mod plugin_games;
 pub(crate) mod reveal;
 pub(crate) mod shortcut;
+pub(crate) mod translate;
 mod updates;
 
 use std::time::{Duration, Instant};

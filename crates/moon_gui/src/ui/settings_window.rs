@@ -311,6 +311,10 @@ fn launch(ui: &mut Ui, s: &mut GuiSettings) {
             s.usvfs_dll = None;
         }
     });
+    ui.horizontal(|ui| {
+        ui.label(t(k::settings::CURSEFORGE_KEY));
+        ui.add(egui::TextEdit::singleline(&mut s.curseforge_key).password(true).desired_width(260.0));
+    });
 }
 
 /// The backdrop's name; egui_glass names them in English.

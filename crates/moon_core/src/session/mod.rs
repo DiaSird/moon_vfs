@@ -214,7 +214,11 @@ impl Session {
             self.layers.push(entry.id);
             let scan = self.scans.get(&entry.id).map_or(&empty, |s| s);
             files.push(scan);
-            if reloaded || (flagrum && scan.get(moon_flagrum::PROJECT_FILE).is_some()) {
+            if reloaded
+                || (flagrum
+                    && (scan.get(moon_flagrum::PROJECT_FILE).is_some()
+                        || flagrum::is_flagrum_mod(&self.instance.mods_dir().join(&*entry.name))))
+            {
                 dirs.push(Some(&entry.name));
             } else if nested {
                 dirs.push(None);

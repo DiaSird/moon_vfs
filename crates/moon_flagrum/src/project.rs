@@ -121,7 +121,7 @@ pub fn read(dir: &Path) -> std::io::Result<Vec<u8>> {
     crate::pack::unwrap_zstd(&std::fs::read(dir.join(PROJECT_FILE))?)
 }
 
-fn archive<'a>(r: &mut Reader<'a>) -> Result<ProjectArchive<'a>> {
+pub(crate) fn archive<'a>(r: &mut Reader<'a>) -> Result<ProjectArchive<'a>> {
     r.object("archive")?.ok_or_else(|| r.error("null archive"))?;
     let kind = match r.i32("archive type")? {
         0 => ChangeType::Change,
@@ -161,7 +161,7 @@ fn packed<'a>(r: &mut Reader<'a>) -> Result<Packed<'a>> {
     Ok(Packed { kind, uri, flags, file_path })
 }
 
-fn global<'a>(r: &mut Reader<'a>) -> Result<Option<Global<'a>>> {
+pub(crate) fn global<'a>(r: &mut Reader<'a>) -> Result<Option<Global<'a>>> {
     let Some(tag) = r.union("instruction")? else { return Ok(None) };
     r.object("instruction")?;
     Ok(Some(match tag {

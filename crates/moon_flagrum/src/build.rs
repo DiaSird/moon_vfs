@@ -8,6 +8,10 @@
 //! folder: patch archives (`patch/patch1[_initial]/...`) with their patch indexes, the mods'
 //! own archives and loose files. The output is a folder of its own, mounted over `datas` by
 //! the VFS, so the game folder is never written.
+//!
+//! What Flagrum itself applied to the game folder (mods enabled in Flagrum) is left out: its
+//! archives are not merged in, and the game's patch indexes are shown without references to
+//! them, so a run shows only the mods enabled here, whatever Flagrum's state.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -47,11 +51,14 @@ struct Slot {
     index: Option<&'static str>,
     /// Path below `datas` of the game's own archive at this place, merged under the mods.
     base: Option<PathBuf>,
+    /// Files of `base` left out: references to archives Flagrum applied to the game folder.
+    stale: Vec<u64>,
 }
 
 /// Builds `mods` (highest priority first: the first mod to give a file wins, as Flagrum's
 /// first applied mod does) into `out`, which is emptied first. `game_data` is the game's
-/// `datas` folder, whose archives at the same places are kept under the mods' files.
+/// `datas` folder, whose archives at the same places are kept under the mods' files (not
+/// those Flagrum built: see the module's docs).
 ///
 /// # Errors
 /// `out` cannot be written, or a mod's fragment cannot be read.
@@ -83,7 +90,7 @@ pub fn build(mods: &[ModDir<'_>], game_data: &Path, out: &Path) -> io::Result<Re
     add_indexes(&mut slots, game_data);
 
     reset_dir(out)?;
-    let slots: Vec<Slot> = slots.into_values().filter(|s| !s.archive.files.is_empty()).collect();
+    let slots: Vec<Slot> = slots.into_values().filter(|s| !s.archive.files.is_empty() || !s.stale.is_empty()).collect();
     report.archives = slots.len();
     write_all(&slots, out)?;
     for (rel, source) in loose.into_values() {
@@ -120,9 +127,9 @@ fn add_archive(
         ChangeType::Create => (rel.clone(), None, rel),
     };
     let slot = slots.entry(out.to_ascii_lowercase()).or_insert_with(|| {
-        let base = Some(join(game_data, &game_path)).filter(|p| p.is_file());
+        let base = game_archive(&join(game_data, &game_path));
         let flags = archive.flags | archive_flags::HAS_LOOSE_DATA | archive_flags::FLAGRUM_MOD_ARCHIVE;
-        Slot { out, archive: Archive::new_protected(flags), index, base }
+        Slot { out, archive: Archive::new_protected(flags), index, base, stale: Vec::new() }
     });
     for instruction in &archive.instructions {
         add_file(&mut slot.archive, dir, archive.kind, instruction, name, skipped)?;
@@ -194,8 +201,25 @@ fn add_file(
     Ok(())
 }
 
-/// Adds each changed archive's reference to its patch index (`patch/<folder>/patchindex.earc`).
+/// Adds each changed archive's reference to its patch index (`patch/<folder>/patchindex.earc`),
+/// and drops the game's index's references to archives Flagrum applied (also when no mod here
+/// changes that folder).
 fn add_indexes(slots: &mut FxHashMap<String, Slot>, game_data: &Path) {
+    for folder in ["patch1", "patch1_initial"] {
+        let out = format!("patch/{folder}/patchindex.earc");
+        let path = join(game_data, &out);
+        let stale = stale_references(&path, game_data);
+        if !stale.is_empty() {
+            let slot = slots.entry(out.clone()).or_insert_with(|| Slot {
+                base: Some(path),
+                out,
+                archive: Archive::new_protected(0),
+                index: None,
+                stale: Vec::new(),
+            });
+            slot.stale = stale;
+        }
+    }
     let mut references: Vec<(&'static str, String)> = Vec::new();
     for slot in slots.values() {
         let Some(folder) = slot.index else { continue };
@@ -213,6 +237,7 @@ fn add_indexes(slots: &mut FxHashMap<String, Slot>, game_data: &Path) {
             out,
             archive: Archive::new_protected(0),
             index: None,
+            stale: Vec::new(),
         });
         slot.archive.add_raw(&uri, file_flags::AUTOLOAD | file_flags::REFERENCE, b"");
     }
@@ -245,11 +270,36 @@ fn write_slot(slot: &Slot, out: &Path) -> io::Result<()> {
     }
     let Some(base) = &slot.base else { return slot.archive.write(&path) };
     let mut merged = earc::read(base)?;
+    for id in &slot.stale {
+        merged.files.remove(id);
+    }
     // Mods win over the game's files; the game's archive keeps its own header.
     for (id, entry) in &slot.archive.files {
         merged.files.insert(*id, entry.clone());
     }
     merged.write(&path)
+}
+
+/// The game's archive at `path`, unless missing or built by Flagrum.
+fn game_archive(path: &Path) -> Option<PathBuf> {
+    (path.is_file() && !earc::is_flagrum_archive(path).unwrap_or(false)).then(|| path.to_path_buf())
+}
+
+/// The files of the patch index at `path` that reference archives Flagrum built below
+/// `game_data` (none when the index is missing or unreadable).
+fn stale_references(path: &Path, game_data: &Path) -> Vec<u64> {
+    let Ok(index) = earc::read(path) else { return Vec::new() };
+    index
+        .files
+        .iter()
+        .filter(|(_, entry)| {
+            let Some(rel) = entry.uri.strip_prefix("data://").and_then(|r| r.strip_suffix(".ebex@")) else {
+                return false;
+            };
+            earc::is_flagrum_archive(&join(game_data, &format!("{rel}.earc"))).unwrap_or(false)
+        })
+        .map(|(id, _)| *id)
+        .collect()
 }
 
 /// A file of the mod at `dir` named by an instruction's (absolute, maybe foreign) path: the
@@ -307,6 +357,8 @@ pub fn stamp(mods: &[ModDir<'_>], game_data: &Path) -> String {
     for folder in ["patch1", "patch1_initial"] {
         file(&join(game_data, &format!("patch/{folder}/patchindex.earc")));
     }
+    // The build's own version: a build by older code is not reused.
+    text.push_str("v2");
     format!("{:016x}-{}", hash::fnv64(&text), text.len())
 }
 

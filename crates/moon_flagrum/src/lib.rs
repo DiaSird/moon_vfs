@@ -17,10 +17,12 @@
 //! * [`earc`]: the archives, read and written.
 //! * [`build`]: the enabled mods built into patch archives, patch indexes and loose files.
 //! * [`root`] / [`import`]: Flagrum's own folder and taking its mods.
+//! * [`fmod`]: a mod package (`.fmod`), as shared on mod sites, unpacked into a mod folder.
 
 pub mod build;
 pub mod common_all;
 pub mod earc;
+pub mod fmod;
 pub mod fragment;
 pub mod hash;
 pub mod import;

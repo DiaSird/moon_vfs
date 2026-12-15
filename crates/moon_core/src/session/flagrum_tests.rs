@@ -94,7 +94,6 @@ fn final_fantasy_xv_mods_are_built_for_the_run_and_shown_over_datas() {
     assert_eq!(plan.target, setup.datas);
     assert!(!plan.nested);
     assert_eq!(plan.layers, [session.instance.mods_dir().join("Plain"), build.clone()]);
-    assert_eq!(session.flagrum_problem(), None);
 
     let run = session.flagrum_run().unwrap();
     let (overlay, skipped) = run.build().unwrap();
@@ -116,15 +115,24 @@ fn final_fantasy_xv_mods_are_built_for_the_run_and_shown_over_datas() {
 }
 
 #[test]
-fn mods_applied_by_flagrum_in_the_game_folder_stop_a_run() {
+fn mods_applied_by_flagrum_in_the_game_folder_are_left_out_of_a_run() {
     let setup = setup();
+    // Flagrum's own work in the game folder: a patch archive and the index referencing it.
+    let applied = setup.datas.join("patch/patch1/other/o.earc");
+    std::fs::create_dir_all(applied.parent().unwrap()).unwrap();
     let mut archive = Archive::new_protected(archive_flags::FLAGRUM_MOD_ARCHIVE);
-    archive.add_raw("data://menu/x.ebex", file_flags::AUTOLOAD, b"x");
-    let path = setup.datas.join("patch/patch1/menu/m.earc");
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    archive.write(&path).unwrap();
-    let problem = setup.session.flagrum_problem().unwrap();
-    assert!(problem.contains("disable all mods in Flagrum"), "{problem}");
+    archive.add_raw("data://other/x.ebex", file_flags::AUTOLOAD, b"x");
+    archive.write(&applied).unwrap();
+    let mut index = Archive::new_protected(0);
+    index.add_raw("data://patch/patch1/other/o.ebex@", file_flags::AUTOLOAD | file_flags::REFERENCE, b"");
+    index.add_raw("data://patch/patch1/game/g.ebex@", file_flags::AUTOLOAD | file_flags::REFERENCE, b"");
+    index.write(&setup.datas.join("patch/patch1/patchindex.earc")).unwrap();
+
+    setup.session.flagrum_run().unwrap().build().unwrap();
+    let built = earc::read(&setup.session.instance.flagrum_build_dir().join("patch/patch1/patchindex.earc")).unwrap();
+    assert!(!built.has("data://patch/patch1/other/o.ebex@"), "Flagrum's reference is gone");
+    assert!(built.has("data://patch/patch1/game/g.ebex@"), "the game's own is kept");
+    assert!(built.has("data://patch/patch1/menu/m.ebex@"), "the mods' are added");
 }
 
 #[test]
