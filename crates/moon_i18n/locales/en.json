@@ -134,7 +134,7 @@
     "window": "WINDOW",
     "window_changes_apply_after_a_restart": "Transparency changes take effect after a restart.",
     "workarounds": "Workarounds",
-    "curseforge_key": "CurseForge API key"
+    "curseforge_key": "CurseForge API key",
     "backend_hint": "Choose how mod files are exposed to the game.",
     "backend_auto_hint": "On Windows, use USVFS if its DLL exists; otherwise use link deployment.",
     "backend_usvfs_hint": "Expose mods through process hooks. Requires the USVFS DLL on Windows.",

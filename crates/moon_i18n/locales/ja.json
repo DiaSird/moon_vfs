@@ -133,7 +133,7 @@
     "window": "ウィンドウ",
     "window_changes_apply_after_a_restart": "透明化の変更は再起動後に反映されます。",
     "workarounds": "回避策",
-    "curseforge_key": "CurseForge API キー"
+    "curseforge_key": "CurseForge API キー",
     "backend_hint": "Mod をゲームから見えるようにする仕組みを選択します。",
     "backend_auto_hint": "Windows では USVFS DLL が存在すれば使用し、なければリンク配置を使用します。",
     "backend_usvfs_hint": "プロセスをフックして Mod を仮想化します。Windows では DLL が必要です。",
