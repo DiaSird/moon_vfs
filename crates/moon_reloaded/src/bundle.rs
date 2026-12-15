@@ -172,8 +172,10 @@ mod tests {
         let config_dir = tmp.path().join("appdata");
         assert!(bundle.ensure_config(&config_dir, Path::new("C:/moon/moon_vfs.exe")).unwrap());
         let config = crate::LoaderConfig::read(&config_dir.join(CONFIG_FILE)).unwrap();
-        assert_eq!(config.mods_dir, config_dir.join("Mods"));
-        assert_eq!(config.bootstrapper[1], bundle.boot(true));
+        // Reloaded-II's config holds Windows paths, also when written elsewhere.
+        let same = |a: &Path, b: &Path| windows_path(a) == windows_path(b);
+        assert!(same(&config.mods_dir, &config_dir.join("Mods")), "{}", config.mods_dir.display());
+        assert!(same(&config.bootstrapper[1], &bundle.boot(true)), "{}", config.bootstrapper[1].display());
         assert!(!bundle.ensure_config(&config_dir, Path::new("other.exe")).unwrap());
     }
 
