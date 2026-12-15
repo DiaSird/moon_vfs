@@ -16,7 +16,18 @@ fn main() {
     let dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("set by cargo"));
     let locales = dir.join("locales");
     let en = locales.join("en.json");
+    // xtask also detects files copied with timestamps older than the previous build.
+    println!("cargo::rerun-if-env-changed=MOON_LOCALES_HASH");
     println!("cargo::rerun-if-changed={}", locales.display());
+    println!("cargo::rerun-if-changed={}", en.display());
+
+    for entry in std::fs::read_dir(&locales).expect("locales/ is readable") {
+        let path = entry.expect("locale entry is readable").path();
+        if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("json")) && path != en {
+            println!("cargo::rerun-if-changed={}", path.display());
+        }
+    }
+
     let text = std::fs::read_to_string(&en).expect("locales/en.json is readable");
     let Value::Object(root) = serde_json::from_str(&text).expect("locales/en.json is JSON") else {
         panic!("locales/en.json must be an object");

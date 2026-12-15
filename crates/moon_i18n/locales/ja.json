@@ -134,6 +134,17 @@
     "window_changes_apply_after_a_restart": "透明化の変更は再起動後に反映されます。",
     "workarounds": "回避策",
     "curseforge_key": "CurseForge API キー"
+    "backend_hint": "Mod をゲームから見えるようにする仕組みを選択します。",
+    "backend_auto_hint": "Windows では USVFS DLL が存在すれば使用し、なければリンク配置を使用します。",
+    "backend_usvfs_hint": "プロセスをフックして Mod を仮想化します。Windows では DLL が必要です。",
+    "backend_link_hint": "Mod ファイルをゲームフォルダーに一時配置し、終了後に解除します。",
+    "link_mode_hint": "リンク配置、ゲームルートへの特殊配置、起動時に必要なファイルの一時配置に使用する方式です。",
+    "hard_links_hint": "同じドライブ上で実体を共有します。高速で追加容量が不要ですが、配置先の編集は元の Mod にも反映されます。失敗時はコピーします。",
+    "symbolic_links_hint": "元のファイルを参照するリンクを作成します。権限やゲームの対応状況に注意してください。作成に失敗した場合はコピーします。",
+    "copies_hint": "ファイルの独立したコピーを作成します。追加容量と時間が必要ですが、コピー先の編集は元の Mod に反映されません。",
+    "usvfs_dll": "USVFS DLL",
+    "usvfs_dll_hint": "使用する USVFS DLL を指定します。リセットすると自動検出に戻ります。",
+    "workarounds": "回避策"
   },
   "plugins": {
     "allow": "許可",
@@ -466,6 +477,7 @@
     "add": "追加…",
     "add_a_program_file": "プログラムファイルを追加",
     "arguments": "引数",
+    "binary_hint": "起動する実行ファイルのパスです。%GAME_DIR% はゲームフォルダを表します。",
     "binary": "バイナリ",
     "choose_a_mod": "Mod を選ぶ",
     "create_files_in_mod_instead_of_overwrite": "overwrite の代わりに Mod にファイルを作成",
@@ -484,9 +496,10 @@
     "priority_idle": "低",
     "priority_normal": "通常",
     "programs_folder": "プログラムのフォルダ",
-    "programs_started_through_the_virtual_file_system": "仮想ファイルシステム経由で起動するプログラム",
+    "programs_started_through_the_virtual_file_system": "仮想ファイルシステム経由で起動するプログラム バイナリと作業フォルダには特殊変数 %GAME_DIR%（ゲームフォルダ）を使用できます。",
     "remove": "削除",
     "show_in_the_tool_bar": "ツールバーに表示",
+    "start_in_hint": "プログラムが相対パスでファイルを読み書きする際の基準フォルダです。空欄の場合は実行ファイルのフォルダを使用します。%GAME_DIR% はゲームフォルダを表します。",
     "start_in": "作業フォルダ",
     "steam_app_id": "Steam App ID",
     "title": "タイトル"

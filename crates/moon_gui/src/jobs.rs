@@ -403,7 +403,20 @@ impl Jobs {
                 let files = if backend.name() == "link" {
                     Vec::new()
                 } else {
-                    early::load(backend.as_mut(), (&plan, &overlay), &spec.program, &force_load, &game_dir)
+                    // The initial executable and its working directory must exist before
+                    // Windows can start the hooked process. Use the same temporary deployment
+                    // as early DLLs, keeping the executable at its virtual destination.
+                    let mut files = early::launch_files(&plan, &overlay, &spec);
+                    files.extend(early::load(
+                        backend.as_mut(),
+                        (&plan, &overlay),
+                        &spec.program,
+                        &force_load,
+                        &game_dir,
+                    ));
+                    files.sort_unstable_by(|a, b| a.rel.cmp(&b.rel));
+                    files.dedup_by(|a, b| a.rel == b.rel);
+                    files
                 };
                 if !files.is_empty()
                     && let Err(e) = early.mount_files(&plan.target, &files)

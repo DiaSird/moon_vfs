@@ -135,6 +135,17 @@
     "window_changes_apply_after_a_restart": "Transparency changes take effect after a restart.",
     "workarounds": "Workarounds",
     "curseforge_key": "CurseForge API key"
+    "backend_hint": "Choose how mod files are exposed to the game.",
+    "backend_auto_hint": "On Windows, use USVFS if its DLL exists; otherwise use link deployment.",
+    "backend_usvfs_hint": "Expose mods through process hooks. Requires the USVFS DLL on Windows.",
+    "backend_link_hint": "Temporarily deploy mod files into the game directory and remove the deployment after exit.",
+    "link_mode_hint": "Used for link deployment, special game-root deployment, and temporary placement of files needed at launch.",
+    "hard_links_hint": "Share file contents on the same volume. Fast and space-efficient, but editing the deployed file edits the source mod. Falls back to copying on failure.",
+    "symbolic_links_hint": "Create a link pointing to the source file. May require permissions and game support. Falls back to copying if link creation fails.",
+    "copies_hint": "Create independent copies. Uses extra space and time, but edits to the copy do not affect the source mod.",
+    "usvfs_dll": "USVFS DLL",
+    "usvfs_dll_hint": "Choose the USVFS DLL to use. Reset restores automatic detection.",
+    "workarounds": "Workarounds"
   },
   "plugins": {
     "allow": "Allow",
@@ -467,6 +478,7 @@
     "add": "Add…",
     "add_a_program_file": "Add a program file",
     "arguments": "Arguments",
+    "binary_hint": "Path to the executable. %GAME_DIR% refers to the game folder.",
     "binary": "Binary",
     "choose_a_mod": "choose a mod",
     "create_files_in_mod_instead_of_overwrite": "Create files in mod instead of overwrite",
@@ -485,9 +497,10 @@
     "priority_idle": "Idle",
     "priority_normal": "Normal",
     "programs_folder": "the program's folder",
-    "programs_started_through_the_virtual_file_system": "Programs started through the virtual file system",
+    "programs_started_through_the_virtual_file_system": "Programs started through the virtual file system The binary and working directory support %GAME_DIR% (game directory).",
     "remove": "Remove",
     "show_in_the_tool_bar": "Show in the tool bar",
+    "start_in_hint": "The base folder used by the program to read and write files with relative paths. Leave empty to use the program’s folder. %GAME_DIR% refers to the game folder.",
     "start_in": "Start in",
     "steam_app_id": "Steam App ID",
     "title": "Title"

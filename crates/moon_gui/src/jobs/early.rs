@@ -10,6 +10,19 @@ use moon_core::game::ForceLoad;
 use moon_deploy::{Backend, early};
 use moon_overlay::{MountPlan, Overlay, PlannedFile};
 
+/// Files needed before the initial process can see the hooked overlay.
+pub(super) fn launch_files(plan: &MountPlan, overlay: &Overlay, spec: &moon_deploy::LaunchSpec) -> Vec<PlannedFile> {
+    let cwd = spec.working_dir();
+    let files = plan.files(overlay);
+    let program = files.iter().find(|f| same_path(&plan.target.join(&f.rel), &spec.program)).cloned();
+    // A virtual-only working directory needs a real directory. Placing one of its files
+    // creates it through the same tracked deployment, without leaving empty folders behind.
+    let anchor = cwd.as_ref().filter(|dir| !dir.is_dir()).and_then(|dir| {
+        files.iter().find(|f| plan.target.join(&f.rel).ancestors().skip(1).any(|p| same_path(p, dir))).cloned()
+    });
+    program.into_iter().chain(anchor).collect()
+}
+
 /// Ask `backend` to load every proxy into its program once hooked. Returns the files to make
 /// real for the run instead, when the backend cannot (a usvfs DLL without force loads).
 pub(super) fn load(

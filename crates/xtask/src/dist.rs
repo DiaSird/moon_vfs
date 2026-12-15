@@ -1,8 +1,9 @@
 //! `cargo xtask dist`: the release package, one zip to unpack anywhere (the program is
 //! portable: its data goes in `.moon_vfs` next to it).
 
-use std::{io::Write as _, path::Path};
+use std::{fs, io::Write as _, path::Path};
 
+use sha2::{Digest as _, Sha256};
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use crate::{Result, reloaded, root, target_dir, usvfs, workspace_version};
@@ -44,8 +45,29 @@ pub(crate) fn build_exe(profile: &str, locked: bool) -> Result<std::path::PathBu
     } else {
         &["build", "--profile", profile, "-p", "moon_gui", "--bin", "moon_vfs"]
     };
-    crate::run("cargo", args)?;
+    let locales = root().join("crates/moon_i18n/locales");
+    let hash = locales_hash(&locales).map_err(|e| format!("{}: {e}", locales.display()))?;
+    crate::run_with_env("cargo", args, &[("MOON_LOCALES_HASH", &hash)])?;
     Ok(target_dir().join(profile).join(EXE))
+}
+
+/// Explorer can preserve old modification times when replacing translations.
+fn locales_hash(dir: &Path) -> std::io::Result<String> {
+    let mut paths = Vec::new();
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("json")) {
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    let mut hash = Sha256::new();
+    for path in paths {
+        hash.update(path.as_os_str().as_encoded_bytes());
+        hash.update([0]);
+        hash.update(Sha256::digest(fs::read(path)?));
+    }
+    Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
 pub(crate) fn run(options: &Options<'_>) -> Result<()> {
@@ -106,6 +128,23 @@ mod tests {
     use std::io::Read as _;
 
     use super::*;
+
+    #[test]
+    fn locale_changes_with_preserved_timestamps() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("en.json");
+        let write = |bytes| {
+            fs::write(&path, bytes).unwrap();
+            fs::File::options().write(true).open(&path).unwrap().set_modified(std::time::UNIX_EPOCH).unwrap();
+            locales_hash(dir.path()).unwrap()
+        };
+        let original = write(r#"{"a":"A"}"#);
+        let changed = write(r#"{"b":"B"}"#);
+        assert_ne!(original, changed);
+        assert_eq!(changed, locales_hash(dir.path()).unwrap());
+        fs::rename(&path, dir.path().join("ja.json")).unwrap();
+        assert_ne!(changed, locales_hash(dir.path()).unwrap());
+    }
 
     #[test]
     fn files_go_under_one_folder() {
